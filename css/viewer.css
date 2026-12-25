@@ -81,3 +81,4 @@ details{border-top:1px solid var(--line)}summary{display:flex;justify-content:sp
 @media(min-width:760px){.roomy .lay{max-height:calc(100% - 144px);overflow:auto;scrollbar-width:none}.resetvis{min-height:34px;margin-top:4px}@media(pointer:coarse){.resetvis{min-height:44px}}}
 @media(min-width:760px) and (max-height:860px) and (pointer:fine){.dock button,.disp button{min-height:34px}}
 @media(max-width:759px) and (max-height:700px){.has .tools [data-act=xfit]{display:none}}
+@media(min-width:760px){.hint3{max-width:calc(100% - var(--cl) - var(--pw) - 170px)}}

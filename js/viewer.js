@@ -44,14 +44,14 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   const near={value:0}, fatU={value:0}, midU={value:0}, dimU={value:0}, zero={value:0}; let dimTo=0; const allU={value:0};
   const fat=k=>k==='nerve'||k==='vessel';
   // The part of a highlighted structure that lies behind something else, drawn faintly through it.
-  const xm={}; const xray=o=>{ const thin=true, u=o.userData.m, kd=u.l==='nerve'?'nerve':u.t==='v'?'vein':'artery', k=kd; if(!xm[k]){ xm[k]=new T.MeshBasicMaterial({color:COLOR[kd][0],transparent:true,opacity:.5,depthWrite:false,depthFunc:T.GreaterDepth}); if(thin) xm[k].onBeforeCompile=s=>{ s.uniforms.uFat=fatU; s.vertexShader='uniform float uFat;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed+=normal*uFat;'); }; } let g=o.userData.x; if(!g){ g=o.userData.x=new T.Mesh(o.geometry,xm[k]); g.matrixAutoUpdate=false; g.matrix.copy(o.matrix); g.renderOrder=5; g.raycast=()=>{}; scene.add(g); } g.geometry=o.geometry; return g; };
+  const xm={}; const xray=o=>{ const thin=true, u=o.userData.m, kd=u.l==='nerve'?'nerve':u.t==='v'?'vein':'artery', k=kd; if(!xm[k]){ xm[k]=new T.MeshBasicMaterial({color:COLOR[kd][0],transparent:true,opacity:.5,depthWrite:false,depthFunc:T.GreaterDepth}); if(thin) xm[k].onBeforeCompile=s=>{ s.uniforms.uFat=fatU; s.vertexShader='uniform float uFat;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed+=normal*uFat;'); }; } let g=o.userData.x; if(!g){ g=o.userData.x=new T.Mesh(o.geometry,xm[k]); g.matrixAutoUpdate=false; g.matrix.copy(o.matrix); g.matrixWorld.copy(o.matrix); g.matrixWorldAutoUpdate=false; g.renderOrder=5; g.raycast=()=>{}; scene.add(g); } g.geometry=o.geometry; return g; };
   // A selected structure keeps its own colour and gets a fine outline; everything else steps back a little.
   // The line is drawn from a mask of the structure in the last pass, so it stays even and unbroken at any zoom.
   // Mask channels: whole shape, part in view, part in view of the structure under the pointer.
   const lm={}, marker=(thin,hov)=>lm[thin+'|'+hov]||=new T.ShaderMaterial({uniforms:{tD:{value:post.a.depthTexture},px:post.U.px,P:post.U.P,uFat:fatU,all:allU},side:T.DoubleSide,depthTest:false,depthWrite:false,transparent:true,blending:T.CustomBlending,blendEquation:T.MaxEquation,blendSrc:T.OneFactor,blendDst:T.OneFactor,
     vertexShader:`uniform float uFat; varying float z; void main(){ vec4 q=modelViewMatrix*vec4(position${thin?'+normal*uFat':''},1.); z=-q.z; gl_Position=projectionMatrix*q; }`,
     fragmentShader:`uniform highp sampler2D tD; uniform vec2 px; uniform vec4 P; uniform float all; varying float z; void main(){ float d=texture2D(tD,gl_FragCoord.xy*px*2.).x, s=P.z*P.w/(P.w-d*(P.w-P.z)), v=all>.5||z<s+.05+z*.0012?1.:0.; gl_FragColor=${hov?'vec4(0.,0.,v,1.)':'vec4(1.,v,0.,1.)'}; }`});
-  const outline=(o,hov)=>{ if(!post) setup(); let g=o.userData.ln; if(!g){ g=o.userData.ln=new T.Mesh(o.geometry); g.matrixAutoUpdate=false; g.matrix.copy(o.matrix); g.matrixWorldNeedsUpdate=true; g.raycast=()=>{}; g.layers.set(1); g.frustumCulled=false; scene.add(g); } g.geometry=o.geometry; g.material=marker(fat(o.userData.layer),!!hov); return g; };
+  const outline=(o,hov)=>{ if(!post) setup(); let g=o.userData.ln; if(!g){ g=o.userData.ln=new T.Mesh(o.geometry); g.matrixAutoUpdate=false; g.matrix.copy(o.matrix); g.matrixWorld.copy(o.matrix); g.matrixWorldAutoUpdate=false; g.raycast=()=>{}; g.layers.set(1); g.frustumCulled=false; scene.add(g); } g.geometry=o.geometry; g.material=marker(fat(o.userData.layer),!!hov); return g; };
   let hov=null, marked=false; const point=o=>{ if(o===hov) return; if(hov&&!hov.userData.hot&&hov.userData.ln) hov.userData.ln.visible=false; hov=o; if(o&&!o.userData.hot) outline(o,true).visible=true; poke(); };
   // With a limb in view, move the other side and the trunk or arm beside it out of the way.
   const ASIDE={arm:1,elbow:2,forearm:2,hand:2,hip:3,thigh:4,knee:4,leg:4,foot:4};
@@ -120,7 +120,11 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   // Start the first picture before anything asks for it, drop files from older versions, and later fetch the rest quietly.
   let lib=import(LIB); lib.catch(()=>{}); file('bone-lite').then(()=>file('bone')).catch(()=>{});
   DB(s=>s.getAllKeys()).then(k=>{ const old=k.filter(x=>!String(x).startsWith(MODEL_REV)); if(old.length) return DB(s=>{ let q; old.forEach(x=>q=s.delete(x)); return q; },'readwrite'); }).catch(()=>{});
-  const sharp={}; let warm=0; async function rest(){ if(warm++||navigator.connection?.saveData) return; for(const n of ['muscle-lite','joint-lite','nerve-lite','vessel-lite','muscle','joint','nerve','vessel','print','skin','fascia']) { const l=n.replace('-lite',''); if(sharp[l]||n!==l&&loaded[l]) continue; try{ await file(n); }catch{} } }
+  const sharp={}; let warm=0; async function rest(){ if(warm++||navigator.connection?.saveData) return; for(const n of ['muscle-lite','joint-lite','nerve-lite','vessel-lite','muscle','joint','nerve','vessel','print','skin','fascia']) { const l=n.replace('-lite',''); if(sharp[l]||n!==l&&loaded[l]) continue; try{ await file(n); }catch{} } prepare(); }
+  // Once everything is on the device, the common layers are unpacked and their materials readied while nothing moves, so the
+  // first pull on the depth slider or tap on a layer has nothing left to wait for.
+  async function prepare(){ if(light) return; for(const l of ['muscle','joint','nerve','vessel','fascia','skin']){ if(loaded[l]||loading[l]) continue; ahead=true; try{ await load(l); }catch{} ahead=false; }
+    try{ const s=new T.Scene(); for(const l of LAYERS) if(packs[l]) s.add(new T.Mesh(byKey.get(MODELS.find(m=>m.l===l))[0].geometry,mat(l,''))); if(!post) setup(); const old=ren.getRenderTarget(); ren.setRenderTarget(post.a); ren.compile(s,cam,scene); ren.setRenderTarget(old); }catch{} }
 
   // A layer first shows its light copy, then swaps to full detail when that arrives.
   async function load(layer){
@@ -134,12 +138,12 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   const done=l=>{ loaded[l]=true; delete files[l+'-lite']; if(sharp[l]) delete files[l]; onLoad(l,1); apply(); if(l==='bone') setTimeout(rest,1500); };
   function sharpen(layer,full,n=0){ full.then(async b=>{ await build(layer,b); delete files[layer]; for(const m of [...mids.keys()]) if(m.l===layer) mids.delete(m); apply(); }).catch(()=>{ if(n<4) setTimeout(()=>sharpen(layer,file(layer),n+1),3000*(n+1)); }); }
   // All parts of a layer share one set of buffers, so a frame needs a handful of draws instead of hundreds.
-  const byKey=new Map(), packs={}, breathe=()=>new Promise(r=>setTimeout(r));
+  const byKey=new Map(), packs={}, breathe=async()=>{ do await new Promise(r=>setTimeout(r,ahead?8:0)); while(ahead&&(drag.size||fly||raf||document.hidden)); }; let ahead=false;
   async function build(layer,buf,lite){
     let t0=performance.now(), V=0, at=0; const list=MODELS.filter(m=>m.l===layer), size=m=>lite?m.q:[m.o,m.v,m.i]; for(const m of list) V+=size(m)[1];
     const P=new Float32Array(V*3), N=new Int8Array(V*4), C4=new Uint8Array(V*4), AX=layer==='muscle'?new Int8Array(V*4):null, made=[];
     for(const m of list){
-      if(performance.now()-t0>12){ await breathe(); t0=performance.now(); }
+      if(performance.now()-t0>(ahead?5:12)){ await breathe(); t0=performance.now(); }
       const [o,v,i]=size(m), b=m.b, r=unpackMesh(buf,o,v,i,b,lite?.02:MODEL_STEP[layer]), col=C4.subarray(at*4,(at+v)*4), pos=P.subarray(at*3,(at+v)*3), nor=N.subarray(at*4,(at+v)*4); pos.set(r.pos); nor.set(r.nor);
       const kind=layer==='vessel'?(m.t==='v'?'vein':'artery'):layer==='print'?m.k:layer, k=layer==='muscle'?.86+hash(m.n)*.3:1, C=COLOR[kind].map(h=>tint(h,k));
       const w=soften(r,v,layer==='muscle'?lite?2:5:layer==='bone'?1:0); for(let j=0;j<v;j++) for(let q=0;q<3;q++) col[j*4+q]=C[0][q]+(C[1][q]-C[0][q])*w[j]; for(let j=3;j<v*4;j+=4) col[j]=255; srgb(col);
@@ -148,7 +152,7 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
     }
     for(const [m,g] of made){ const had=byKey.get(m);
       if(had){ refined.get(m)?.from.dispose(); had[0].geometry.dispose(); refined.delete(m); for(const q of had){ q.geometry=g; if(q.userData.x) q.userData.x.geometry=g; if(q.userData.ln) q.userData.ln.geometry=g; } continue; }
-      const os=[]; for(const side of m.s?['r','l']:['']){ const q=new T.Mesh(g,mat(layer,'')); q.matrixAutoUpdate=false; if(side==='l') q.matrix.makeScale(-1,1,1); q.matrixWorldNeedsUpdate=true; q.userData={m,side,layer}; q.visible=q.on=false; os.push(q); scene.add(q); objs.push(q); } byKey.set(m,os); }
+      const os=[]; for(const side of m.s?['r','l']:['']){ const q=new T.Mesh(g,mat(layer,'')); q.matrixAutoUpdate=false; if(side==='l') q.matrix.makeScale(-1,1,1); q.matrixWorld.copy(q.matrix); q.matrixWorldAutoUpdate=false; q.userData={m,side,layer}; q.visible=q.on=false; os.push(q); scene.add(q); objs.push(q); } byKey.set(m,os); }
     for(const [k,q] of [...buckets]) if(q.layer===layer){ q.mesh.geometry.dispose(); drop(k,q); }
     packs[layer]={position:new T.BufferAttribute(P,3),normal:new T.BufferAttribute(N,4,true),color:new T.BufferAttribute(C4,4,true),...(AX&&{ax:new T.BufferAttribute(AX,4,true)})};
     if(!lite) sharp[layer]=true;
@@ -172,22 +176,23 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   const plainGeo=o=>refined.get(o.userData.m)?.from||o.geometry;
   let round=0;
   function sync(){ round++;
-    const want=new Map(); for(const o of objs){ const solo=o.on&&refined.has(o.userData.m)&&!o.userData.look.includes('~'); o.visible=solo; if(!o.on||solo) continue; const k=o.userData.layer+'|'+o.userData.look+'|'+(o.userData.side==='l'?'l':''); (want.get(k)||want.set(k,[]).get(k)).push(o); }
-    for(const [k,b] of [...buckets]) if(!want.has(k)){ b.mesh.visible=false; if(b.pre) b.pre.visible=false; if(round-b.used>12) drop(k,b); }
-    for(const [k,os] of want){ const [layer,look,side]=k.split('|'); let b=buckets.get(k); const thru=look.includes('~');
+    const want=new Map(); for(const o of objs){ const solo=o.on&&refined.has(o.userData.m)&&!o.userData.look.includes('~'); o.visible=solo; if(!o.on&&!o.peeled||solo) continue; const k=o.userData.layer+'|'+o.userData.look+'|'+(o.userData.side==='l'?'l':''); (want.get(k)||want.set(k,[]).get(k)).push(o); }
+    for(const [k,b] of [...buckets]) if(!want.has(k)){ b.mesh.visible=false; if(b.pre) b.pre.visible=false; if(round-b.used>12&&!k.includes('||')) drop(k,b); }
+    for(const [k,os] of want){ const [layer,look,side]=k.split('|'); let b=buckets.get(k); const thru=look.includes('~'); if(layer==='muscle'||layer==='fascia') os.sort((a,b)=>(a.userData.m.d||0)-(b.userData.m.d||0));
       let n=0; for(const o of os) n+=plainGeo(o).index.count;
       if(b&&b.mesh.geometry.index.count<n){ drop(k,b); b=null; }
       if(!b){ const g=new T.BufferGeometry(); for(const [n,a] of Object.entries(packs[layer])) g.setAttribute(n,a); g.setIndex(new T.BufferAttribute(new Uint32Array(Math.ceil(n*1.1)),1));
         const make=(mt,order)=>{ const q=new T.Mesh(g,mt); q.matrixAutoUpdate=false; if(side) q.matrix.makeScale(-1,1,1); q.matrixWorldNeedsUpdate=true; q.frustumCulled=false; q.renderOrder=order; scene.add(q); return q; };
         b={layer,mesh:make(os[0].material,thru?DEEP[layer]+.1:look==='ghost'?2:layer==='fascia'?1:0),pre:thru?make(front(layer),DEEP[layer]):null,sig:''}; buckets.set(k,b); }
-      b.used=round; b.mesh.visible=true; if(b.pre) b.pre.visible=true; const sig=os.map(o=>o.userData.m.o).join(); if(sig===b.sig) continue; b.sig=sig; const ix=b.mesh.geometry.index;
-      let p=0; for(const o of os){ const g=plainGeo(o), A=g.index.array, d=g.userData.at; for(let i=0;i<A.length;i++) ix.array[p++]=A[i]+d; } ix.needsUpdate=true; b.mesh.geometry.setDrawRange(0,n); }
+      let from=0; for(const o of os){ if(o.on) break; from+=plainGeo(o).index.count; }
+      b.used=round; b.mesh.visible=from<n; if(b.pre) b.pre.visible=from<n; b.mesh.geometry.setDrawRange(from,n-from); const sig=os.map(o=>o.userData.m.o).join(); if(sig===b.sig) continue; b.sig=sig; const ix=b.mesh.geometry.index;
+      let p=0; for(const o of os){ const g=plainGeo(o), A=g.index.array, d=g.userData.at; for(let i=0;i<A.length;i++) ix.array[p++]=A[i]+d; } ix.needsUpdate=true; }
   }
   const lut=Uint8Array.from({length:256},(_,i)=>{ const x=i/255; return Math.round(255*(x<=.04045?x/12.92:((x+.055)/1.055)**2.4)); });
   const srgb=a=>{ for(let i=0;i<a.length;i++) a[i]=i%4===3?255:lut[a[i]]; return a; };
 
   // Which structures are drawn, and how.
-  const key=(m,side)=>m.l+'|'+m.n+'|'+(m.on||'')+(m.k||'')+m.o+'|'+side;
+  const keys=new Map(), key=(m,side)=>{ let k=keys.get(m); if(!k){ const s=m.l+'|'+m.n+'|'+(m.on||'')+(m.k||'')+m.o+'|'; keys.set(m,k={r:s+'r',l:s+'l','':s}); } return k[side]??k['']+side; };
   // Small vessels of the trunk stay out of the way unless a text, a search or a selection asks for them.
   const MINOR=/intercostal|subcostal|internal thoracic|lateral thoracic vein|azygos|ascending lumbar|^Lumbar (arter|vein)|iliolumbar|anterior jugular|lateral sacral|median sacral|^Perforating veins|pectoral branches|costocervical|thoracic part/i;
   // Focus: close to a limb, the rest of the body fades. Judged from the point being looked at, once the view is still.
@@ -202,14 +207,14 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
       let first=null, limb=null; place(); for(const a of [0,-.07,.07,-.14,.14]){ ray??=new T.Raycaster(); ray.setFromCamera(new T.Vector2((x+a*W)/W*2-1,1-y/H*2),cam); const h=cast(ray.ray.origin,ray.ray.direction,1e4,null,false,true); if(!h) continue; first??=h; if(/like/.test(kind(h))){ limb=h; break; } }
       const h=limb||first; if(!h) return; l=h.point.x>0; f=kind(h); }
     if(f===focus&&(l===focusL||f==='trunk'||!f)) return; focus=f; focusL=l; apply(); }
-  const showing=(m,side)=>{
+  const showing=(m,side,unpeeled)=>{
     if(!st.both&&side==='l') return false; if(st.hide.has(key(m,side))&&(!st.plain||st.quiz)) return false;
     if(st.only) return st.only.has(m)&&(side!=='l'||!st.oneSide);
     if(!st.plain&&st.show.has(m)) return true;
     if(st.extra?.has(m)) return side!=='l'||!st.oneSide;
     if(!st.on[m.l]) return false; if(away((m.b[0]+m.b[3])/2,(m.b[1]+m.b[4])/2,side==='l')) return false;
     if(m.l==='vessel'&&MINOR.test(m.n)) return false; if(m.l!=='bone'&&m.l!=='skin'&&far(m,side)) return false;
-    if((m.l==='muscle'||m.l==='fascia')&&st.peel>0&&m.d<st.peel) return false;
+    if(!unpeeled&&(m.l==='muscle'||m.l==='fascia')&&st.peel>0&&m.d<st.peel) return false;
     if(m.l==='skin'&&st.peel>0) return false; return true; };
   function apply(){
     if(!T) return; let lit=false; const soft=!st.plain&&!st.quiz, picked=new Set(st.hot); if(st.sel) picked.add(st.sel.m); const veil=soft&&st.rest<1&&picked.size>0;
@@ -218,6 +223,8 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
       if(st.hot.has(m)&&!(side==='l'&&st.oneSide)){ on=true; s='hot'; } else if(st.risk?.has(m)&&on) s='risk';
       if(sel&&!st.quiz){ on=true; s='hot'; } else if(on&&!s&&m.l==='bone'&&!st.extra?.has(m)&&far(m,side)) s='ghost';
       if(on&&soft&&s!=='ghost'){ if(st.alpha.has(m)) lvl='~'+st.alpha.get(m); else if(veil&&s!=='hot') lvl='~r'; }
+      // Peeled away by the depth slider only: it stays in the merged layer, which is sorted by depth, and is skipped when drawing.
+      o.peeled=!on&&(m.l==='muscle'||m.l==='fascia')&&!(soft&&st.alpha.has(m))&&showing(m,side,true); if(o.peeled&&veil) lvl='~r';
       const hot=s==='hot'&&on; o.userData.hot=hot;
       if(hot&&fat(m.l)) xray(o).visible=true; else if(o.userData.x) o.userData.x.visible=false;
       if(hot) outline(o).visible=true; else if(o.userData.ln) o.userData.ln.visible=false; if(o===hov) hov=null; lit||=hot;
@@ -228,7 +235,7 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   }
   // Moving the "everything else" slider only changes one number per layer, so it stays smooth.
   function fade(v){ const had=st.rest<1; st.rest=v; if(had&&v<1){ for(const l of LAYERS) for(const s of ['~r','risk~r']) if(mats[l+s]) mats[l+s].opacity=v; allU.value=v<.6?1:0; poke(); } else apply(); }
-  async function set(o){ Object.assign(st,o); if(o.on) st.on={...o.on}; const need=LAYERS.filter(l=>st.on[l]||[st.only,st.extra,st.risk,st.show,st.sel&&[st.sel.m]].some(q=>q&&[...q].some(m=>m.l===l))||[...st.hot].some(m=>m.l===l)||(st.ghost&&[...st.ghost].some(m=>m.l===l))); apply(); await Promise.all(need.map(load)); apply(); }
+  async function set(o){ Object.assign(st,o); if(o.on) st.on={...o.on}; const need=LAYERS.filter(l=>st.on[l]||[st.only,st.extra,st.risk,st.show,st.sel&&[st.sel.m]].some(q=>q&&[...q].some(m=>m.l===l))||[...st.hot].some(m=>m.l===l)||(st.ghost&&[...st.ghost].some(m=>m.l===l))); apply(); const miss=need.filter(l=>!loaded[l]); if(!miss.length) return; await Promise.all(miss.map(load)); apply(); }
 
   // Rendering only happens when something moved.
   function poke(){ if(!raf&&host&&!lost&&!document.hidden) raf=requestAnimationFrame(tick); }
@@ -241,6 +248,7 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   // The sharpness follows the device: it steps down when frames are late, and back up once they are on time again.
   // If this device cannot keep up, draw moving frames a little softer; the still picture is always full resolution.
   let q=1, pace=14, drawn=1, restT=0; let light=(navigator.deviceMemory||8)<4, good=0, top=1, fell=0; const full=()=>Math.min(devicePixelRatio||1,2,Math.max(1,Math.sqrt((light?2.2e6:3.4e6)/(W*H)))), scale=k=>{ if(drawn===k) return; drawn=k; ren.setPixelRatio(full()*k); };
+  let liveTo=0; const live=()=>{ liveTo=performance.now()+160; clearTimeout(restT); poke(); };
   function rested(){ if(!host?.isConnected||fly||drag.size||lost||document.hidden) return; refocus(); scale(1); place(); shade=true; draw(); dirtyLabels=true; layout(performance.now(),false); dirtyLabels=false; settle(); onStill(facing()); }
   function tick(now){
     raf=0; if(!host?.isConnected||lost) return; const dt=Math.min(50,now-(last||now)); last=now; let go=false;
@@ -248,7 +256,7 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
       c.x=A.x+(B.x-A.x)*r; c.y=A.y+(B.y-A.y)*r; c.z=A.z+(B.z-A.z)*r; c.a=A.a+(B.a-A.a)*k; c.e=A.e+(B.e-A.e)*k; c.d=d; if(t<1) go=true; else { const f=fly; fly=null; f.done?.(); } }
     if(Math.abs(pend)>.0008){ const s=pend*(1-Math.exp(-dt/65)); zoomAbout(pendAt,Math.exp(s)); pend-=s; go=true; } else pend=0;
     if(!drag.size&&(Math.abs(spin[0])+Math.abs(spin[1]))>.00002){ turn(spin[0]*dt,spin[1]*dt); const k=Math.exp(-dt/170); spin[0]*=k; spin[1]*=k; go=true; }
-    const busy=go||drag.size>0; if(busy&&dt>0&&dt<50){ pace=pace*.88+dt*.12; if(pace>21&&q>.5){ if(now-fell<4000) top=q*.8; fell=now; q=Math.max(.5,q*.8); pace=16; good=0; } else if(pace<17.5&&q<top){ if(++good>90){ q=Math.min(top,q*1.25); good=0; fell=now; } } else good=0; } if(busy) scale(q);
+    if(now<liveTo) go=true; const busy=go||drag.size>0; if(busy&&dt>0&&dt<50){ pace=pace*.88+dt*.12; if(pace>21&&q>.5){ if(now-fell<4000) top=q*.8; fell=now; q=Math.max(.5,q*.8); pace=16; good=0; } else if(pace<17.5&&q<top){ if(++good>90){ q=Math.min(top,q*1.25); good=0; fell=now; } } else good=0; } if(busy) scale(q);
     if(Math.abs(dimU.value-dimTo)>.01){ dimU.value+=(dimTo-dimU.value)*(calm()?1:1-Math.exp(-(dt||16)/90)); go=true; } else dimU.value=dimTo;
     if(q<.75) shade=!busy; place(); draw(); clearTimeout(restT); if(busy) layout(now,true); if(go) poke(); else { last=0; if(!drag.size) restT=setTimeout(rested,110); }
   }
@@ -383,6 +391,6 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   const visible=m=>!!byKey.get(m)?.some(o=>o.on&&!o.userData.look.startsWith('ghost'));
   const stats=()=>({...ren.info.memory,refined:refined.size,buckets:buckets.size,quality:q,light,lost,pixels:[post?.w,post?.h]});
   return {through,mid,mount,unmount,set,apply,load,frame,region,home,zoom,go,name,plain:PLAIN,key,st,VIEW,RGN,
-    look:v=>go({a:seen(v,lefty()),e:VIEW[v][1]},600), reveal,fade,visible,stats,pickAt,shown:showing,renew:()=>{ lost=false; down(); clearTimeout(lostT); renew(); }, inset:(i,b=[])=>{ inset=i; blocks=b; dirtyLabels=true; poke(); }, cam:()=>({...c}), project:p=>{ const v=v3().set(...p).project(cam); return [(v.x+1)/2*W,(1-v.y)/2*H]; }, where:m=>{ const q=mid(m); const v=v3().set(...q).project(cam); return [(v.x+1)/2*W,(1-v.y)/2*H]; }, loaded:l=>!!loaded[l], sharp:l=>!!sharp[l], mounted:()=>host,
+    look:v=>go({a:seen(v,lefty()),e:VIEW[v][1]},600), live,reveal,fade:v=>{ live(); fade(v); },visible,stats,pickAt,shown:showing,renew:()=>{ lost=false; down(); clearTimeout(lostT); renew(); }, inset:(i,b=[])=>{ inset=i; blocks=b; dirtyLabels=true; poke(); }, cam:()=>({...c}), check:()=>{ let drawn=0, want=0; for(const b of buckets.values()) if(b.mesh.visible) drawn+=b.mesh.geometry.drawRange.count; for(const o of objs) if(o.on) o.visible?0:want+=plainGeo(o).index.count; return {drawn,want}; }, project:p=>{ const v=v3().set(...p).project(cam); return [(v.x+1)/2*W,(1-v.y)/2*H]; }, where:m=>{ const q=mid(m); const v=v3().set(...q).project(cam); return [(v.x+1)/2*W,(1-v.y)/2*H]; }, loaded:l=>!!loaded[l], sharp:l=>!!sharp[l], mounted:()=>host,
     on:f=>{ onPick=f.pick||onPick; onLoad=f.load||onLoad; onChange=f.change||onChange; onStill=f.still||onStill; } };
 })();
