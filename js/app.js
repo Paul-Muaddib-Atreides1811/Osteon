@@ -133,7 +133,7 @@ const views={
     <p class="soft small">Every filled field that can be asked becomes a flashcard.</p><p id="msg" role="alert"></p><div class="row"><button class="go">Save entry</button><button type="button" data-act="cancel">Cancel</button></div></form></div>`},
   data(){
     return `<div class="wrap narrow"><h1>Backup and settings</h1><label>New cards per day<input id="perday" type="number" min="0" max="100" value="${settings().perDay}"></label>
-    ${self.Web?Web.panel():''}<section><h2>Backup</h2><p>Copies your progress, notes, entries and edits as text. Keep it in a file or note.</p><div class="row" style="margin-top:12px"><button data-act="copy">Copy backup</button></div></section>
+    <section><h2>Version ${RELEASES[0][0]}</h2><div class="row" style="margin-top:12px"><button data-ver>What is new, and check for updates</button></div></section>${self.Web?Web.panel():''}<section><h2>Backup</h2><p>Copies your progress, notes, entries and edits as text. Keep it in a file or note.</p><div class="row" style="margin-top:12px"><button data-act="copy">Copy backup</button></div></section>
     <form id="restore"><label>Restore from a backup<textarea id="paste" placeholder="Paste backup text"></textarea></label><p class="soft small">Merges with what is here. The newer version of each item is kept.</p><p id="msg" role="alert"></p><div><button>Restore</button></div></form></div>`}
 };
 

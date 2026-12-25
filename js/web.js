@@ -58,15 +58,17 @@ const Web = self.Web = (() => {
     catch(x){ cfg={repo:'',token:'',last:0,up:[]}; m.textContent=x instanceof TypeError?'GitHub could not be reached. Check your connection.':x.message; }
   },true);
 
-  // Offline copy. A new version downloads whole in the background and takes over the next time the app opens.
-  if('serviceWorker' in navigator){
-    const had=!!navigator.serviceWorker.controller; let swapped=false;
-    navigator.serviceWorker.register('sw.js').then(r=>{
-      if(had&&r.waiting){ navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(!swapped){ swapped=true; location.reload(); } }); r.waiting.postMessage('take-over'); }
-      document.addEventListener('visibilitychange',()=>{ if(!document.hidden) r.update().catch(()=>{}); });
+  // Offline copy. A new version downloads whole in the background. It takes over when Update is pressed, or the next time the app opens.
+  let reg; const sw=navigator.serviceWorker, update={state:'',changed(){},
+    apply(){ if(!reg?.waiting) return location.reload(); let once; sw.addEventListener('controllerchange',()=>{ if(!once){ once=1; location.reload(); } }); reg.waiting.postMessage('take-over'); },
+    async check(){ if(!reg||['ready','loading'].includes(update.state)) return; say('checking');
+      try{ await reg.update(); if(update.state==='checking') say(reg.waiting?'ready':reg.installing?'loading':'latest'); }catch{ say(navigator.onLine?'':'offline'); } } };
+  const say=s=>{ update.state=s; update.changed(); };
+  if(sw) sw.register('sw.js').then(r=>{ reg=r; const follow=()=>{ const w=r.installing; if(!w||!sw.controller) return; say('loading'); w.addEventListener('statechange',()=>{ if(w.state==='installed') say('ready'); else if(w.state==='redundant') say(''); }); };
+      r.addEventListener('updatefound',follow); follow(); if(sw.controller&&r.waiting) update.apply();
+      let last=Date.now(); document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&Date.now()-last>6e4){ last=Date.now(); r.update().catch(()=>{}); } });
     }).catch(()=>{});
-  }
-  return { panel, touched, sync,
+  return { panel, touched, sync, update,
     start(a){ api=a; tell(); navigator.storage?.persist?.().catch(()=>{}); setTimeout(sync,1000);
       document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(changed) sync(); } else setTimeout(sync,800); });
       addEventListener('online',()=>sync()); },

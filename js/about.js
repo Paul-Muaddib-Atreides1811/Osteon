@@ -1,0 +1,17 @@
+// The version shown at the bottom left. Add a line on top of this list with every release.
+const RELEASES=[
+  ['1.4','25 Dec 2026',['Opening animation: an osteon under the microscope becomes the logo','Version number at the bottom left, with this list','Update button when a new version is ready']],
+  ['1.3','25 Dec 2026',['Clean, even outline around the selected structure','Dashed line where it runs behind something','Preview outline under the pointer']],
+  ['1.2','25 Dec 2026',['Go deeper, one layer at a time down to bone','List of every layer at the spot you tapped','Muscle fibres, softer tendons and natural shadow']],
+  ['1.1','25 Dec 2026',['Osteon name and logo']],
+  ['1.0','25 Dec 2026',['First version as a web app that works offline']]];
+{ const b=document.getElementById('ver'), d=document.getElementById('news'), V=RELEASES[0][0], up=self.Web?.update;
+  const words=()=>({ready:'A new version is ready.',loading:'Downloading a new version.',checking:'Checking for a new version.',latest:'You have the latest version.',offline:'Could not check. You seem to be offline.'})[up?.state]||'';
+  const draw=()=>{ const r=up?.state==='ready'; b.classList.toggle('due',r); b.innerHTML=r?'Update':`<span>Version</span> ${V}`; b.setAttribute('aria-label',r?'Update ready, see what is new':`Version ${V}, see what is new`);
+    if(!d.open) return; d.querySelector('[role=status]').textContent=words(); d.querySelector('.go').hidden=!r; };
+  document.addEventListener('click',e=>{ if(!e.target.closest('#ver,[data-ver]')) return;
+    d.innerHTML=`<header><h2>Version ${V}</h2><button data-x aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><div class="now"><p role="status"></p><button class="go" data-up hidden>Update now</button></div>${RELEASES.map(([v,t,l],i)=>`<section><h3>${i?v:'New in '+v} <small>${t}</small></h3><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul></section>`).join('')}<button data-intro>Play the opening</button>`;
+    d.showModal(); draw(); up?.check(); });
+  d.addEventListener('click',e=>{ if(e.target===d||e.target.closest('[data-x]')) d.close(); else if(e.target.closest('[data-intro]')){ d.close(); Opening.play(); } else if(e.target.closest('[data-up]')){ e.target.textContent='Updating'; up.apply(); } });
+  d.addEventListener('keydown',e=>e.stopPropagation());
+  if(up) up.changed=draw; draw(); }
