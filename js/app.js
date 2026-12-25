@@ -1,3 +1,9 @@
+// The page itself never zooms or slides: a pinch belongs to the model. A stray one on a panel, or the keyboard opening on an iPad,
+// used to enlarge the whole app and push every control off the screen.
+{ const no=e=>e.preventDefault(), O={passive:false}; for(const t of ['gesturestart','gesturechange']) document.addEventListener(t,no,O); document.addEventListener('touchmove',e=>{ if(e.touches.length>1&&!e.target.closest?.('.pan')) no(e); },O);
+  const vv=window.visualViewport, meta=document.querySelector('meta[name=viewport]'), home=()=>{ if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return; if(scrollX||scrollY) scrollTo(0,0); if(vv?.scale>1.01){ const c=meta.content; meta.content=c.replace('initial-scale=1','initial-scale=1.0001'); setTimeout(()=>meta.content=c,60); } };
+  let t=0; const soon=()=>{ clearTimeout(t); t=setTimeout(home,250); }; vv?.addEventListener('resize',soon); vv?.addEventListener('scroll',soon); document.addEventListener('focusout',soon); addEventListener('pageshow',soon); }
+
 {
 const $=s=>document.querySelector(s), main=$('#main');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -116,7 +122,7 @@ const views={
     return `<div class="study"><div class="row bar"><span class="count">${R.queue.length} left</span>${prog(R.done,R.done+R.queue.length,'Cards answered')}${R.undo.length?'<button data-act="undo">Undo</button>':''}<a class="btn" href="${esc(R.back)}">Stop</a></div>
     <div class="stage${c.plate?' withplate':c.see?' with3':''}"><section class="card" aria-live="polite"${R.open?'':' data-act="open"'}><p>${c.plate?esc(c.e.name):TYPES[c.e.type].label+', '+RN[c.e.region].toLowerCase()}</p><h1>${esc(c.q)}</h1>${R.open?`<div class="a">${answer(c)}</div>${c.e.pearl?`<p>${esc(c.e.pearl)}</p>`:''}<p><a href="${c.plate?'#p-'+c.plate.id:'#e-'+c.e.id}">${c.plate?'Open plate':'Open full entry'}</a></p>`:''}</section>${c.plate?plateView(c.plate,'card',c.label.id,R.open):c.see?'<div class="host3" data-v3="card"></div>':''}</div>
     <div class="actions">${c.plate?zoomBtns():''}${R.open?`<div class="grades">${['Again','Hard','Good','Easy'].map((t,g)=>`<button data-act="grade" data-g="${g}">${t}<small>${iv(g)}</small></button>`).join('')}</div>`:'<button class="go" data-act="open" style="justify-content:center">Show answer</button>'}<p class="keys soft small">Space shows the answer. Keys 1 to 4 grade it.</p></div></div>`},
-  result(id){ return Log.view(id); },
+  result(id){ return Log.view(id); }, stats(){ return Marks.view(ui.span??30); },
   quiz(){
     if(X.x.q?.items[X.x.q.i]) return quiz3View();
     const Q=ui.quiz, H=ui.hold, sel={r:settings().focus,t:'',n:'10',...ui.qsel};
@@ -174,7 +180,7 @@ function parse(){
   if(h.startsWith('edit-')) return ['form',h.slice(5)];
   if(h==='add') return ['form',''];
   if(h==='review'){ if(!ui.review) startReview(); return ['review','']; }
-  return [['home','plates','quiz','data','about'].includes(h)?h:'explore',''];
+  return [['home','plates','quiz','stats','data','about'].includes(h)?h:'explore',''];
 }
 function draw(){
   Viewer.unmount(); const keep=$('#pan'), at=keep&&[keep.scrollLeft,keep.scrollTop], labs=$('.labels')?.scrollTop;
@@ -189,7 +195,7 @@ const dot=t=>['muscle','nerve','vessel','ligament','bone'].includes(t)?`<i class
 const badge=()=>{ const b=$('#badge'), t=today(); let n=0; for(const c of C.values()) if(srs(c.id)?.due<=t) n++; b.textContent=n?n>99?'99+':n:''; b.setAttribute('aria-label',n?n+' to review':''); };
 const status=()=>{ badge(); const s=$('#status'); if(s) s.textContent=Store.status(); };
 function go(){
-  const was=route, mode=ui.mode, fil=JSON.stringify(ui.filter); [route,arg]=parse(); document.body.dataset.route=route; if(route==='split'&&E.has(arg)) seen(arg); document.title=({split:E.get(arg)?.name||'Library',home:'Today',quiz:'Quiz',result:'Quiz result',plates:'Plates',plate:'Plate',plateEdit:'Edit plate',review:'Review',data:'Settings',about:'Sources',form:'Entry'}[route]||'Explore')+' | Osteon'; if(route!=='quiz') park();
+  const was=route, mode=ui.mode, fil=JSON.stringify(ui.filter); [route,arg]=parse(); document.body.dataset.route=route; if(route==='split'&&E.has(arg)) seen(arg); document.title=({split:E.get(arg)?.name||'Library',home:'Today',quiz:'Quiz',result:'Quiz result',stats:'Quiz stats',plates:'Plates',plate:'Plate',plateEdit:'Edit plate',review:'Review',data:'Settings',about:'Sources',form:'Entry'}[route]||'Explore')+' | Osteon'; if(route!=='quiz') park();
   if($('#book').open) $('#book').close();
   if(route==='explore'&&was==='explore'&&$('#x')){ X.open(arg); return; }
   if(route!==was) ui.zoom=1;
@@ -197,7 +203,7 @@ function go(){
     $('.split').classList.toggle('has',!!arg); $('#detail').innerHTML=views.detail(); $('#detail').scrollTop=0;
     document.querySelectorAll('#hits a').forEach(a=>a.hash==='#e-'+arg?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));
   } else { draw(); main.scrollTop=0; }
-  const tab=route==='split'||route==='form'?'atlas':/^plate/.test(route)?'plates':route==='result'?'quiz':route==='review'||innerWidth<760&&/^(data|about)$/.test(route)?'home':route==='about'?'data':route;
+  const tab=route==='split'||route==='form'?'atlas':/^plate/.test(route)?'plates':route==='result'||route==='stats'?'quiz':route==='review'||innerWidth<760&&/^(data|about)$/.test(route)?'home':route==='about'?'data':route;
   document.querySelectorAll('.main-nav a:not(.brand)').forEach(a=>a.hash==='#'+tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
 }
 const to=h=>location.hash==='#'+h?go():location.hash=h;
@@ -222,11 +228,11 @@ function park(){ const Q=X.x.q; if(!Q) return; if(Q.done){ Q.i++; Q.shown=false;
 const finish=rec=>{ ui.quiz=ui.hold=null; X.leave(); rec?.items.length?to('q-'+rec.id):location.hash==='#quiz'?draw():to('quiz'); };
 const begin3=(region,type,mode,n,keys)=>{ if(!X.quiz(region,type,mode,n,keys)) return false; ui.quiz=ui.hold=null; const Q=X.x.q; Q.rec=Log.start({mode,region,type,total:Q.items.length,...(keys&&{redo:1})}); route==='quiz'&&location.hash==='#quiz'?draw():to('quiz'); return true; };
 const beginMc=(region,type,n,ids)=>{ const items=makeQuiz(region,type,n,ids); if(!items.length) return false; X.leave(); ui.hold=null; ui.quiz={i:0,items,t0:Date.now(),rec:Log.start({mode:'mc',region,type,total:items.length,...(ids&&{redo:1})})}; route==='quiz'?draw():to('quiz'); main.scrollTop=0; return true; };
-const Log=Results({esc,RN,prog,ico,IC,page,empty,has:id=>E.has(id)});
+const Log=Results({esc,RN,prog,ico,IC,page,empty,has:id=>E.has(id)}), Marks=Stats({esc,RN,ico,IC,page,empty,has:id=>E.has(id)},Log);
 const X=Explore({$,esc,E:()=>E,RN,rich,fields:e=>fieldsHtml(e),isOwn,srs,shuffle,seen,recent,to:h=>to(h),route:()=>route,quiz3:r=>acts.quiz3({dataset:{r}}),redrawQuiz:redrawAsk,score:(id,g)=>Store.put('srs-'+id,grade(srs(id),g)),answered:i=>Log.add(X.x.q.rec,i)});
 const acts={
   ...X.actions,
-  quiz3(b){ begin3(b.dataset.r||'','','find',10); },
+  quiz3(b){ begin3(b.dataset.r||'',b.dataset.t||'','find',10); }, span(b){ ui.span=+b.dataset.d; draw(); $(`[data-act=span][data-d="${ui.span}"]`)?.focus({preventScroll:true}); },
   q3next(){ X.next(); const Q=X.x.q; Q.shown=false; if(!Q.items[Q.i]) return finish(Q.rec); X.x.q.done=null; X.x.q.pick=null; X.x.q.hint=false; redrawAsk(); X.stage($('.q3 .host3'),'quiz'); },
   q3check(){ X.check(); }, q3under(){ X.under(); }, q3hint(){ X.hint(); }, q3look(b){ X.look(b.dataset.v); }, q3zoom(b){ X.zoom(+b.dataset.f); }, q3view(){ X.qview(X.x.q.hint||!!X.x.q.done); },
   resume(){ X.x.q=ui.hold; ui.hold=null; draw(); }, dropquiz(){ finish(ui.hold.rec); }, allquiz(){ ui.allquiz=true; draw(); },

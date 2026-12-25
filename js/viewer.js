@@ -48,9 +48,9 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   // A selected structure keeps its own colour and gets a fine outline; everything else steps back a little.
   // The line is drawn from a mask of the structure in the last pass, so it stays even and unbroken at any zoom.
   // Mask channels: whole shape, part in view, part in view of the structure under the pointer.
-  const lm={}, marker=(thin,hov)=>lm[thin+'|'+hov]||=new T.ShaderMaterial({uniforms:{tD:{value:post.a.depthTexture},px:post.U.px,P:post.U.P,uFat:fatU,all:allU},side:T.DoubleSide,depthTest:false,depthWrite:false,transparent:true,blending:T.CustomBlending,blendEquation:T.MaxEquation,blendSrc:T.OneFactor,blendDst:T.OneFactor,
+  const lm={}, marker=(thin,hov)=>lm[thin+'|'+hov]||=new T.ShaderMaterial({uniforms:{tD:{value:post.a.depthTexture},px:post.U.px,sc:post.U.sc,P:post.U.P,uFat:fatU,all:allU},side:T.DoubleSide,depthTest:false,depthWrite:false,transparent:true,blending:T.CustomBlending,blendEquation:T.MaxEquation,blendSrc:T.OneFactor,blendDst:T.OneFactor,
     vertexShader:`uniform float uFat; varying float z; void main(){ vec4 q=modelViewMatrix*vec4(position${thin?'+normal*uFat':''},1.); z=-q.z; gl_Position=projectionMatrix*q; }`,
-    fragmentShader:`uniform highp sampler2D tD; uniform vec2 px; uniform vec4 P; uniform float all; varying float z; void main(){ float d=texture2D(tD,gl_FragCoord.xy*px*2.).x, s=P.z*P.w/(P.w-d*(P.w-P.z)), v=all>.5||z<s+.05+z*.0012?1.:0.; gl_FragColor=${hov?'vec4(0.,0.,v,1.)':'vec4(1.,v,0.,1.)'}; }`});
+    fragmentShader:`uniform highp sampler2D tD; uniform vec2 px,sc; uniform vec4 P; uniform float all; varying float z; void main(){ float d=texture2D(tD,gl_FragCoord.xy*px*2.*sc).x, s=P.z*P.w/(P.w-d*(P.w-P.z)), v=all>.5||z<s+.05+z*.0012?1.:0.; gl_FragColor=${hov?'vec4(0.,0.,v,1.)':'vec4(1.,v,0.,1.)'}; }`});
   const outline=(o,hov)=>{ if(!post) setup(); let g=o.userData.ln; if(!g){ g=o.userData.ln=new T.Mesh(o.geometry); g.matrixAutoUpdate=false; g.matrix.copy(o.matrix); g.matrixWorld.copy(o.matrix); g.matrixWorldAutoUpdate=false; g.raycast=()=>{}; g.layers.set(1); g.frustumCulled=false; scene.add(g); } g.geometry=o.geometry; g.material=marker(fat(o.userData.layer),!!hov); return g; };
   let hov=null, marked=false; const point=o=>{ if(o===hov) return; if(hov&&!hov.userData.hot&&hov.userData.ln) hov.userData.ln.visible=false; hov=o; if(o&&!o.userData.hot) outline(o,true).visible=true; poke(); };
   // With a limb in view, move the other side and the trunk or arm beside it out of the way.
@@ -85,24 +85,26 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   // The picture goes through two passes: contact shade between neighbouring structures, then tone.
   let post=null, shade=true; const quadV='varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }';
   function setup(){ const cam2=new T.OrthographicCamera(-1,1,1,-1,0,1), geo=new T.PlaneGeometry(2,2), depth=new T.DepthTexture(1,1), a=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:light?2:4,depthTexture:depth}), b=new T.WebGLRenderTarget(1,1,{depthBuffer:false}), m1=new T.WebGLRenderTarget(1,1,{depthBuffer:false}), m2=new T.WebGLRenderTarget(1,1,{depthBuffer:false});
-    const U={tD:{value:depth},tC:{value:a.texture},tA:{value:b.texture},px:{value:new T.Vector2()},P:{value:new T.Vector4()},R:{value:1},on:{value:1},tM:{value:m1.texture},st:{value:new T.Vector2()},ln:{value:new T.Vector4()},hc:{value:new T.Vector3()},mk:{value:0},dp:{value:1}}, head='precision highp float; varying vec2 u; uniform highp sampler2D tD; uniform sampler2D tC,tA,tM; uniform vec2 st; uniform vec4 ln; uniform vec3 hc; uniform float mk,dp; uniform vec2 px; uniform vec4 P; uniform float R,on; float Z(vec2 t){ float d=texture2D(tD,t).x; return P.z*P.w/(P.w-d*(P.w-P.z)); } vec3 V(vec2 t){ float z=Z(t); return vec3((t*2.-1.)*P.xy*z,-z); }\n', q=f=>{ const s=new T.Scene(); s.add(new T.Mesh(geo,new T.ShaderMaterial({uniforms:U,vertexShader:quadV,fragmentShader:head+f,depthTest:false,depthWrite:false,blending:T.NoBlending}))); return s; };
-    const ao=q(`void main(){ if(texture2D(tD,u).x>=.99999){ gl_FragColor=vec4(1.); return; } vec3 p=V(u), l=V(u-vec2(px.x,0.)),r=V(u+vec2(px.x,0.)),d=V(u-vec2(0.,px.y)),t=V(u+vec2(0.,px.y)); vec3 dx=abs(l.z-p.z)<abs(r.z-p.z)?p-l:r-p, dy=abs(d.z-p.z)<abs(t.z-p.z)?p-d:t-p, n=normalize(cross(dx,dy));
-      float rot=6.2832*fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584)))), s=0., rs=R/(-p.z)/P.y*.5, asp=P.x/P.y; for(int i=0;i<14;i++){ float k=(float(i)+.5)/14., a=rot+float(i)*2.39996; vec2 o=vec2(cos(a)/asp,sin(a))*rs*sqrt(k); vec3 v=V(u+o)-p; float q=dot(v,v), f=max(R*R-q,0.)/(R*R); s+=f*f*max(dot(v,n)-.012*R,0.)/(sqrt(q)+.05*R); }
-      gl_FragColor=vec4(vec3(clamp(1.-s/14.*2.6,0.,1.)),1.); }`), out=q(`void main(){ vec4 c=texture2D(tC,u); vec3 x=vec3(0.); if(c.a>.002){ float z=Z(u), s=0., w=0.; if(on>.5){ for(int i=0;i<4;i++) for(int j=0;j<4;j++){ vec2 t=u+(vec2(float(i),float(j))-1.5)*px*2.; float k=max(.001,1.-abs(Z(t)-z)/(R*.5)); s+=texture2D(tA,t).x*k; w+=k; } s/=w; } else s=1.;
+    const U={tD:{value:depth},tC:{value:a.texture},tA:{value:b.texture},px:{value:new T.Vector2()},P:{value:new T.Vector4()},R:{value:1},on:{value:1},tM:{value:m1.texture},st:{value:new T.Vector2()},ln:{value:new T.Vector4()},hc:{value:new T.Vector3()},mk:{value:0},dp:{value:1},sc:{value:new T.Vector2(1,1)}}, head='precision highp float; varying vec2 u; uniform vec2 sc; uniform highp sampler2D tD; uniform sampler2D tC,tA,tM; uniform vec2 st; uniform vec4 ln; uniform vec3 hc; uniform float mk,dp; uniform vec2 px; uniform vec4 P; uniform float R,on; vec2 q(vec2 t){ return clamp(t,px,1.-px)*sc; } float Z(vec2 t){ float d=texture2D(tD,q(t)).x; return P.z*P.w/(P.w-d*(P.w-P.z)); } vec3 V(vec2 t){ float z=Z(t); return vec3((t*2.-1.)*P.xy*z,-z); }\n', q=f=>{ const s=new T.Scene(); s.add(new T.Mesh(geo,new T.ShaderMaterial({uniforms:U,vertexShader:quadV,fragmentShader:head+f,depthTest:false,depthWrite:false,blending:T.NoBlending}))); return s; };
+    const ao=q(`void main(){ if(texture2D(tD,q(u)).x>=.99999){ gl_FragColor=vec4(1.); return; } vec3 p=V(u), l=V(u-vec2(px.x,0.)),r=V(u+vec2(px.x,0.)),d=V(u-vec2(0.,px.y)),t=V(u+vec2(0.,px.y)); vec3 dx=abs(l.z-p.z)<abs(r.z-p.z)?p-l:r-p, dy=abs(d.z-p.z)<abs(t.z-p.z)?p-d:t-p, n=normalize(cross(dx,dy));
+      float rot=6.2832*fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584)))), s=0., rs=R/(-p.z)/P.y*.5, asp=P.x/P.y; for(int i=0;i<14;i++){ float k=(float(i)+.5)/14., a=rot+float(i)*2.39996; vec2 o=vec2(cos(a)/asp,sin(a))*rs*sqrt(k); vec3 v=V(u+o)-p; float g=dot(v,v), f=max(R*R-g,0.)/(R*R); s+=f*f*max(dot(v,n)-.012*R,0.)/(sqrt(g)+.05*R); }
+      gl_FragColor=vec4(vec3(clamp(1.-s/14.*2.6,0.,1.)),1.); }`), out=q(`void main(){ vec4 c=texture2D(tC,q(u)); vec3 x=vec3(0.); if(c.a>.002){ float z=Z(u), s=0., w=0.; if(on>.5){ for(int i=0;i<4;i++) for(int j=0;j<4;j++){ vec2 t=u+(vec2(float(i),float(j))-1.5)*px*2.; float k=max(.001,1.-abs(Z(t)-z)/(R*.5)); s+=texture2D(tA,q(t)).x*k; w+=k; } s/=w; } else s=1.;
       x=c.rgb/c.a*mix(vec3(.16,.09,.08),vec3(1.),s)*.6; x=(x*(2.51*x+.03))/(x*(2.43*x+.59)+.14); x=clamp(x,0.,1.); x=mix(x*12.92,1.055*pow(max(x,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,x)); }
-      vec4 o=vec4(x*c.a,c.a); if(mk>.5){ vec3 f=texture2D(tM,u).rgb; vec2 g=gl_FragCoord.xy/dp;
+      vec4 o=vec4(x*c.a,c.a); if(mk>.5){ vec3 f=texture2D(tM,q(u)).rgb; vec2 g=gl_FragCoord.xy/dp;
         #define LINE(v,t,w) (smoothstep(t-w,t-w*.35,v)*(1.-smoothstep(t+w*.35,t+w,v)))
         float vis=LINE(f.g,.42,.21), dash=smoothstep(.42,.5,abs(fract((g.x-g.y)/9.)-.5)*2.), hid=LINE(f.r,.42,.15)*(1.-smoothstep(.02,.2,f.g))*dash*.95, glow=smoothstep(.0,.42,f.g)*(1.-smoothstep(.36,.46,f.g))*.32, h=LINE(f.b,.42,.13)*.85*(1.-vis);
         float a=max(max(vis,hid),glow)*ln.a; o=mix(o,vec4(ln.rgb,1.),a); o=mix(o,vec4(hc,1.),h); }
-      gl_FragColor=o; }`), blur=q(`void main(){ vec3 s=vec3(0.); float w=0.; for(int i=-6;i<=6;i++){ float k=exp(-float(i*i)/14.); s+=texture2D(tM,u+st*float(i)).rgb*k; w+=k; } gl_FragColor=vec4(s/w,1.); }`);
+      gl_FragColor=o; }`), blur=q(`void main(){ vec3 s=vec3(0.); float w=0.; for(int i=-6;i<=6;i++){ float k=exp(-float(i*i)/14.); s+=texture2D(tM,q(u+st*float(i))).rgb*k; w+=k; } gl_FragColor=vec4(s/w,1.); }`);
     post={a,b,m1,m2,blur,U,ao,out,cam:cam2,w:0,h:0}; }
-  function draw(){ if(!post) setup(); const k=ren.getPixelRatio(), w=Math.max(2,Math.floor(W*k)), h=Math.max(2,Math.floor(H*k)), {a,b,U}=post; if(w!==post.w||h!==post.h){ post.w=w; post.h=h; a.setSize(w,h); b.setSize(w>>1,h>>1); post.m1.setSize(w>>1,h>>1); post.m2.setSize(w>>1,h>>1); U.px.value.set(1/w,1/h); }
+  // A softer moving frame is drawn into a corner of the same buffers, so nothing is reallocated when a movement starts or stops.
+  function draw(){ if(!post) setup(); const k=ren.getPixelRatio(), even=x=>Math.max(4,Math.floor(x/2)*2), fw=even(W*k), fh=even(H*k), {a,b,U,m1,m2}=post; if(fw!==post.w||fh!==post.h){ post.w=fw; post.h=fh; post.k=0; a.setSize(fw,fh); for(const t of [b,m1,m2]) t.setSize(fw>>1,fh>>1); }
+    const w=even(fw*drawn), h=even(fh*drawn); if(post.k!==drawn){ post.k=drawn; for(const t of [a,b,m1,m2]){ const n=t===a?0:1; t.viewport.set(0,0,w>>n,h>>n); t.scissor.set(0,0,w>>n,h>>n); t.scissorTest=true; } U.px.value.set(1/w,1/h); U.sc.value.set(w/fw,h/fh); }
     const t=Math.tan(FOV*Math.PI/360); U.P.value.set(t*cam.aspect,t,cam.near,cam.far); U.R.value=clamp(c.d*.016,.25,2.6); U.on.value=shade?1:0;
     ren.setRenderTarget(a); ren.clear(); ren.render(scene,cam); if(shade){ ren.setRenderTarget(b); ren.render(post.ao,post.cam); } marks(k,w,h); ren.setRenderTarget(null); ren.render(post.out,post.cam); }
   function marks(k,w,h){ const {U,m1,m2,blur}=post; U.mk.value=0; if(!hov&&!objs.some(o=>o.userData.ln?.visible)) return; U.mk.value=1; U.dp.value=k;
     const dark=getComputedStyle(el).colorScheme==='dark'||!/light/.test(document.documentElement.dataset.theme||'')&&(document.documentElement.dataset.theme==='dark'||matchMedia('(prefers-color-scheme:dark)').matches); U.ln.value.set(...(dark?[.36,.95,.86]:[.0,.74,.67]),1); U.hc.value.set(...(dark?[1,.98,.94]:[.12,.12,.13]));
     cam.layers.set(1); ren.setRenderTarget(m1); ren.setClearAlpha(1); ren.clear(); const ac=ren.autoClear; ren.autoClear=false; ren.render(scene,cam); ren.autoClear=ac; ren.setClearAlpha(0); cam.layers.set(0);
-    const s=k*.42; for(const [from,to,x,y] of [[m1,m2,s*2/w,0],[m2,m1,0,s*2/h]]){ U.tM.value=from.texture; U.st.value.set(x,y); ren.setRenderTarget(to); ren.render(blur,post.cam); } U.tM.value=m1.texture; }
+    const s=k*drawn*.42; for(const [from,to,x,y] of [[m1,m2,s*2/w,0],[m2,m1,0,s*2/h]]){ U.tM.value=from.texture; U.st.value.set(x,y); ren.setRenderTarget(to); ren.render(blur,post.cam); } U.tM.value=m1.texture; }
   const start=()=>ready||=init().catch(e=>{ ready=null; throw e; });
   function size(){ if(!host||!host.isConnected) return; W=host.clientWidth||1; H=host.clientHeight||1; drawn=1; ren.setPixelRatio(full()); ren.setSize(W,H,false); cam.aspect=W/H; dirtyLabels=true; poke(); }
 
@@ -241,13 +243,15 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   function poke(){ if(!raf&&host&&!lost&&!document.hidden) raf=requestAnimationFrame(tick); }
   const dir=(a=c.a,e=c.e)=>[Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)];
   // The look-at point stays in and around the body, so the model cannot be lost off screen.
-  const keep=()=>{ const s=c.d*.12; c.x=clamp(c.x,-42-s,42+s); c.y=clamp(c.y,-4-s*2.2,172+s*1.2); c.z=clamp(c.z,-24-s,24+s); };
+  // From far away it stays around the trunk, so the floor can never fill the picture; up close it reaches the soles and the crown.
+  const reach=()=>{ const f=clamp((c.d-130)/300,0,1), u=2*c.d*Math.tan(FOV*Math.PI/360)/H, y=room().y*u; return [2+f*38-Math.max(0,y),174-f*40-Math.min(0,y)]; };
+  const keep=()=>{ const s=c.d*.12, [lo,hi]=reach(); c.x=clamp(c.x,-42-s,42+s); c.y=clamp(c.y,lo,hi); c.z=clamp(c.z,-24-s,24+s); };
   function place(){ if(!fly) keep(); const v=dir(), d=c.d; cam.position.set(c.x+v[0]*d,c.y+v[1]*d,c.z+v[2]*d); cam.up.set(0,1,0); cam.lookAt(c.x,c.y,c.z); cam.near=Math.max(.05,d*.04); cam.far=d+420; near.value=clamp((70-d)/55,0,1); fatU.value=clamp((d-25)*.0014,0,.28); midU.value=clamp((330-d)/220,.25,1); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
   function zoomAbout(p,f){ const d=clamp(c.d*f,1.6,620); f=d/c.d; if(p&&f!==1){ c.x=p.x+(c.x-p.x)*f; c.y=p.y+(c.y-p.y)*f; c.z=p.z+(c.z-p.z)*f; } c.d=d; /* far out, the body drifts back to the middle of the free space */ if(d>330&&f>1){ const k=clamp((d-330)/190,0,1)*.12, q=room(), u=q.t*d/H; c.x+=(Math.cos(c.a)*q.x*u-c.x)*k; c.y+=(87-q.y*u-c.y)*k; c.z+=(-Math.sin(c.a)*q.x*u-c.z)*k; } }
   const ease=t=>1-(1-t)**3.4;
   // The sharpness follows the device: it steps down when frames are late, and back up once they are on time again.
   // If this device cannot keep up, draw moving frames a little softer; the still picture is always full resolution.
-  let q=1, pace=14, drawn=1, restT=0; let light=(navigator.deviceMemory||8)<4, good=0, top=1, fell=0; const full=()=>Math.min(devicePixelRatio||1,2,Math.max(1,Math.sqrt((light?2.2e6:3.4e6)/(W*H)))), scale=k=>{ if(drawn===k) return; drawn=k; ren.setPixelRatio(full()*k); };
+  const TOP=matchMedia('(pointer:coarse)').matches&&devicePixelRatio>=2?.8:1; let q=TOP, pace=14, drawn=1, restT=0; let light=(navigator.deviceMemory||8)<4, good=0, top=TOP, fell=0; const full=()=>Math.min(devicePixelRatio||1,2,Math.max(1,Math.sqrt((light?2.2e6:3.4e6)/(W*H)))), scale=k=>{ drawn=k; };
   let liveTo=0; const live=()=>{ liveTo=performance.now()+160; clearTimeout(restT); poke(); };
   function rested(){ if(!host?.isConnected||fly||drag.size||lost||document.hidden) return; refocus(); scale(1); place(); shade=true; draw(); dirtyLabels=true; layout(performance.now(),false); dirtyLabels=false; settle(); onStill(facing()); }
   function tick(now){
@@ -255,10 +259,10 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
     if(fly){ const t=clamp((now-fly.t0)/fly.ms,0,1), k=ease(t), A=fly.from, B=fly.to, hump=fly.hump*Math.sin(Math.PI*k); const d=Math.exp(Math.log(A.d)+(Math.log(B.d)-Math.log(A.d))*k+hump), r=Math.abs(A.d-B.d)<1e-3||fly.hump?k:clamp((A.d-d)/(A.d-B.d),0,1);
       c.x=A.x+(B.x-A.x)*r; c.y=A.y+(B.y-A.y)*r; c.z=A.z+(B.z-A.z)*r; c.a=A.a+(B.a-A.a)*k; c.e=A.e+(B.e-A.e)*k; c.d=d; if(t<1) go=true; else { const f=fly; fly=null; f.done?.(); } }
     if(Math.abs(pend)>.0008){ const s=pend*(1-Math.exp(-dt/65)); zoomAbout(pendAt,Math.exp(s)); pend-=s; go=true; } else pend=0;
-    if(!drag.size&&(Math.abs(spin[0])+Math.abs(spin[1]))>.00002){ turn(spin[0]*dt,spin[1]*dt); const k=Math.exp(-dt/170); spin[0]*=k; spin[1]*=k; go=true; }
-    if(now<liveTo) go=true; const busy=go||drag.size>0; if(busy&&dt>0&&dt<50){ pace=pace*.88+dt*.12; if(pace>21&&q>.5){ if(now-fell<4000) top=q*.8; fell=now; q=Math.max(.5,q*.8); pace=16; good=0; } else if(pace<17.5&&q<top){ if(++good>90){ q=Math.min(top,q*1.25); good=0; fell=now; } } else good=0; } if(busy) scale(q);
+    if(!drag.size&&(Math.abs(spin[0])+Math.abs(spin[1]))>.00002){ turn(spin[0]*dt,spin[1]*dt); const k=Math.exp(-dt/300); spin[0]*=k; spin[1]*=k; go=true; }
+    if(now<liveTo) go=true; const busy=go||drag.size>0; if(busy&&dt>0){ pace=pace*.88+dt*.12; if(pace>21&&q>.5){ if(now-fell<4000) top=q*.8; fell=now; q=Math.max(.5,q*.8); pace=16; good=0; } else if(pace<17.5&&q<top){ if(++good>90){ q=Math.min(top,q*1.25); good=0; fell=now; } } else good=0; } if(busy) scale(q);
     if(Math.abs(dimU.value-dimTo)>.01){ dimU.value+=(dimTo-dimU.value)*(calm()?1:1-Math.exp(-(dt||16)/90)); go=true; } else dimU.value=dimTo;
-    if(q<.75) shade=!busy; place(); draw(); clearTimeout(restT); if(busy) layout(now,true); if(go) poke(); else { last=0; if(!drag.size) restT=setTimeout(rested,110); }
+    if(q<.62) shade=!busy; place(); draw(); clearTimeout(restT); if(busy) layout(now,true); if(go) poke(); else { last=0; if(!drag.size) restT=setTimeout(rested,110); }
   }
   const turn=(x,y)=>{ c.a-=x; c.e=clamp(c.e+y,-1.5,1.5); };
   const pan=(dx,dy)=>{ const k=2*c.d*Math.tan(FOV*Math.PI/360)/H, r=[Math.cos(c.a),0,-Math.sin(c.a)], v=dir(), u=[v[1]*r[2]-v[2]*r[1],v[2]*r[0]-v[0]*r[2],v[0]*r[1]-v[1]*r[0]]; c.x-=(r[0]*dx-u[0]*dy)*k; c.y-=(r[1]*dx-u[1]*dy)*k; c.z-=(r[2]*dx-u[2]*dy)*k; };
@@ -288,7 +292,11 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   // The point under the finger, on a surface if there is one, otherwise on the plane through the look-at point.
   function pointAt(px,py){ const h=hitAt(px,py); if(h) return h.point.clone(); const r=ray.ray, v=dir(), n=new T.Vector3(...v), den=r.direction.dot(n); return r.origin.clone().addScaledVector(r.direction,new T.Vector3(c.x,c.y,c.z).sub(r.origin).dot(n)/den); }
   // Re-seat the look-at point on the surface in view, without moving the eye, so turning always pivots on what you look at.
-  function anchor(){ const h=hitAt(W/2,H/2); if(!h) return; const d=cam.position.distanceTo(h.point); if(d<1.6||d>520) return; const v=dir(); c.x=cam.position.x-v[0]*d; c.y=cam.position.y-v[1]*d; c.z=cam.position.z-v[2]*d; c.d=d; }
+  function anchor(){ const v=dir(), h=hitAt(W/2,H/2), E=cam.position; let d=h?E.distanceTo(h.point):c.d;
+    // Looking steeply down or up from far away, the surface in the middle may be a foot or the floor beside it: turn about the trunk instead.
+    const steep=clamp((Math.abs(c.e)-.5)/.6,0,1)*clamp((c.d-60)/140,0,1); if(steep){ const mid=E.x*v[0]+(E.y-87)*v[1]+E.z*v[2]; d+=(mid-d)*steep; } else if(!h) return;
+    if(Math.abs(v[1])>.2){ const [lo,hi]=reach(), y=E.y-v[1]*d; if(y<lo) d=(E.y-lo)/v[1]; else if(y>hi) d=(E.y-hi)/v[1]; }
+    if(!(d>=1.6&&d<=520)) return; c.x=cam.position.x-v[0]*d; c.y=cam.position.y-v[1]*d; c.z=cam.position.z-v[2]*d; c.d=d; }
 
   const drag=new Map(); let pinch=null, moved=0, tapT=0, tapXY=[0,0], single=0, pan1=false, tv=0;
   function input(cv){
@@ -300,7 +308,7 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
     const two=()=>{ const [a,b]=[...drag.values()]; return {x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,d:Math.hypot(a[0]-b[0],a[1]-b[1])||1}; };
     cv.addEventListener('pointermove',e=>{ if(!drag.has(e.pointerId)){ if(e.pointerType!=='touch') hover(at(e)); return; }
       const p=at(e), q=drag.get(e.pointerId), dx=p[0]-q[0], dy=p[1]-q[1]; drag.set(e.pointerId,p);
-      if(drag.size===1){ moved=Math.max(moved,Math.hypot(p[0]-from[0],p[1]-from[1])); if(moved<slop(e)) return; if(held){ held=false; unhold(); } clearTimeout(hold); if(pan1) pan(dx,dy); else { const k=4.2/Math.min(W,H,900); turn(dx*k,dy*k); const dt=Math.max(4,e.timeStamp-tv); spin=[spin[0]*.5+dx*k/dt*.5,spin[1]*.5+dy*k/dt*.5]; } }
+      if(drag.size===1){ moved=Math.max(moved,Math.hypot(p[0]-from[0],p[1]-from[1])); if(moved<slop(e)/2) return; if(held){ held=false; unhold(); } clearTimeout(hold); if(pan1) pan(dx,dy); else { const k=4.2/Math.min(W,H,900); turn(dx*k,dy*k); const dt=Math.max(4,e.timeStamp-tv); spin=[spin[0]*.5+dx*k/dt*.5,spin[1]*.5+dy*k/dt*.5]; } }
       else if(drag.size===2&&pinch){ const n=two(); zoomAbout(pinch.p,pinch.d/n.d); const mx=n.x-pinch.x,my=n.y-pinch.y; pan(mx,my); Object.assign(pinch,n); place(); pinch.p=reseat(pinch.p,n); }
       tv=e.timeStamp; poke(); });
     const reseat=(p,n)=>{ ray??=new T.Raycaster(); ray.setFromCamera(new T.Vector2(n.x/W*2-1,1-n.y/H*2),cam); const v=new T.Vector3(...dir()); return ray.ray.origin.clone().addScaledVector(ray.ray.direction,p.clone().sub(ray.ray.origin).dot(v)/ray.ray.direction.dot(v)); };
@@ -323,7 +331,7 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   // Leaves room for panels that sit over the canvas: inset = [right, bottom, top, left] in pixels.
   let inset=[0,0,0,0], blocks=[];
   const room=()=>{ const [r,b,t=0,l=0]=inset; return {w:Math.max(80,W-r-l),h:Math.max(80,H-b-t),x:(r-l)/2,y:(b-t)/2,t:2*Math.tan(FOV*Math.PI/360)}; };
-  function frame(list,view,o={}){ if(!list.length) return; const b=boxOf(list,o.side), w=b[3]-b[0], h=b[4]-b[1], z=b[5]-b[2], V=view&&VIEW[view], a=V?((view==='side'||view==='inside')&&o.side==='l'?-V[0]:V[0]):c.a, e=V?V[1]:c.e;
+  function frame(list,view,o={}){ if(!list.length) return; const b=boxOf(list,o.side), w=b[3]-b[0], h=b[4]-b[1], z=b[5]-b[2], V=view&&VIEW[view], a=V?((view==='side'||view==='inside')&&o.side==='l'?-V[0]:V[0]):c.a, e=V?V[1]:o.keep||Math.abs(c.e)<1?c.e:Math.sign(c.e)*.3;
     const q=room(), across=Math.abs(Math.cos(a))*w+Math.abs(Math.sin(a))*z, up=Math.abs(Math.cos(e))*h+Math.abs(Math.sin(e))*z; let d=Math.max(up/(q.h/H),across/(q.w/H),o.min||4)/q.t*(o.pad||1.28)+Math.min(z,w)/2;
     d=clamp(d,5,480); const k=q.t*d/H, ox=q.x*k; go({x:(b[0]+b[3])/2+Math.cos(a)*ox,y:(b[1]+b[4])/2-q.y*k,z:(b[2]+b[5])/2-Math.sin(a)*ox,d,a,e},o.ms||900,o.done); }
   // Slides the view just enough to keep a point clear of the panels.
