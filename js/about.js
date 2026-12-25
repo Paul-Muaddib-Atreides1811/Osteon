@@ -1,5 +1,6 @@
 // The version shown at the bottom left. Add a line on top of this list with every release.
 const RELEASES=[
+  ['2.1','25 Dec 2026',['Find it in 3D: choose, change your mind, then check. The bar below always says what to do','Buttons to turn and zoom the model during a quiz, a hint, and a way to look under a muscle','Every quiz is kept, with what you missed, your time and how each region is going','Weak spots: practise whatever you got wrong last time','A quiz you leave half way can be continued']],
   ['2.0','25 Dec 2026',['New design on every screen, for iPhone, iPad and Mac','3D: one Layers panel, one set of view controls, one details panel','iPhone: all layers and view angles, and a details panel you can pull up','Today starts with your cards, and shows what you opened last','Settings has its own place in the menu']],
   ['1.5','25 Dec 2026',['The opening now plays every time Osteon opens']],
   ['1.4','25 Dec 2026',['Opening animation: an osteon under the microscope becomes the logo','Version number at the bottom left, with this list','Update button when a new version is ready']],

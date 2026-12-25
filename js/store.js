@@ -16,7 +16,7 @@ const Store = (() => {
     }
     busy=false; listener('status');
   }
-  const OK=/^(srs|entry|note|chk|set|plate)-[a-z0-9-]+$/;
+  const OK=/^(srs|entry|note|chk|set|plate|quiz)-[a-z0-9-]+$/;
   // Newest record wins. Used by backups and by the web app's sync.
   function merge(o){ let n=0; for(const [k,v] of Object.entries(o)) if(OK.test(k)&&v&&typeof v==='object'&&(v.at||0)>(mem.get(k)?.at||0)){ mem.set(k,v); n++; if(!self.Web) dirty.add(k); } if(n) local(); return n; }
   async function connect(){

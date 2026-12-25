@@ -17,7 +17,7 @@ const Explore = app => {
   const prints=ms=>MODELS.filter(p=>p.l==='print'&&ms.some(m=>m.l==='muscle'&&(core(p.n)===core(m.n)||GROUP.some(([a,b])=>a.test(p.n)&&b.test(m.n)))));
   const muscleOf=p=>MODELS.filter(m=>m.l==='muscle'&&prints([m]).includes(p));
 
-  const clear=()=>({only:null,extra:null,ghost:null,risk:null,hot:new Set(),sel:null,oneSide:false,quiz:false,aside:''});
+  const clear=()=>({only:null,extra:null,ghost:null,risk:null,hot:new Set(),sel:null,oneSide:false,quiz:false,find:false,pins:null,aside:''});
   function peelState(v){   // 0 skin ... 100 bone
     const on={skin:v<5,fascia:v<14,muscle:v<82,vessel:v<90,nerve:v<90,joint:v<97,bone:true,print:S.on.print}, q=(v-14)/68; return {on,peel:v<5?0:v<14?.001:v<82?depths[Math.min(depths.length-1,Math.max(0,q*depths.length|0))]+.0001:99}; }
   const base=()=>set({...clear(),...peelState(x.peel)});
@@ -110,7 +110,7 @@ const Explore = app => {
   const push=()=>{ const s={sel:x.sel,entry:x.entry,region:x.region}; if(s.sel||s.entry||s.region) x.stack.push(s); if(x.stack.length>12) x.stack.shift(); };
   function reset(){ x.core=null; x.sel=null; x.entry=''; x.walk=null; x.region=''; x.pr=x.su=false; x.closed=false; x.tall=false; $('#x')?.classList.remove('closed','tall','layopen'); }
   function pick(h,keep){
-    if(x.q) return answer(h);
+    if(x.q) return choose(h);
     if(!h){ if(x.walk) return; if(narrow()&&(x.sel||x.entry||x.region)){ x.closed=!x.closed; x.tall=false; $('#x').classList.toggle('closed',x.closed); sheet(); } else if(x.sel){ reset(); x.stack=[]; S.sel=null; V.apply(); sheet(); } return; }
     if(h.region){ if(app.route()!=='explore'){ app.to('x-r-'+h.region); return; } push(); reset(); x.region=h.region; base(); sheet(); V.region(h.region); return; }
     if(x.walk){ if(h.m){ bar(V.name(h.m,h.side)); setTimeout(()=>bar(''),1800); } return; }
@@ -138,15 +138,34 @@ const Explore = app => {
     return r;
   }
   const regionAt=p=>{ let b='',d=1e9; for(const [r,g] of Object.entries(V.RGN)){ const e=Math.hypot(p[0]-g[0],p[1]-g[1],p[2]-g[2])/g[3]; if(e<d){ d=e; b=r; } } return b; };
-  function quiz(region,kind,mode,n){ const all=app.shuffle(pool(region,kind).filter(q=>q.m||mode!=='name')); if(!all.length) return false; const w=all.sort((a,b)=>rank(b)-rank(a)).slice(0,n); x.q={mode,items:app.shuffle(w),i:0,right:0,region,kind,done:null,log:[]}; return true; }
+  // What was asked, in a form that can be saved and asked again.
+  const keyOf=q=>q.mark?'mk:'+q.mark.n+'|'+q.mark.on:q.e.id;
+  function quiz(region,kind,mode,n,keys){ const all=app.shuffle(pool(region,kind).filter(q=>(q.m||mode!=='name')&&(!keys||keys.includes(keyOf(q))))); if(!all.length) return false; const w=all.sort((a,b)=>rank(b)-rank(a)).slice(0,n); x.q={mode,items:app.shuffle(w),i:0,region,kind,done:null,pick:null,hint:false}; return true; }
   const rank=q=>{ const s=q.e&&app.srs(q.e.id+'-see'); return (s?(s.due<=today()?2:0):1)+Math.random()*.9; };
-  function qscene(first){ const q=x.q.items[x.q.i]; if(!q) return; x.q.done=null; const reg=q.reg||q.e.region, kind=q.mark?'landmark':q.e.type, on={bone:true,joint:kind==='ligament',muscle:kind==='muscle',fascia:false,vessel:kind==='vessel',nerve:kind==='nerve',skin:false,print:false}, d=q.m?Math.min(...q.m.map(m=>m.d||0)):0;
-    set({...clear(),on,peel:kind==='muscle'?Math.max(0,d-.25):0,hide:new Set(),quiz:true,hot:new Set(x.q.mode==='name'?q.m||[]:[]),oneSide:true,aside:reg}); if(q.m&&(x.q.mode==='name'||kind!=='bone')) V.frame(big(q.m)?focus(q.m,reg):q.m.length?widen(q.m):q.m,Link.scene(q.e).view==='front'&&/back/.test(backish(q.e))?'back':Link.scene(q.e).view,{min:18,pad:1.7}); else V.region(reg,q.mark&&q.mark.p[2]<V.RGN[reg][2]-2?'back':undefined); }
-  const big=ms=>ms.some(m=>m.b[4]-m.b[1]>60), widen=ms=>ms, backish=e=>/gluteus|piriformis|soleus|gastroc|infraspin|supraspin|teres m|trapez|rhomb|levator|latiss|triceps|anconeus|extensor (carpi|digitorum com|indicis|pollicis|digiti)|semi|biceps fem|popliteus|plantaris|multif|erector|splen|sciatic|gluteal|sural|dorsal scap|suprascap|tibial nerve|interosseous nerve|posterior/i.test(e.name)?'back':'front';
-  function answer(h){ const Q=x.q, q=Q.items[Q.i]; if(!q||Q.done||Q.mode==='name') return; if(!h) return; let ok;
-    if(q.mark){ const p=h.point||(h.mark&&{x:h.mark.p[0],y:h.mark.p[1],z:h.mark.p[2]}); const P=q.mark.p; ok=!!p&&Math.min(Math.hypot(p.x-P[0],p.y-P[1],p.z-P[2]),q.mark.s?Math.hypot(p.x+P[0],p.y-P[1],p.z-P[2]):99)<(/fossa|line|crest|groove|spine of/i.test(q.mark.n)?3:1.9); }
-    else ok=!!h.m&&(q.m.includes(h.m)||q.m.some(m=>m.n===h.m.n)); settle(ok,h.m&&!ok?`That was ${V.name(h.m,h.side)}`:ok?'Correct':'Not quite'); }
-  function settle(ok,msg){ const Q=x.q,q=Q.items[Q.i]; Q.done={ok,msg}; Q.log.push({n:q.n,ok,id:q.e?.id}); if(ok) Q.right++; if(q.e) app.score(q.e.id+'-see',ok); S.quiz=false; if(q.m) set({hot:new Set(q.m)}); else { S.labels=true; V.apply(); V.frame([q.mark],undefined,{min:16}); } app.redrawQuiz(); }
+  const kindOf=q=>q.mark?'landmark':q.e.type, regOf=q=>q.reg||q.e.region;
+  function qscene(){ const Q=x.q, q=Q.items[Q.i]; if(!q) return; Object.assign(Q,{done:null,pick:null,hint:false,t0:Date.now()}); const reg=regOf(q), kind=kindOf(q), on={bone:true,joint:kind==='ligament',muscle:kind==='muscle',fascia:false,vessel:kind==='vessel',nerve:kind==='nerve',skin:false,print:false}, d=q.m?Math.min(...q.m.map(m=>m.d||0)):0;
+    set({...clear(),on,peel:kind==='muscle'?Math.max(0,d-.25):0,hide:new Set(),quiz:true,find:Q.mode==='find',hot:new Set(Q.mode==='name'?q.m||[]:[]),oneSide:true,aside:reg}); qview(); }
+  // The view a question starts from, or, closer, the answer itself.
+  function qview(near){ const q=x.q?.items[x.q.i]; if(!q) return; const reg=regOf(q); if(near&&q.mark) return V.frame([q.mark],q.mark.p[2]<V.RGN[reg][2]-1?'back':'front',{min:22});
+    if(q.m&&(near||x.q.mode==='name'||kindOf(q)!=='bone')){ const v=Link.scene(q.e).view; V.frame(big(q.m)?focus(q.m,reg):q.m,v==='front'&&/back/.test(backish(q.e))?'back':v,{min:18,pad:near?1.35:1.7}); } else V.region(reg,q.mark&&q.mark.p[2]<V.RGN[reg][2]-2?'back':undefined); }
+  const big=ms=>ms.some(m=>m.b[4]-m.b[1]>60), backish=e=>/gluteus|piriformis|soleus|gastroc|infraspin|supraspin|teres m|trapez|rhomb|levator|latiss|triceps|anconeus|extensor (carpi|digitorum com|indicis|pollicis|digiti)|semi|biceps fem|popliteus|plantaris|multif|erector|splen|sciatic|gluteal|sural|dorsal scap|suprascap|tibial nerve|interosseous nerve|posterior/i.test(e.name)?'back':'front';
+  // Find it: a tap only marks a choice, and can be changed until it is checked.
+  function choose(h){ const Q=x.q, q=Q.items[Q.i]; if(!q||Q.done||Q.mode==='name'||!h?.m) return; const p=h.point?[h.point.x,h.point.y,h.point.z]:V.mid(h.m); Q.pick={m:h.m,side:h.side,p}; set({hot:new Set(q.mark?[]:[h.m]),oneSide:h.side!=='l',pins:[{n:'Your pick',p,m:h.m,side:h.side}]}); app.redrawQuiz(); }
+  function under(){ const Q=x.q; if(!Q?.pick||Q.done) return; S.hide.add(Q.pick.m); Q.pick=null; set({hot:new Set(),pins:null}); app.redrawQuiz(); }
+  function hint(){ const Q=x.q; if(!Q||Q.done) return; Q.hint=true; const q=Q.items[Q.i]; if(q.m) set({ghost:others(q)}); qview(true); app.redrawQuiz(); }
+  // A hint fades everything of that kind except the answer and its three nearest neighbours.
+  function others(q){ const l=q.m[0].l, c=V.mid(q.m[0]), names=new Set(q.m.map(m=>m.n)), all=MODELS.filter(m=>m.l===l&&!names.has(m.n)), far=m=>{ const p=V.mid(m); return Math.hypot(p[0]-c[0],p[1]-c[1],p[2]-c[2]); }, near=new Set(); for(const m of all.map(m=>[far(m),m]).sort((a,b)=>a[0]-b[0]).map(a=>a[1])){ if(near.size>=3) break; if(!S.hide.has(m)) near.add(m.n); } return new Set(all.filter(m=>!near.has(m.n))); }
+  function check(){ const Q=x.q, q=Q?.items[Q.i], h=Q?.pick; if(!h||Q.done) return; let ok;
+    if(q.mark){ const P=q.mark.p, far=s=>Math.hypot(h.p[0]-s*P[0],h.p[1]-P[1],h.p[2]-P[2]); ok=Math.min(far(1),q.mark.s?far(-1):99)<(/fossa|line|crest|groove|spine of/i.test(q.mark.n)?3:1.9); }
+    else ok=q.m.includes(h.m)||q.m.some(m=>m.n===h.m.n);
+    settle(ok,q.mark&&h.m.n===q.mark.on?'another spot on the same bone':V.name(h.m,'')); }
+  function answer(h){ choose(h); check(); }
+  // Shows the answer on the model, with a wrong pick beside it, and saves the result.
+  function settle(ok,picked=''){ const Q=x.q, q=Q.items[Q.i], h=Q.pick, find=Q.mode==='find'; if(Q.done) return; Q.done={ok,picked:ok?'':picked}; if(q.e) app.score(q.e.id+'-see',ok?Q.hint?1:2:0);
+    const left=h?.side==='l'&&ok, at=p=>left?[-p[0],p[1],p[2]]:p, pins=find&&h&&!ok?[{n:'Your pick',p:h.p,bad:true,m:h.m,side:h.side}]:[]; if(q.mark) pins.unshift({n:V.plain(q.mark.n),p:h&&ok&&h.p[0]*q.mark.p[0]<0?[-q.mark.p[0],q.mark.p[1],q.mark.p[2]]:q.mark.p}); else pins.unshift({n:q.n,p:at(V.mid(q.m[0])),m:q.m[0]}); if(q.m) q.m.forEach(m=>S.hide.delete(m));
+    set({quiz:false,find:false,ghost:null,hot:new Set(q.m||[]),oneSide:!left,risk:find&&h&&!ok&&!q.mark?new Set([h.m]):null,pins}); if(!ok&&find) qview(true);
+    app.answered({k:keyOf(q),n:q.n,ok,...(Q.hint&&{hint:true}),s:Math.min(600,Math.round((Date.now()-Q.t0)/1000)),r:regOf(q),ty:kindOf(q),...(!ok&&picked&&find&&{a:picked}),...(q.e&&{id:q.e.id})}); app.redrawQuiz(); }
+  const leave=()=>{ x.q=null; S.hide.clear(); Object.assign(S,{quiz:false,find:false,pins:null}); };
 
   // Search over everything at once.
   const NAMES=(()=>{ const seen=new Map(); MODELS.forEach((m,i)=>{ if(m.l==='print') return; const n=V.plain(m.n); if(!seen.has(n+m.l)) seen.set(n+m.l,{n,k:KIND[m.l],i,alt:m.n}); }); Link.marks.forEach((m,i)=>seen.set('k'+i,{n:V.plain(m.n),k:'Landmark',mk:i,alt:m.n})); return [...seen.values()]; })();
@@ -212,7 +231,7 @@ const Explore = app => {
     else if(first||x.was3){ x.was3=false; reset(); base(); V.home(first?1:700); } else if(x.walk) step(x.walk.i); else if(x.entry) entry(x.entry,true); else base();
   }
   // Small stages elsewhere: Today, a card, a question.
-  async function stage(el,mode,o){ if(!el.offsetParent){ if(mode!=='quiz') x.q=null; return; } try{ await V.mount(el); }catch{ el.classList.add('off'); return; } if(!el.isConnected) return; x.was3=true; V.inset(mode==='quiz'?[0,20,150]:mode==='home'?[0,44]:[0,0]); x.q&&mode!=='quiz'&&(x.q=null); x.walk=null;
+  async function stage(el,mode,o){ if(!el.offsetParent){ if(mode!=='quiz') x.q=null; return; } try{ await V.mount(el); }catch{ el.classList.add('off'); return; } if(!el.isConnected) return; x.was3=true; V.inset(mode==='quiz'?[el.clientWidth<760?64:84,Math.max(110,$('.qbar')?.offsetHeight+24||0),($('.ask')?.offsetHeight||80)+20]:mode==='home'?[0,44]:[0,0]); x.q&&mode!=='quiz'&&(x.q=null); x.walk=null;
     if(mode==='home'){ set({...clear(),on:{bone:true,joint:true},peel:0,labels:true}); V.home(1); }
     if(mode==='quiz') qscene();
     if(mode==='card'){ const s=Link.scene(o.e), ms=s.main.filter(m=>!m.mark); set({...clear(),on:{bone:true},peel:0,extra:new Set(ms),hot:new Set(ms.filter(m=>m.l!=='bone')),ghost:ms.every(m=>m.l==='bone')?new Set(MODELS.filter(m=>m.l==='bone'&&!ms.includes(m))):null,quiz:!o.open,oneSide:true,aside:o.e.region}); if(o.fly) V.frame(big(ms)?focus(ms,o.e.region):ms,backish(o.e)==='back'?'back':s.view,{min:16,pad:1.6}); } }
@@ -229,5 +248,5 @@ const Explore = app => {
   document.addEventListener('pointermove',e=>{ if(pull?.id!==e.pointerId) return; const max=$('#x').clientHeight-64; Object.assign(pull.s.style,{height:Math.max(64,Math.min(max,pull.h+pull.y-e.clientY))+'px',maxHeight:'none'}); });
   const drop=e=>{ if(pull?.id!==e.pointerId) return; const d=e.type==='pointercancel'?0:pull.y-e.clientY, s=pull.s; pull=null; s.style.height=s.style.maxHeight=''; if(Math.abs(d)<24) return; if(d>0) x.closed?x.closed=false:x.tall=true; else x.tall?x.tall=false:x.closed=true; const at=s.scrollTop; sheet(); s.scrollTop=at; };
   document.addEventListener('pointerup',drop); document.addEventListener('pointercancel',drop);
-  return {html,open,stage,actions,quiz,x,settle,answer,next(){ x.q.i++; },find,results};
+  return {html,open,stage,actions,quiz,x,settle,answer,check,under,hint,leave,kindOf,regOf,qview,look:v=>V.look(v),zoom:f=>V.zoom(f),next(){ x.q.i++; },find,results};
 };

@@ -53,10 +53,18 @@ const zoomBtns=()=>`<div class="seg" role="group" aria-label="Zoom">${[1,1.75,3]
 const answer=c=>{ if(c.see) return esc(c.e.name); if(c.plate) return esc(c.label.t)||'See the label on the plate.'; const d=TYPES[c.e.type].fields[c.f]; return show(c.e,c.f,1)+(d.plus&&c.e[d.plus]?` (${esc(c.e[d.plus])})`:'')};
 const SUB={muscle:'nerve',approach:'plane',fact:'prompt',space:'contents',ligament:'role',portal:'place',procedure:'landmark',injury:'why',test:'means',vessel:'origin',root:'motor',nerve:'motor',bone:'landmarks',joint:'kind'}, sub=e=>arr(e[SUB[e.type]]).join(', ');
 
-const quiz3View=()=>{ const Q=X.x.q, q=Q.items[Q.i];
-  if(!q){ const miss=Q.log.filter(l=>!l.ok); return `<div class="wrap narrow"><h1>${Q.right} of ${Q.items.length} correct</h1>${miss.length?`<h2>Look at these again</h2><ul class="list">${miss.map(m=>`<li>${m.id?`<button data-act="xentry" data-id="${m.id}"><strong>${esc(m.n)}</strong><span>Open in 3D</span></button>`:`<span class="plain">${esc(m.n)}</span>`}</li>`).join('')}</ul>`:'<p>Clean sheet</p>'}<div class="row"><button class="go" data-act="newquiz">New quiz</button></div></div>`; }
-  const d=Q.done; return `<div class="q3"><div class="host3" data-v3="quiz"></div><div class="ask ${d?d.ok?'yes':'no':''}" aria-live="polite">${prog(Q.i+(d?1:0),Q.items.length,'Questions answered')}<p>${Q.i+1} of ${Q.items.length}${d?', '+esc(d.msg):Q.mode==='find'?', tap it on the model':''}</p><h1>${Q.mode==='name'&&!d&&!Q.shown?'What is highlighted?':esc(q.n)}</h1>
-    <div class="row">${d?`<button class="go" data-act="q3next">${Q.i+1<Q.items.length?'Next':'See result'}</button>${q.e?`<a class="btn" href="#x-${q.e.id}">Open entry</a>`:''}`:Q.mode==='name'?Q.shown?'<button data-act="q3mark" data-ok="">Missed it</button><button class="go" data-act="q3mark" data-ok="1">Knew it</button>':'<button class="go" data-act="q3show">Show name</button>':'<button data-act="q3give">Show me</button>'}<button data-act="newquiz">Stop</button></div></div></div>`; };
+const HAND='<path d="M9 11.500V5.300a1.600 1.600 0 0 1 3.200 0v5.200l5 1.100a2.200 2.200 0 0 1 1.700 2.500l-.700 4.200A3.200 3.200 0 0 1 15 21h-2.300a4 4 0 0 1-3-1.300L5.500 15a1.600 1.600 0 0 1 2.300-2.200z"/>';
+// The question sits on top, the answer bar below. The bar always says what to do next, and has one main button.
+const quiz3View=()=>{ const Q=X.x.q, q=Q.items[Q.i], d=Q.done, find=Q.mode==='find', kind=X.kindOf(q), label=kind==='landmark'?'Bony landmark':TYPES[kind].label, last=Q.i+1>=Q.items.length, touch=matchMedia('(any-pointer:coarse)').matches, fact=q.e?arr(q.e.pearl)[0]||sub(q.e):'';
+  const bar=(cls,h,p,btn,i)=>`<div class="qbar ${cls}" role="group" aria-label="Your answer"><div class="qsay" role="status">${i?`<span class="mk ${cls}">${ico(i)}</span>`:''}<div><strong>${h}</strong>${p?`<p>${p}</p>`:''}</div></div><div class="row">${btn}</div></div>`;
+  const low1=/, /.test(q.n)?low(q.n.split(', ')[0]):low(q.n), next=`<button class="go" data-act="q3next">${last?'See your result':'Next question'}</button>`, giveup='<button data-act="q3give">I don\'t know</button>', hint=Q.hint?'':'<button data-act="q3hint">Hint</button>';
+  return `<div class="q3"><div class="host3" data-v3="quiz"></div>
+    <div class="ask">${prog(Q.i+(d?1:0),Q.items.length,'Questions answered')}<div><p>Question ${Q.i+1} of ${Q.items.length}. ${label}, ${RN[X.regOf(q)].toLowerCase()}</p><h1>${find?`Find: <b>${esc(q.n)}</b>`:d||Q.shown?esc(q.n):`Name the outlined ${label.toLowerCase()}`}</h1></div><button data-act="newquiz">Stop</button></div>
+    <div class="qtools" role="group" aria-label="Turn and zoom the model">${[['front','Front'],['back','Back'],['side','Side'],['inside','Inner']].map(([v,n])=>`<button data-act="q3look" data-v="${v}">${n}</button>`).join('')}<button data-act="q3zoom" data-f=".6" aria-label="Zoom in">${ico('<path d="M12 6v12M6 12h12"/>')}</button><button data-act="q3zoom" data-f="1.6" aria-label="Zoom out">${ico('<path d="M6 12h12"/>')}</button><button data-act="q3view">Reset</button></div>
+    ${d?bar(d.ok?'yes':'no',d.ok?Q.hint?'Correct, with a hint':'Correct':find?d.picked?`Not quite. You picked ${/^another/.test(d.picked)?d.picked:'the '+esc(low(d.picked))}`:'Here it is':'Back in today\'s review',(find&&!d.ok?`${esc(q.n)} is marked in green. `:'')+esc(fact),next,d.ok?'<path d="m5 12.500 4.500 4.500L19 7.500"/>':'<path d="M7 7l10 10M17 7 7 17"/>')
+    :!find?Q.shown?bar('','Did you have it right?','Be strict: the grade decides when this card comes back.','<button data-act="q3mark" data-ok="">Missed it</button><button class="go" data-act="q3mark" data-ok="1">Knew it</button>'):bar('','What is it called?','Say the name, then check yourself.','<button class="go" data-act="q3show">Show name</button>')
+    :Q.pick?bar('picked','Is this your answer?',`Check it, or ${touch?'tap':'click'} something else to change it.`,`${kind==='landmark'?'':'<button data-act="q3under">Hide it, look under</button>'}<button class="go" data-act="q3check">Check answer</button>`,HAND)
+    :bar('',`${touch?'Tap':'Click'} the ${esc(low1).replace(/^the /i,'')} on the model`,`${!Q.hint?'':kind==='landmark'?'Hint: it is near the middle of the view. ':'Hint: it is one of the solid ones. '}${touch?'Drag to turn the model, pinch to zoom.':'Drag to turn the model, scroll to zoom.'}`,`${giveup}${hint}`,HAND)}</div>`; };
 const views={
   explore(){ return X.html(); },
   about(){ return `<div class="wrap narrow"><a class="back gear" href="#data">${ico(IC.back)}Settings</a><h1>Sources and licence</h1><h2>3D anatomy</h2><p>BodyParts3D, © The Database Center for Life Science, licensed under <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a>.</p><p><a href="https://www.z-anatomy.com">Z-Anatomy</a>, the open source atlas of anatomy, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p><p>Changes made here: musculoskeletal parts only, left side mirrored from the right, meshes simplified and recoloured, some names changed to common surgical usage, some origin and insertion marks corrected. The files in the models folder are shared under CC BY-SA 4.0.</p><p>The model shows one idealised adult male. Nerves and vessels vary between patients, and their drawn course is approximate. Do not plan an incision from it.</p><h2>Text</h2><p>Written for this app from Netter's Concise Orthopaedic Anatomy, 2nd edition (Thompson, 2010). Page numbers are the printed ones. Sobotta and Yokochi pages come from each atlas's own index. The book predates current treatment guidance, so treatment is left out.</p></div>`; },
@@ -108,15 +116,15 @@ const views={
     return `<div class="study"><div class="row bar"><span class="count">${R.queue.length} left</span>${prog(R.done,R.done+R.queue.length,'Cards answered')}${R.undo.length?'<button data-act="undo">Undo</button>':''}<a class="btn" href="${esc(R.back)}">Stop</a></div>
     <div class="stage${c.plate?' withplate':c.see?' with3':''}"><section class="card" aria-live="polite"${R.open?'':' data-act="open"'}><p>${c.plate?esc(c.e.name):TYPES[c.e.type].label+', '+RN[c.e.region].toLowerCase()}</p><h1>${esc(c.q)}</h1>${R.open?`<div class="a">${answer(c)}</div>${c.e.pearl?`<p>${esc(c.e.pearl)}</p>`:''}<p><a href="${c.plate?'#p-'+c.plate.id:'#e-'+c.e.id}">${c.plate?'Open plate':'Open full entry'}</a></p>`:''}</section>${c.plate?plateView(c.plate,'card',c.label.id,R.open):c.see?'<div class="host3" data-v3="card"></div>':''}</div>
     <div class="actions">${c.plate?zoomBtns():''}${R.open?`<div class="grades">${['Again','Hard','Good','Easy'].map((t,g)=>`<button data-act="grade" data-g="${g}">${t}<small>${iv(g)}</small></button>`).join('')}</div>`:'<button class="go" data-act="open" style="justify-content:center">Show answer</button>'}<p class="keys soft small">Space shows the answer. Keys 1 to 4 grade it.</p></div></div>`},
+  result(id){ return Log.view(id); },
   quiz(){
-    if(X.x.q) return quiz3View();
-    const Q=ui.quiz;
-    if(!Q) return `<div class="wrap narrow">${page('Quiz',"A wrong answer puts that card back in today's review.")}<form id="quizf"><fieldset class="modes"><legend class="vh">Kind of quiz</legend>${[['find','Find it in 3D','You get a name, tap the structure'],['name','Name it in 3D','A structure lights up, say what it is'],['mc','Multiple choice','Origins, nerves, planes, roots and tests']].map(([v,n,d],i)=>`<label><input type="radio" name="qm" value="${v}"${(ui.qm||'find')===v?' checked':''}><strong>${n}</strong><span>${d}</span></label>`).join('')}</fieldset><div class="two"><label>Region<select id="qr">${regionOpts(settings().focus)}</select></label><label>Type<select id="qt">${opt([['','All types'],...(ui.qm==='mc'?Object.entries(TYPES).filter(([,d])=>Object.values(d.fields).some(f=>f.quiz)).map(([k,d])=>[k,d.plural]):[['muscle','Muscles'],['nerve','Nerves'],['vessel','Vessels'],['ligament','Ligaments'],['bone','Bones'],...(ui.qm==='name'?[]:[['landmark','Bony landmarks']])])],'')}</select></label><label>Questions<select id="qn">${opt([['10','10'],['20','20'],['40','40']],'10')}</select></label></div><button class="go">Start quiz</button><p id="msg" role="alert"></p></form></div>`;
+    if(X.x.q?.items[X.x.q.i]) return quiz3View();
+    const Q=ui.quiz, H=ui.hold, sel={r:settings().focus,t:'',n:'10',...ui.qsel};
+    if(!Q) return `<div class="wrap narrow">${page('Quiz',"A wrong answer puts that card back in today's review.")}${H?`<section class="panel held"><div><h2>Unfinished quiz</h2><p class="soft">${Log.MODE[H.mode]}, ${H.rec.items.length} of ${H.items.length} answered</p></div><div class="row"><button data-act="dropquiz">End it</button><button class="go" data-act="resume">Continue</button></div></section>`:''}<form id="quizf"><fieldset class="modes"><legend class="vh">Kind of quiz</legend>${[['find','Find it in 3D','You get a name, tap the structure'],['name','Name it in 3D','A structure lights up, say what it is'],['mc','Multiple choice','Origins, nerves, planes, roots and tests']].map(([v,n,d],i)=>`<label><input type="radio" name="qm" value="${v}"${(ui.qm||'find')===v?' checked':''}><strong>${n}</strong><span>${d}</span></label>`).join('')}</fieldset><div class="two"><label>Region<select id="qr">${regionOpts(sel.r)}</select></label><label>Type<select id="qt">${opt([['','All types'],...(ui.qm==='mc'?Object.entries(TYPES).filter(([,d])=>Object.values(d.fields).some(f=>f.quiz)).map(([k,d])=>[k,d.plural]):[['muscle','Muscles'],['nerve','Nerves'],['vessel','Vessels'],['ligament','Ligaments'],['bone','Bones'],...(ui.qm==='name'?[]:[['landmark','Bony landmarks']])])],sel.t)}</select></label><label>Questions<select id="qn">${opt([['10','10'],['20','20'],['40','40']],sel.n)}</select></label></div><button class="go">Start quiz</button><p id="msg" role="alert"></p></form>${Log.history(ui.allquiz)}</div>`;
     const q=Q.items[Q.i];
-    if(!q){const miss=Q.items.filter(x=>x.pick!==x.ans);return `<div class="wrap narrow"><h1>${Q.items.length-miss.length} of ${Q.items.length} correct</h1>${miss.length?`<h2>Look at these again</h2><dl>${miss.map(x=>`<dt><a href="#e-${x.eid}">${esc(x.q)}</a></dt><dd>${esc(x.opts[x.ans])}</dd>`).join('')}</dl>`:'<p>Clean sheet.</p>'}<div class="row"><button class="go" data-act="newquiz">New quiz</button></div></div>`}
     return `<div class="wrap narrow"><div class="row"><span class="soft" style="margin-right:auto">Question ${Q.i+1} of ${Q.items.length}</span><button data-act="newquiz">Stop</button></div>${prog(Q.i+(q.pick!=null?1:0),Q.items.length,'Questions answered')}<section class="card"><h1>${esc(q.q)}</h1></section>
     <div class="opts">${q.opts.map((o,i)=>`<button data-act="pick" data-i="${i}" class="${q.pick==null?'':i===q.ans?'yes':i===q.pick?'no':''}"${q.pick!=null?' aria-disabled="true"':''}>${esc(o)}${q.pick!=null&&i===q.ans?' (correct)':q.pick===i&&i!==q.ans?' (your answer)':''}</button>`).join('')}</div>
-    ${q.pick!=null?`<div class="row"><button class="go" data-act="next">Next</button><a class="btn" href="#e-${q.eid}">Open entry</a></div>`:''}</div>`},
+    ${q.pick!=null?`<div class="row"><button class="go" data-act="next">${Q.i+1<Q.items.length?'Next question':'See your result'}</button><a class="btn" href="#e-${q.eid}">Open entry</a></div>`:''}</div>`},
   plates(){
     const ok=Store.files(), groups=REGIONS.map(([k,n])=>[n,[...P.values()].filter(p=>p.region===k)]).filter(g=>g[1].length), pg=Plates.pages();
     return `<div class="wrap">${page('Plates','Open your Netter or Sobotta PDF, pick a page, and its printed labels are covered so you can test yourself.')}
@@ -161,6 +169,7 @@ function parse(){
   if(h==='atlas'||h==='cases'){ if(ui.mode!==h) ui.filter={q:'',region:'',type:''}; ui.mode=h; return ['split','']; }
   if(h.startsWith('e-')){ if(route!=='split') ui.mode=E.get(h.slice(2))?.type==='approach'?'cases':'atlas'; return ['split',h.slice(2)]; }
   if(h.startsWith('pe-')) return ['plateEdit',h.slice(3)];
+  if(h.startsWith('q-')) return ['result',h.slice(2)];
   if(h.startsWith('p-')) return ['plate',h.slice(2)];
   if(h.startsWith('edit-')) return ['form',h.slice(5)];
   if(h==='add') return ['form',''];
@@ -180,7 +189,7 @@ const dot=t=>['muscle','nerve','vessel','ligament','bone'].includes(t)?`<i class
 const badge=()=>{ const b=$('#badge'), t=today(); let n=0; for(const c of C.values()) if(srs(c.id)?.due<=t) n++; b.textContent=n?n>99?'99+':n:''; b.setAttribute('aria-label',n?n+' to review':''); };
 const status=()=>{ badge(); const s=$('#status'); if(s) s.textContent=Store.status(); };
 function go(){
-  const was=route, mode=ui.mode, fil=JSON.stringify(ui.filter); [route,arg]=parse(); document.body.dataset.route=route; if(route==='split'&&E.has(arg)) seen(arg); document.title=({split:E.get(arg)?.name||'Library',home:'Today',quiz:'Quiz',plates:'Plates',plate:'Plate',plateEdit:'Edit plate',review:'Review',data:'Settings',about:'Sources',form:'Entry'}[route]||'Explore')+' | Osteon'; if(route!=='quiz') X.x.q=null;
+  const was=route, mode=ui.mode, fil=JSON.stringify(ui.filter); [route,arg]=parse(); document.body.dataset.route=route; if(route==='split'&&E.has(arg)) seen(arg); document.title=({split:E.get(arg)?.name||'Library',home:'Today',quiz:'Quiz',result:'Quiz result',plates:'Plates',plate:'Plate',plateEdit:'Edit plate',review:'Review',data:'Settings',about:'Sources',form:'Entry'}[route]||'Explore')+' | Osteon'; if(route!=='quiz') park();
   if($('#book').open) $('#book').close();
   if(route==='explore'&&was==='explore'&&$('#x')){ X.open(arg); return; }
   if(route!==was) ui.zoom=1;
@@ -188,13 +197,13 @@ function go(){
     $('.split').classList.toggle('has',!!arg); $('#detail').innerHTML=views.detail(); $('#detail').scrollTop=0;
     document.querySelectorAll('#hits a').forEach(a=>a.hash==='#e-'+arg?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));
   } else { draw(); main.scrollTop=0; }
-  const tab=route==='split'||route==='form'?'atlas':/^plate/.test(route)?'plates':route==='review'||innerWidth<760&&/^(data|about)$/.test(route)?'home':route==='about'?'data':route;
+  const tab=route==='split'||route==='form'?'atlas':/^plate/.test(route)?'plates':route==='result'?'quiz':route==='review'||innerWidth<760&&/^(data|about)$/.test(route)?'home':route==='about'?'data':route;
   document.querySelectorAll('.main-nav a:not(.brand)').forEach(a=>a.hash==='#'+tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
 }
 const to=h=>location.hash==='#'+h?go():location.hash=h;
 function startReview(ids,back='#home'){ const p=ids?null:plan(); ui.review={queue:ids||[...p.due,...p.fresh].map(c=>c.id),open:false,done:0,again:0,undo:[],back}; }
-function makeQuiz(region,type,n){
-  const pool=shuffle([...C.values()].filter(c=>c.f&&TYPES[c.e.type].fields[c.f]?.quiz&&(!region||c.e.region===region)&&(!type||c.e.type===type))), items=[];
+function makeQuiz(region,type,n,ids){
+  const pool=shuffle([...C.values()].filter(c=>c.f&&TYPES[c.e.type].fields[c.f]?.quiz&&(!region||c.e.region===region)&&(!type||c.e.type===type)&&(!ids||ids.includes(c.id)))), items=[];
   for(const c of pool){
     if(items.length>=n) break;
     const val=String(c.e[c.f]), near=shuffle([...E.values()].filter(e=>e.type===c.e.type&&e.id!==c.e.id&&e[c.f])).sort((a,b)=>(b.region===c.e.region)-(a.region===c.e.region)), opts=[val];
@@ -207,13 +216,25 @@ function makeQuiz(region,type,n){
 }
 const say=t=>{const m=$('#msg'); if(m) m.textContent=t};
 
-const redrawAsk=()=>{ const a=$('.q3 .ask'); if(!a) return draw(); const t=document.createElement('div'); t.innerHTML=quiz3View(); const n=t.querySelector('.ask'); n?a.replaceWith(n):draw(); };
-const X=Explore({$,esc,E:()=>E,RN,rich,fields:e=>fieldsHtml(e),isOwn,srs,shuffle,seen,recent,to:h=>to(h),route:()=>route,quiz3:r=>acts.quiz3({dataset:{r}}),redrawQuiz:redrawAsk,score:(id,ok)=>Store.put('srs-'+id,grade(srs(id),ok?2:0))});
+const redrawAsk=()=>{ if(!$('.q3 .ask')) return draw(); const t=document.createElement('div'), had=document.activeElement?.closest?.('.qbar'); t.innerHTML=quiz3View(); for(const k of ['.ask','.qbar']) $('.q3 '+k).replaceWith(t.querySelector(k)); if(had) $('.qbar .go')?.focus({preventScroll:true}); };
+// Leaving a 3D quiz half way keeps it, so it can be continued from the Quiz page.
+function park(){ const Q=X.x.q; if(!Q) return; if(Q.done){ Q.i++; Q.shown=false; } ui.hold=Q.items[Q.i]&&Q.rec?.items.length?Q:null; X.leave(); }
+const finish=rec=>{ ui.quiz=ui.hold=null; X.leave(); rec?.items.length?to('q-'+rec.id):location.hash==='#quiz'?draw():to('quiz'); };
+const begin3=(region,type,mode,n,keys)=>{ if(!X.quiz(region,type,mode,n,keys)) return false; ui.quiz=ui.hold=null; const Q=X.x.q; Q.rec=Log.start({mode,region,type,total:Q.items.length,...(keys&&{redo:1})}); route==='quiz'&&location.hash==='#quiz'?draw():to('quiz'); return true; };
+const beginMc=(region,type,n,ids)=>{ const items=makeQuiz(region,type,n,ids); if(!items.length) return false; X.leave(); ui.hold=null; ui.quiz={i:0,items,t0:Date.now(),rec:Log.start({mode:'mc',region,type,total:items.length,...(ids&&{redo:1})})}; route==='quiz'?draw():to('quiz'); main.scrollTop=0; return true; };
+const Log=Results({esc,RN,prog,ico,IC,page,empty,has:id=>E.has(id)});
+const X=Explore({$,esc,E:()=>E,RN,rich,fields:e=>fieldsHtml(e),isOwn,srs,shuffle,seen,recent,to:h=>to(h),route:()=>route,quiz3:r=>acts.quiz3({dataset:{r}}),redrawQuiz:redrawAsk,score:(id,g)=>Store.put('srs-'+id,grade(srs(id),g)),answered:i=>Log.add(X.x.q.rec,i)});
 const acts={
   ...X.actions,
-  quiz3(b){ ui.quiz=null; if(X.quiz(b.dataset.r||'','','find',10)){ location.hash==='#quiz'?draw():to('quiz'); } },
-  q3next(){ X.next(); X.x.q.shown=false; if(!X.x.q.items[X.x.q.i]) return draw(); X.stage($('.q3 .host3'),'quiz'); redrawAsk(); },
-  q3show(){ X.x.q.shown=true; redrawAsk(); }, q3mark(b){ X.settle(!!b.dataset.ok,b.dataset.ok?'Correct':'Back in review'); }, q3give(){ X.settle(false,'Here it is'); },
+  quiz3(b){ begin3(b.dataset.r||'','','find',10); },
+  q3next(){ X.next(); const Q=X.x.q; Q.shown=false; if(!Q.items[Q.i]) return finish(Q.rec); X.x.q.done=null; X.x.q.pick=null; X.x.q.hint=false; redrawAsk(); X.stage($('.q3 .host3'),'quiz'); },
+  q3check(){ X.check(); }, q3under(){ X.under(); }, q3hint(){ X.hint(); }, q3look(b){ X.look(b.dataset.v); }, q3zoom(b){ X.zoom(+b.dataset.f); }, q3view(){ X.qview(X.x.q.hint||!!X.x.q.done); },
+  resume(){ X.x.q=ui.hold; ui.hold=null; draw(); }, dropquiz(){ finish(ui.hold.rec); }, allquiz(){ ui.allquiz=true; draw(); },
+  redo(b){ const r=Log.get(b.dataset.id), k=r.items.filter(i=>!i.ok).map(i=>i.k); if(!(r.mode==='mc'?beginMc('','',40,k):begin3('','',r.mode,40,k))){ b.disabled=true; b.textContent='These are no longer in the library'; } },
+  again(b){ const r=Log.get(b.dataset.id), n=r.redo?10:r.total; r.mode==='mc'?beginMc(r.region,r.type,n):begin3(r.region,r.type,r.mode,n); },
+  weak3(){ begin3('','','find',20,Log.weak().filter(i=>!i.mc).slice(0,20).map(i=>i.k)); }, weakmc(){ beginMc('','',20,Log.weak().filter(i=>i.mc).slice(0,20).map(i=>i.k)); },
+  delquiz(b){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='Tap again to delete this result'; return; } Store.drop('quiz-'+b.dataset.id); to('quiz'); },
+  q3show(){ X.x.q.shown=true; redrawAsk(); }, q3mark(b){ X.settle(!!b.dataset.ok); }, q3give(){ X.x.q.pick=null; X.settle(false); },
   book(b){ openBook(b.dataset.b,+b.dataset.p); }, bturn(b){ openBook(ui.book.k,ui.book.p+ +b.dataset.d); }, bclose(){ $('#book').close(); }, bzoom(){ const p=$('#bpage'); p.classList.toggle('big'); },
   async bplate(b){ await work(b,()=>Plates.fromBook(ui.book.k,ui.book.p,settings().focus||'shoulder')); },
   review(){ startReview(); to('review'); },
@@ -223,9 +244,9 @@ const acts={
   open(){ if(ui.review.open) return; ui.review.open=true; draw(); $('[data-g="2"]')?.focus({preventScroll:true}); },
   grade(b){ const R=ui.review,id=R.queue.shift(),g=+b.dataset.g,prev=srs(id); R.undo.push({id,prev,g}); Store.put('srs-'+id,grade(prev,g)); R.done++; if(!g){R.again++; R.queue.splice(Math.min(6,R.queue.length),0,id);} R.open=false; draw(); main.focus({preventScroll:true}); },
   undo(){ const R=ui.review,u=R.undo.pop(); if(!u) return; if(!u.g){const i=R.queue.indexOf(u.id); if(i>=0) R.queue.splice(i,1); R.again--;} R.queue.unshift(u.id); R.done--; u.prev?Store.put('srs-'+u.id,u.prev):Store.drop('srs-'+u.id); R.open=true; draw(); },
-  pick(b){ const q=ui.quiz.items[ui.quiz.i]; if(q.pick!=null) return; q.pick=+b.dataset.i; if(q.pick!==q.ans) Store.put('srs-'+q.cid,grade(srs(q.cid),0)); draw(); $('[data-act=next]').focus({preventScroll:true}); },
-  next(){ ui.quiz.i++; draw(); main.scrollTop=0; main.focus({preventScroll:true}); },
-  newquiz(){ ui.quiz=null; X.x.q=null; draw(); },
+  pick(b){ const q=ui.quiz.items[ui.quiz.i]; if(q.pick!=null) return; q.pick=+b.dataset.i; const Q=ui.quiz, e=E.get(q.eid), ok=q.pick===q.ans; Log.add(Q.rec,{k:q.cid,n:q.q,ok,s:Math.min(600,Math.round((Date.now()-Q.t0)/1000)),r:e?.region,ty:e?.type,id:q.eid,...(!ok&&{a:q.opts[q.pick],c:q.opts[q.ans]})}); if(!ok) Store.put('srs-'+q.cid,grade(srs(q.cid),0)); draw(); $('[data-act=next]').focus({preventScroll:true}); },
+  next(){ const Q=ui.quiz; Q.i++; Q.t0=Date.now(); if(!Q.items[Q.i]) return finish(Q.rec); draw(); main.scrollTop=0; main.focus({preventScroll:true}); },
+  newquiz(){ finish((ui.quiz||X.x.q)?.rec); },
   cancel(){ const id=ui.form?.id; ui.form=null; to(id?'e-'+id:'atlas'); },
   revert(b){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='Tap again to confirm'; return; } const id=b.dataset.id; Store.drop('entry-'+id); rebuild(); E.has(id)?draw():to('atlas'); },
   zoom(b){ ui.zoom=+b.dataset.z; draw(); },
@@ -245,6 +266,7 @@ document.addEventListener('keydown',ev=>{
   const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName);
   if(ev.key==='/'&&!typing){ ev.preventDefault(); if(route!=='split'&&route!=='explore') to('explore'); setTimeout(()=>($('#xq')||$('#q'))?.focus(),60); return; }
   if(ev.key==='Enter'&&ev.target.id==='xq') return $('#xres button')?.click();
+  if(route==='quiz'&&X.x.q&&!typing&&!ev.metaKey&&!ev.ctrlKey){ if(ev.key==='Enter'&&!ev.target.closest('button,a')) return $('.qbar .go')?.click(); if(ev.key==='h') return $('[data-act=q3hint]')?.click(); }
   if(route==='quiz'&&ui.quiz&&!typing&&/^[1-4]$/.test(ev.key)) return document.querySelector(`[data-act=pick][data-i="${ev.key-1}"]`)?.click();
   if(route!=='review'||!ui.review?.queue.length||ev.metaKey||ev.ctrlKey||/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) return;
   if(ev.key===' '&&!ui.review.open){ ev.preventDefault(); acts.open(); }
@@ -294,7 +316,7 @@ document.addEventListener('change',ev=>{ const t=ev.target, set=o=>Store.put('se
   else if(t.id==='pics'&&t.files.length){ const fs=[...t.files], r=$('#preg').value; say('Adding pictures'); (async()=>{ let id; try{ for(const f of fs) id=await Plates.fromImage(f,r); rebuild(); to(fs.length>1?'plates':'pe-'+id); }catch(e){ rebuild(); draw(); say(e.message); } })(); }
 });
 document.addEventListener('submit',ev=>{ ev.preventDefault(); const id=ev.target.id;
-  if(id==='quizf'){ const qm=ui.qm||'find'; if(qm!=='mc'){ if(!X.quiz($('#qr').value,$('#qt').value,qm,+$('#qn').value)) return say('Nothing to ask for that choice. Try a wider region or type.'); return draw(); } const items=makeQuiz($('#qr').value,$('#qt').value,+$('#qn').value); if(!items.length) return say('Not enough entries for that choice. Try a wider region or type.'); ui.quiz={i:0,items}; draw(); }
+  if(id==='quizf'){ const qm=ui.qm||'find', q=[$('#qr').value,$('#qt').value], n=+$('#qn').value; ui.qsel={r:q[0],t:q[1],n:String(n)}; if(!(qm==='mc'?beginMc(...q,n):begin3(...q,qm,n))) say('Nothing to ask for that choice. Try a wider region or type.'); }
   if(id==='restore'){ try{ const n=Store.load($('#paste').value); rebuild(); $('#paste').value=''; say(n?`Restored ${n} items.`:'Nothing newer in that backup.'); }catch{ say('That is not a backup from this app. Paste the whole text.'); } }
   if(id==='entryf'){ const v=ui.form.v, T=TYPES[v.type], e={id:ui.form.id||slug(v.type+'-'+v.name),type:v.type,region:v.region,name:v.name.trim()};
     if(!e.name) return say('Give the entry a name.');
