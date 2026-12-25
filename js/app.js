@@ -57,7 +57,7 @@ const views={
     const bars=REGIONS.map(([r,name])=>{const cs=[...C.values()].filter(c=>c.e.region===r),k=cs.filter(learned).length;return `<a href="#r-${r}"><span>${name}</span><i><b style="width:${cs.length?k/cs.length*100:0}%"></b></i><span>${k}/${cs.length}</span></a>`}).join('');
     const next=[...E.values()].filter(e=>e.type==='approach'&&(!s.focus||e.region===s.focus)); const ap=next.length?next[today()%next.length]:null;
     return `<div class="home"><section class="hero"><div class="host3" data-v3="home"></div><p class="hint">Tap a region, or pinch and scroll to go closer</p></section><section class="side">
-    <header><h1>Today</h1><label class="inline">Rotation<select id="focus">${regionOpts(s.focus,'All regions')}</select></label></header>
+    <div class="mark">${LOGO.wide}</div><header><h1>Today</h1><label class="inline">Rotation<select id="focus">${regionOpts(s.focus,'All regions')}</select></label></header>
     <div class="due"><span class="big">${n}</span><p>${n?`cards: ${p.due.length} to review, ${p.fresh.length} new`:'cards left today'}</p></div>
     <div class="row">${n?'<button class="go" data-act="review">Start review</button>':'<a class="btn go" href="#quiz">Take a quiz</a>'}<button data-act="quiz3" data-r="${s.focus}">Find it in 3D</button></div>
     ${ap?`<section class="tcase"><p>Approach of the day</p><h2>${esc(ap.name)}</h2><p class="soft">${esc(ap.use)}</p><div class="row"><button data-act="xwalk" data-id="${ap.id}">Walk through in 3D</button></div></section>`:''}
