@@ -1,0 +1,187 @@
+// The 3D explorer screen: search, layers, peel, structure sheet, operative walk-through and 3D questions.
+// app.js passes in what it shares: entries, cards, formatting and navigation.
+const Explore = app => {
+  const {$,esc,E,RN}=app, V=Viewer, S=V.st;
+  const LAYERS=[['skin','Skin'],['fascia','Fascia'],['muscle','Muscle'],['vessel','Vessels'],['nerve','Nerves'],['joint','Ligaments'],['bone','Bone'],['print','Attachments']];
+  const KIND={bone:'Bone',joint:'Ligament or cartilage',muscle:'Muscle',fascia:'Fascia or bursa',vessel:'Vessel',nerve:'Nerve',skin:'Surface region',print:'Attachment'};
+  const x={peel:100,sel:null,entry:'',walk:null,find:'',closed:false,msg:'',region:'',stack:[]};
+  const depths=MODELS.filter(m=>m.l==='muscle').map(m=>m.d).sort((a,b)=>a-b);
+  const narrow=()=>innerWidth<760, icon=(p,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${p}</svg>`;
+  const I={close:'<path d="M18 6 6 18M6 6l12 12"/>',back:'<path d="m15 18-6-6 6-6"/>',next:'<path d="m9 18 6-6-6-6"/>',plus:'<path d="M5 12h14M12 5v14"/>',minus:'<path d="M5 12h14"/>',reset:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',tag:'<path d="M12 3H4v8l9 9 8-8zM8 8h.01"/>',down:'<path d="m6 9 6 6 6-6"/>',up:'<path d="m18 15-6-6-6 6"/>'};
+
+  // A muscle's footprints: names differ slightly between the muscle and its attachment marks.
+  const core=n=>n.toLowerCase().replace(/ (muscle|muscles)$/,'').replace(/ muscle(s)? of /,' of ').replace(/ (part|head)s? of /,' of ').trim();
+  const GROUP=[[/quadriceps/i,/^(Rectus femoris|Vastus)/],[/triceps surae/i,/^(Soleus|Calcaneal|.*gastroc)/],[/^triceps brachii/i,/triceps brachii/],[/^biceps brachii/i,/biceps brachii/],[/^biceps femoris/i,/biceps femoris/],[/^deltoid/i,/deltoid/],[/^pectoralis major/i,/pectoralis major/],[/^iliopsoas/i,/^(Iliacus|Psoas major)/],[/^erector/i,/^(Iliocost|Longiss|Spinalis)/],[/^common flexor/i,/^(Flexor carpi radialis|Palmaris longus|Humeral head of flexor carpi|Superficial head of pron|Humero-ulnar)/],[/^common extensor/i,/^(Extensor carpi radialis brevis|Extensor digitorum$|Extensor digiti|Humeral head of extensor)/],[/^flexor digitorum superficialis/i,/flexor digitorum superficialis/],[/^flexor carpi ulnaris/i,/flexor carpi ulnaris/],[/^extensor carpi ulnaris/i,/extensor carpi ulnaris/],[/^pronator teres/i,/pronator teres/],[/^adductor pollicis/i,/adductor pollicis/],[/^patellar/i,/^(Rectus femoris|Vastus)/],[/^latissimus/i,/^Latissimus/]];
+  const prints=ms=>MODELS.filter(p=>p.l==='print'&&ms.some(m=>m.l==='muscle'&&(core(p.n)===core(m.n)||GROUP.some(([a,b])=>a.test(p.n)&&b.test(m.n)))));
+  const muscleOf=p=>MODELS.filter(m=>m.l==='muscle'&&prints([m]).includes(p));
+
+  const clear=()=>({only:null,extra:null,ghost:null,risk:null,hot:new Set(),sel:null,oneSide:false,quiz:false,aside:''});
+  function peelState(v){   // 0 skin ... 100 bone
+    const on={skin:v<5,fascia:v<14,muscle:v<82,vessel:v<90,nerve:v<90,joint:v<97,bone:true,print:S.on.print}, q=(v-14)/68; return {on,peel:v<5?0:v<14?.001:v<82?depths[Math.min(depths.length-1,Math.max(0,q*depths.length|0))]+.0001:99}; }
+  const base=()=>set({...clear(),...peelState(x.peel)});
+  const set=o=>V.set(o).catch(()=>{ x.msg='A layer could not be downloaded. Check your connection, then turn it on again.'; bar(); });
+
+  function html(){
+    return `<section class="x${x.closed?' closed':''}" id="x"><div class="host3" id="stage"></div>
+    <div class="xfind"><label class="field">${icon(I.search,16)}<span class="vh">Find a structure</span><input id="xq" type="search" autocomplete="off" placeholder="Find any structure" value="${esc(x.find)}"><kbd>/</kbd></label><div class="res" id="xres" hidden></div></div>
+    <div class="dock" role="group" aria-label="Layers">${LAYERS.map(([k,n])=>`<button data-act="xlayer" data-l="${k}" aria-pressed="false"><i class="sw ${k}"></i>${n}</button>`).join('')}</div>
+    <div class="tools"><div class="seg" role="group" aria-label="View from">${[['front','Front'],['back','Back'],['side','Side'],['inside','Inner'],['top','Top'],['under','Under']].map(([k,n])=>`<button data-act="xlook" data-v="${k}">${n}</button>`).join('')}</div>
+      <div class="seg icons"><button data-act="xzoom" data-f="1.6" aria-label="Zoom out">${icon(I.minus)}</button><button data-act="xzoom" data-f=".6" aria-label="Zoom in">${icon(I.plus)}</button><button data-act="xhome" aria-label="Whole body">${icon(I.reset)}</button><button data-act="xfocus" aria-label="Fade the rest of the body when close" title="Fade the rest of the body when close" aria-pressed="${S.focus!==false}">${icon('<circle cx="12" cy="12" r="3"/><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/>')}</button><button data-act="xlabels" aria-label="Labels" aria-pressed="${S.labels}">${icon(I.tag)}</button></div></div>
+    <div class="peel"><span>Skin</span><input id="peel" type="range" min="0" max="100" value="${x.peel}" aria-label="Peel from skin to bone"><span>Bone</span></div>
+    <p class="load" id="xload" role="status"></p><aside class="sheet" id="sheet" aria-label="Details"></aside></section>`;
+  }
+  function bar(t){ const l=$('#xload'); if(l) l.textContent=t??x.msg; }
+  function dock(){ document.querySelectorAll('[data-act=xlayer]').forEach(b=>b.setAttribute('aria-pressed',!!S.on[b.dataset.l])); const p=$('#peel'); if(p){ p.value=x.peel; p.style.setProperty('--v',x.peel+'%'); } }
+
+  // Sheet contents.
+  const acts3=(a)=>`<div class="chips">${a.map(([k,t,on])=>`<button data-act="${k}"${on==null?'':` aria-pressed="${!!on}"`}>${t}</button>`).join('')}</div>`;
+  function sheet(){
+    const el=$('#sheet'); if(!el) return; let h='';
+    if(x.walk) h=walkHtml(); else if(x.entry){ const e=E().get(x.entry); if(e) h=`${top(TYPES[e.type].label+', '+RN[e.region].toLowerCase(),e.name)}${tools(Link.scene(e))}${app.fields(e)}${more(e)}`; }
+    else if(x.sel) h=selHtml(x.sel); else if(x.region) h=regionHtml(x.region);
+    el.innerHTML=h; const wrap=$('#x'); wrap.classList.toggle('has',!!h); el.scrollTop=0; V.inset(h&&!x.closed?(narrow()?[0,Math.min(innerHeight*.44,380),108]:[innerWidth<1101?370:400,0]):narrow()?[0,70,108]:[0,56],covers());
+  }
+  // Panels over the canvas, so that labels keep clear of them.
+  const covers=()=>{ const o=$('#stage')?.getBoundingClientRect(); return o?[...document.querySelectorAll('.dock,.tools .seg,.xfind .field,.peel')].map(e=>e.getBoundingClientRect()).filter(r=>r.width).map(r=>[r.left-o.left-4,r.top-o.top-4,r.width+8,r.height+8]):[]; };
+  const top=(kind,title)=>`<header><div><p>${esc(kind)}</p><h1>${esc(title)}</h1></div>${x.stack.length?`<button class="ib" data-act="xback" aria-label="Back">${icon(I.back)}</button>`:''}<button class="ib fold" data-act="xfold" aria-label="${x.closed?'Expand':'Collapse'}">${icon(x.closed?I.up:I.down)}</button><button class="ib" data-act="xclose" aria-label="Close">${icon(I.close)}</button></header>`;
+  const tools=s=>acts3([['xalone','Isolate',S.only&&!x.walk],...(s.main.some(m=>m.l==='muscle')?[['xprints','Attachments',x.pr]]:[]),...(s.main.some(m=>m.l==='nerve')?[['xsupply','Muscles supplied',x.su]]:[]),['xfly','Centre']]);
+  const more=e=>`<div class="row foot">${e.type==='approach'&&(e.layers||[]).length?`<button class="go" data-act="xwalk" data-id="${e.id}">Walk through in 3D</button>`:`<button class="go" data-act="drill" data-id="${e.id}">Drill these cards</button>`}<a class="btn" href="#e-${e.id}">Notes and full entry</a></div>`;
+  function selHtml(s){
+    if(s.mark){ const m=s.mark, b=MODELS.find(q=>q.n===m.on&&q.l==='bone'), at=near(m,s.side), es=[...E().values()].filter(e=>text(e).includes(V.plain(m.n).toLowerCase().replace(/ of .*/,''))&&V.plain(m.n).replace(/ of .*/,'').length>6).slice(0,8);
+      return `${top('Landmark on the '+V.plain(m.on).toLowerCase(),V.plain(m.n))}${acts3([['xfly','Centre'],['xbone','Show whole bone']])}${at.length?`<section><h2>Attached here</h2><ul class="list">${at.map(p=>`<li><button data-act="xpick" data-k="${MODELS.indexOf(muscleOf(p)[0]||p)}"><strong>${esc(V.plain(p.n))}</strong><span class="${p.k}">${p.k==='O'?'Origin':'Insertion'}</span></button></li>`).join('')}</ul></section>`:''}${es.length?`<section><h2>Mentioned in</h2>${list(es)}</section>`:''}`; }
+    const m=s.m, es=m.l==='print'?muscleOf(m).flatMap(q=>Link.entries(q,E())):Link.entries(m,E()), own=es[0]&&app.isOwn(es[0])?es[0]:null, rest=es.filter(e=>e!==own).slice(0,12), sc={main:[m]}, ms=m.l==='bone'?boneMuscles(m):null;
+    return `${top(KIND[m.l],V.name(m,s.side))}${acts3([['xalone','Isolate',!!S.only],['xhide','Hide'],['xghost','See through',S.ghost?.has(m)],...(m.l==='muscle'?[['xprints','Attachments',x.pr]]:[]),...(m.l==='nerve'?[['xsupply','Muscles supplied',x.su]]:[]),['xfly','Centre']])}
+    ${own?app.fields(own):m.l==='print'&&muscleOf(m)[0]?'':es.length?'':'<p class="soft">No entry covers this structure yet. Search the library, or add your own.</p>'}
+    ${ms?.length?`<section><h2>Attached to this bone</h2><ul class="list tight">${ms.map(([n,o,i,mm])=>`<li><button data-act="xpick" data-k="${mm}"><strong>${esc(n)}</strong><span>${o?'<b class="O">Origin</b>':''}${i?'<b class="I">Insertion</b>':''}</span></button></li>`).join('')}</ul></section>`:''}
+    ${rest.length?`<section><h2>${own?'Also in':'Found in'}</h2>${list(rest)}</section>`:''}${own?more(own):''}`;
+  }
+  const list=es=>`<ul class="list tight">${es.map(e=>`<li><button data-act="xentry" data-id="${e.id}"><strong>${esc(e.name)}</strong><span>${TYPES[e.type].label}</span></button></li>`).join('')}</ul>`;
+  const texts=new WeakMap(), text=e=>{ let t=texts.get(e); if(!t) texts.set(e,t=JSON.stringify(e).toLowerCase()); return t; };
+  function boneMuscles(b){ const r=new Map(); for(const p of MODELS) if(p.l==='print'&&p.on===b.n){ const n=V.plain(p.n), q=r.get(n)||[n,0,0,MODELS.indexOf(muscleOf(p)[0]||p)]; q[p.k==='O'?1:2]=1; r.set(n,q); } return [...r.values()].sort((a,b)=>a[0]<b[0]?-1:1); }
+  function near(m){ const p=m.p; return MODELS.filter(q=>q.l==='print'&&q.on===m.on&&[0,1,2].every(i=>p[i]>q.b[i]-.9&&p[i]<q.b[i+3]+.9)); }
+  function regionHtml(r){ const es=[...E().values()].filter(e=>e.region===r), g=Object.entries(TYPES).map(([k,d])=>[k,d.plural,es.filter(e=>e.type===k)]).filter(q=>q[2].length); return `${top('Region',RN[r])}<div class="row"><button class="go" data-act="xquiz" data-r="${r}">Find it in 3D</button><a class="btn" href="#r-${r}">Open in library</a></div>${g.map(([k,n,q])=>`<details${/muscle|approach/.test(k)?' open':''}><summary>${n}<span>${q.length}</span></summary>${list(q)}</details>`).join('')}`; }
+
+  // Operative walk-through: skin to bone, one named layer at a time.
+  function walk(id){ const e=E().get(id); if(!e) return; const sc=Link.scene(e), L=[].concat(e.layers||[]), steps=L.map(t=>({t,m:[...Link.find(t).filter(m=>!m.mark),...(/capsul/i.test(t)?capsule(e.region):[])]})), risk=Link.find([].concat(e.danger||[]).join('; ')).filter(m=>m.l==='nerve'||m.l==='vessel'); x.walk={id,e,i:0,steps,risk,main:sc.main.filter(m=>!m.mark),view:sc.view,blind:x.walk?.blind||false}; step(0,true); }
+  const capsule=r=>{ const g=V.RGN[r]; return MODELS.filter(m=>m.l==='joint'&&/capsule/i.test(m.n)&&({shoulder:/glenohumeral/,hip:/hip/,knee:/of knee/,elbow:/elbow|humeroulnar/,foot:/ankle|talocrural/}[r]||/./).test(m.n)&&Math.hypot((m.b[0]+m.b[3])/2-g[0],(m.b[1]+m.b[4])/2-g[1],(m.b[2]+m.b[5])/2-g[2])<g[3]*.45); };
+  function step(i,fly){
+    const w=x.walk, n=w.steps.length; w.i=Math.max(0,Math.min(n-1,i)); w.shown=!w.blind; const cur=new Set(w.steps[w.i].m.filter(m=>m.l!=='bone'||w.i>=n-2)), later=new Set(w.steps.slice(w.i).flatMap(s=>s.m)), past=w.steps.slice(0,w.i).flatMap(s=>s.m).filter(m=>!later.has(m)&&['muscle','fascia'].includes(m.l));
+    const only=new Set([...w.main,...w.risk,...w.steps.flatMap(s=>s.m)]); for(const m of [...only]) if(w.main.length&&!w.main.includes(m)&&['bone','joint'].includes(m.l)&&!cur.has(m)) only.delete(m);
+    // Past the plane, the muscles that bound it are retracted: show them faintly.
+    if(w.i>=Math.ceil(n*.4)) for(const m of w.main) if(['muscle','fascia'].includes(m.l)&&!cur.has(m)) past.push(m);
+    set({...clear(),only,ghost:new Set(past),hot:cur,risk:new Set(w.risk.filter(m=>!cur.has(m))),oneSide:true,aside:w.e.region}); sheet(); if(fly){ const tgt=w.main.filter(m=>['muscle','fascia'].includes(m.l)), all=tgt.length?tgt:w.main; V.frame(focus(all,w.e.region),w.view,{pad:1.15}); }
+  }
+  // Long structures would pull the view away from the wound, so frame the part inside the region.
+  const focus=(ms,r)=>{ const g=V.RGN[r]; if(!g) return ms; const h=g[3]/2; return [{b:[g[0]-h*.45,g[1]-h,g[2]-h*.4,g[0]+h*.45,g[1]+h,g[2]+h*.4]}]; };
+  function walkHtml(){ const w=x.walk, n=w.steps.length;
+    return `<header><div><p>Skin to bone, step ${w.i+1} of ${n}</p><h1>${esc(w.e.name)}</h1></div><button class="ib fold" data-act="xfold" aria-label="${x.closed?'Expand':'Collapse'}">${icon(x.closed?I.up:I.down)}</button><button class="ib" data-act="xclose" aria-label="Close">${icon(I.close)}</button></header>
+    <ol class="steps">${w.steps.map((s,i)=>`<li class="${i<w.i?'past':i===w.i?'now':'next'}">${i===w.i&&w.shown?`<div class="st" aria-current="step">${app.rich(s.t)}</div>`:`<button class="st" data-act="xstep" data-i="${i}">${w.blind&&i>=w.i?`<span class="blank">${i===w.i?'Say this layer, then tap to check':'Hidden'}</span>`:esc(s.t)}</button>`}</li>`).join('')}</ol>
+    ${w.e.danger?`<div class="riskbox"><h2>At risk</h2><ul>${[].concat(w.e.danger).map(d=>`<li>${app.rich(d)}</li>`).join('')}</ul></div>`:''}
+    <div class="row foot"><button data-act="xstep" data-i="${w.i-1}"${w.i?'':' disabled'}>Back</button><button class="go" data-act="xstep" data-i="${w.i+1}"${w.i<n-1?'':' disabled'}>Next layer</button><label class="chk"><input type="checkbox" id="blind"${w.blind?' checked':''}>Recite first</label></div>`; }
+
+  // Moving between things.
+  const push=()=>{ const s={sel:x.sel,entry:x.entry,region:x.region}; if(s.sel||s.entry||s.region) x.stack.push(s); if(x.stack.length>12) x.stack.shift(); };
+  function reset(){ x.sel=null; x.entry=''; x.walk=null; x.region=''; x.pr=x.su=false; x.closed=false; $('#x')?.classList.remove('closed'); }
+  function pick(h,keep){
+    if(x.q) return answer(h);
+    if(!h){ if(x.walk) return; if(narrow()&&(x.sel||x.entry||x.region)){ x.closed=!x.closed; $('#x').classList.toggle('closed',x.closed); sheet(); } else if(x.sel){ reset(); x.stack=[]; S.sel=null; V.apply(); sheet(); } return; }
+    if(h.region){ if(app.route()!=='explore'){ app.to('x-r-'+h.region); return; } push(); reset(); x.region=h.region; base(); sheet(); V.region(h.region); return; }
+    if(x.walk){ if(h.m){ bar(V.name(h.m,h.side)); setTimeout(()=>bar(''),1800); } return; }
+    if(!keep) push(); reset();
+    if(h.mark){ x.sel=h; S.sel=null; V.apply(); sheet(); return; }
+    x.sel=h; const pr=S.extra; S.sel={m:h.m,side:h.side}; if(!S.only) set({hot:new Set(),ghost:S.ghost,extra:pr}); else V.apply(); sheet();
+  }
+  const main=()=>x.entry?Link.scene(E().get(x.entry)).main.filter(m=>!m.mark):x.sel?.m?[x.sel.m.l==='print'&&muscleOf(x.sel.m)[0]||x.sel.m]:[];
+  function entry(id,keep){
+    const e=E().get(id); if(!e) return; if(!keep) push(); reset(); x.entry=id; const s=Link.scene(e), ms=s.main.filter(m=>!m.mark), bones=ms.filter(m=>m.l==='bone'), soft=ms.filter(m=>m.l!=='bone'), extra=new Set([...ms,...s.context.filter(m=>!m.mark&&m.l!=='bone'&&m.l!=='skin'&&e.type!=='muscle'),...(e.type==='muscle'?prints(ms):[])]);
+    const single=['muscle','nerve','vessel','ligament'].includes(e.type)&&!SCENES[e.id]; const on={bone:true,joint:e.type==='ligament'||e.type==='joint',muscle:false,fascia:false,vessel:false,nerve:false,skin:false,print:false};
+    const ghost=!soft.length&&bones.length&&bones.length<30?new Set(MODELS.filter(m=>m.l==='bone'&&!bones.includes(m))):null; if(e.type==='ligament') for(const m of MODELS) if(m.l==='joint'&&/capsule/i.test(m.n)&&!ms.includes(m)) (S.capsules??=new Set()).add(m);
+    set({...clear(),on,peel:0,extra,hot:new Set(single?soft:[]),ghost:ghost||(e.type==='ligament'||e.type==='joint'?new Set(MODELS.filter(m=>m.l==='joint'&&/capsule/i.test(m.n)&&!ms.includes(m))):null),oneSide:true,aside:e.region}); x.peel=e.type==='ligament'?95:100; sheet(); dock();
+    const g=V.RGN[e.region]; if(!ms.length){ const k=s.main.filter(m=>m.mark); if(k.length) V.frame(k,s.view,{min:14}); else V.region(e.region); }
+    else if(single){ let view=s.view; if(e.type==='muscle'&&ms[0].b){ const z=(ms[0].b[2]+ms[0].b[5])/2; view=/gluteus|piriformis|soleus|gastroc|infraspin|supraspin|teres m|trapez|rhomb|levator sc|latiss|triceps|anconeus|extensor (carpi|digitorum com|indicis|pollicis|digiti)|abductor pollicis longus|supinator|hamstr|semi|biceps fem|popliteus|plantaris|multif|erector|splen|subocc|quadratus (lum|fem)|gemell|obturator int|flexor hallucis longus|tibialis posterior|flexor digitorum longus/i.test(e.name)?'back':/of the foot|plantae|hallucis brevis|flexor digitorum brevis|abductor hallucis|adductor hallucis/i.test(e.name)?'under':/tensor|peroneus|deltoid/i.test(e.name)?'side':'front'; } else if(/sciatic|gluteal|sural|dorsal scap|accessory|suprascap|tibial nerve|posterior interosseous|axillary nerve|posterior/i.test(e.name)) view='back'; else if(/peroneal|talofib|calcaneofib|lateral coll|lateral uln/i.test(e.name)) view='side'; else if(/deltoid|spring|medial coll/i.test(e.name)) view='inside'; V.frame(soft.length?soft:ms,view,{min:8}); }
+    else { const big=ms.some(m=>m.b[4]-m.b[1]>45)&&g; V.frame(big?focus(ms,e.region):ms,s.view,{min:10}); }
+  }
+
+  // 3D questions. mode: find (tap the named thing), name (say what is lit).
+  function pool(region,kind){
+    const r=[]; if(kind!=='landmark') for(const e of E().values()) if((!region||e.region===region)&&app.isOwn(e)&&(!kind||e.type===kind)){ const m=Link.scene(e).main.filter(q=>!q.mark); if(m.length&&!(e.type==='bone'&&m.length>3)) r.push({e,m,n:e.name}); }
+    if(!kind||kind==='landmark') for(const k of Link.marks){ const reg=regionAt(k.p); if((!region||reg===region)&&/tubercle|trochanter|epicondyle|tuberosity|malleolus|coracoid|acromion|olecranon$|spine\b|styloid|sustent|hook|linea|dens axis$|pars|pedicle|groove|neck|notch|fossa|line|crest/i.test(k.n)&&!/intermediate|inner lip|outer lip|crest of|third|costal|sacral (hiatus|horn)|groove for (spinal|tendon)/i.test(k.n)) r.push({mark:k,n:V.plain(k.n)+(/ of | iliac |tibia|fibul|trochanter|glenoid|malleolus|sublime|lister|gerdy|olecranon|coracoid|acromion|linea/i.test(k.n)?'':', '+V.plain(k.on).toLowerCase()),reg}); }
+    return r;
+  }
+  const regionAt=p=>{ let b='',d=1e9; for(const [r,g] of Object.entries(V.RGN)){ const e=Math.hypot(p[0]-g[0],p[1]-g[1],p[2]-g[2])/g[3]; if(e<d){ d=e; b=r; } } return b; };
+  function quiz(region,kind,mode,n){ const all=app.shuffle(pool(region,kind).filter(q=>q.m||mode!=='name')); if(!all.length) return false; const w=all.sort((a,b)=>rank(b)-rank(a)).slice(0,n); x.q={mode,items:app.shuffle(w),i:0,right:0,region,kind,done:null,log:[]}; return true; }
+  const rank=q=>{ const s=q.e&&app.srs(q.e.id+'-see'); return (s?(s.due<=today()?2:0):1)+Math.random()*.9; };
+  function qscene(first){ const q=x.q.items[x.q.i]; if(!q) return; x.q.done=null; const reg=q.reg||q.e.region, kind=q.mark?'landmark':q.e.type, on={bone:true,joint:kind==='ligament',muscle:kind==='muscle',fascia:false,vessel:kind==='vessel',nerve:kind==='nerve',skin:false,print:false}, d=q.m?Math.min(...q.m.map(m=>m.d||0)):0;
+    set({...clear(),on,peel:kind==='muscle'?Math.max(0,d-.25):0,hide:new Set(),quiz:true,hot:new Set(x.q.mode==='name'?q.m||[]:[]),oneSide:true,aside:reg}); if(q.m&&(x.q.mode==='name'||kind!=='bone')) V.frame(big(q.m)?focus(q.m,reg):q.m.length?widen(q.m):q.m,Link.scene(q.e).view==='front'&&/back/.test(backish(q.e))?'back':Link.scene(q.e).view,{min:18,pad:1.7}); else V.region(reg,q.mark&&q.mark.p[2]<V.RGN[reg][2]-2?'back':undefined); }
+  const big=ms=>ms.some(m=>m.b[4]-m.b[1]>60), widen=ms=>ms, backish=e=>/gluteus|piriformis|soleus|gastroc|infraspin|supraspin|teres m|trapez|rhomb|levator|latiss|triceps|anconeus|extensor (carpi|digitorum com|indicis|pollicis|digiti)|semi|biceps fem|popliteus|plantaris|multif|erector|splen|sciatic|gluteal|sural|dorsal scap|suprascap|tibial nerve|interosseous nerve|posterior/i.test(e.name)?'back':'front';
+  function answer(h){ const Q=x.q, q=Q.items[Q.i]; if(!q||Q.done||Q.mode==='name') return; if(!h) return; let ok;
+    if(q.mark){ const p=h.point||(h.mark&&{x:h.mark.p[0],y:h.mark.p[1],z:h.mark.p[2]}); const P=q.mark.p; ok=!!p&&Math.min(Math.hypot(p.x-P[0],p.y-P[1],p.z-P[2]),q.mark.s?Math.hypot(p.x+P[0],p.y-P[1],p.z-P[2]):99)<(/fossa|line|crest|groove|spine of/i.test(q.mark.n)?3:1.9); }
+    else ok=!!h.m&&(q.m.includes(h.m)||q.m.some(m=>m.n===h.m.n)); settle(ok,h.m&&!ok?`That was ${V.name(h.m,h.side)}`:ok?'Correct':'Not quite'); }
+  function settle(ok,msg){ const Q=x.q,q=Q.items[Q.i]; Q.done={ok,msg}; Q.log.push({n:q.n,ok,id:q.e?.id}); if(ok) Q.right++; if(q.e) app.score(q.e.id+'-see',ok); S.quiz=false; if(q.m) set({hot:new Set(q.m)}); else { S.labels=true; V.apply(); V.frame([q.mark],undefined,{min:16}); } app.redrawQuiz(); }
+
+  // Search over everything at once.
+  const NAMES=(()=>{ const seen=new Map(); MODELS.forEach((m,i)=>{ if(m.l==='print') return; const n=V.plain(m.n); if(!seen.has(n+m.l)) seen.set(n+m.l,{n,k:KIND[m.l],i,alt:m.n}); }); Link.marks.forEach((m,i)=>seen.set('k'+i,{n:V.plain(m.n),k:'Landmark',mk:i,alt:m.n})); return [...seen.values()]; })();
+  function results(q){ const w=q.toLowerCase().split(/\s+/).filter(Boolean); if(!w.length) return []; const t=q.toLowerCase(), sc=(n,b)=>(n.toLowerCase()===t?0:n.toLowerCase().startsWith(t)?1:3)+b+n.length/200;
+    const a=[...E().values()].filter(e=>w.every(v=>(e.name+' '+TYPES[e.type].label).toLowerCase().includes(v))).map(e=>({s:sc(e.name,0),n:e.name,k:TYPES[e.type].label+', '+RN[e.region].toLowerCase(),d:`data-act="xentry" data-id="${e.id}"`}));
+    const b=NAMES.filter(o=>w.every(v=>(o.n+' '+o.alt).toLowerCase().includes(v))).map(o=>({s:sc(o.n,o.mk!=null?.5:.3),n:o.n,k:o.k,d:o.mk!=null?`data-act="xmark" data-i="${o.mk}"`:`data-act="xpick" data-k="${o.i}"`}));
+    const r=REGIONS.filter(([,n])=>n.toLowerCase().includes(t)).map(([k,n])=>({s:n.toLowerCase().startsWith(t)?-1:3.2,n,k:'Region',d:`data-act="xregion" data-r="${k}"`}));
+    // Abbreviations and everyday names: ACL, PIN, FDS.
+    const said=t.length>1?Link.find(q):[], al=said.length&&said.length<25?[...new Set(said.filter(m=>!m.mark).flatMap(m=>Link.entries(m,E()).filter(e=>app.isOwn(e)).slice(0,1)))].map((e,i)=>({s:.4+i/100+(Link.scene(e).main.every(m=>m.mark||said.includes(m))?0:.5),n:e.name,k:TYPES[e.type].label+', '+RN[e.region].toLowerCase(),d:`data-act="xentry" data-id="${e.id}"`})):[];
+    const body=a.length+b.length+al.length<4&&t.length>1?[...E().values()].filter(e=>!w.every(v=>e.name.toLowerCase().includes(v))&&w.every(v=>text(e).includes(v))).slice(0,6).map(e=>({s:6,n:e.name,k:'Mentions it',d:`data-act="xentry" data-id="${e.id}"`})):[];
+    const seen=new Set(); return [...r,...al,...a,...b,...body].sort((p,q)=>p.s-q.s).filter(o=>{ const k=o.n.toLowerCase(); if(seen.has(k)) return false; seen.add(k); return true; }).slice(0,14); }
+  // One wrong, missing or extra letter still finds the word.
+  const near1=(a,b)=>{ if(Math.abs(a.length-b.length)>1) return false; let i=0; while(i<a.length&&a[i]===b[i]) i++; return a.slice(i+1)===b.slice(i+1)||a.slice(i)===b.slice(i+1)||a.slice(i+1)===b.slice(i); };
+  let words=null; const mend=q=>{ words??=[...new Set([...E().values()].map(e=>e.name).concat(NAMES.map(o=>o.n)).join(' ').toLowerCase().match(/[a-z]{4,}/g))]; return q.toLowerCase().split(/\s+/).map(w=>w.length<4||words.some(k=>k.startsWith(w))?w:words.find(k=>near1(w,k))||words.find(k=>near1(w,k.slice(0,w.length)))||w).join(' '); };
+  function find(q){ x.find=q; const el=$('#xres'); if(!el) return; let r=results(q); if(!r.length) r=results(mend(q)); el.hidden=!q.trim(); el.innerHTML=r.map(o=>`<button ${o.d}><strong>${esc(o.n)}</strong><span>${esc(o.k)}</span></button>`).join('')||'<p>Nothing by that name. Try a shorter word.</p>'; }
+  const shut=()=>{ x.find=''; const i=$('#xq'); if(i){ i.value=''; i.blur(); } const e=$('#xres'); if(e) e.hidden=true; };
+
+  function flyTo(){ const ms=main(); if(x.walk) return step(x.walk.i,true); if(x.sel?.mark) V.frame([x.sel.mark],undefined,{min:9,side:x.sel.side}); else if(ms.length) V.frame(ms,undefined,{side:x.sel?.side,min:6}); else if(x.region) V.region(x.region); }
+  const actions={
+    xlayer(b){ const l=b.dataset.l, on={...S.on,[l]:!S.on[l]}; if(S.only) S.only=null; if(on[l]&&l==='muscle'&&S.peel>50) S.peel=0; set({on,ghost:S.ghost,extra:S.extra}); dock(); },
+    xlook(b){ V.look(b.dataset.v); }, xzoom(b){ V.zoom(+b.dataset.f); },
+    xhome(){ reset(); x.stack=[]; x.peel=x.peel<5?0:x.peel; S.hide.clear(); base(); sheet(); dock(); V.home(); if(location.hash!=='#explore') history.replaceState(null,'','#explore'); },
+    xlabels(b){ V.set({labels:!S.labels}); b.setAttribute('aria-pressed',S.labels); },
+    xfocus(b){ V.set({focus:S.focus===false}); b.setAttribute('aria-pressed',S.focus!==false); },
+    xalone(){ const ms=main(); if(!ms.length) return; if(S.only) set({only:null}); else set({only:new Set([...ms,...(x.pr?prints(ms):[])]),oneSide:x.sel?.side!=='l'}); sheet(); flyTo(); },
+    xhide(){ if(!x.sel?.m) return; S.hide.add(V.key(x.sel.m,x.sel.side)); reset(); S.sel=null; V.apply(); sheet(); bar('Hidden. Whole body brings it back.'); setTimeout(()=>bar(''),2600); },
+    xghost(){ const m=x.sel?.m; if(!m) return; const g=new Set(S.ghost||[]); g.has(m)?g.delete(m):g.add(m); S.sel=null; set({ghost:g}); sheet(); },
+    xprints(){ const ms=main(), p=prints(ms); x.pr=!x.pr; if(x.pr){ S.sel=null; set({extra:new Set([...(S.extra||[]),...p]),ghost:new Set(ms),hot:new Set(),oneSide:x.sel?.side!=='l',on:{...S.on,bone:true}}); if(!p.length) bar('This muscle has no attachment marks in the model.'); } else x.entry?entry(x.entry,true):set({extra:null,ghost:null}); if(x.pr) sheet(); },
+    xsupply(){ const n=main().filter(m=>m.l==='nerve'); x.su=!x.su; if(!x.su){ x.entry?entry(x.entry,true):set({extra:null}); return; } const own=x.entry&&E().get(x.entry), set1=new Set(); for(const e of E().values()) if(e.type==='muscle'){ const f=Link.find(e.nerve||''); if(f.some(m=>n.includes(m))) Link.scene(e).main.forEach(m=>set1.add(m)); } if(own) Link.find([].concat(own.motor||'').join('; ')).forEach(m=>m.l==='muscle'&&set1.add(m)); S.sel=null; set({extra:set1,hot:new Set(n),oneSide:true}); sheet(); if(set1.size) V.frame([...set1,...n]); },
+    xfly:flyTo,
+    xbone(){ const b=MODELS.find(q=>q.n===x.sel.mark.on&&q.l==='bone'); if(b){ const side=x.sel.side; pick({m:b,side}); flyTo(); } },
+    xclose(){ if(x.q) return; reset(); x.stack=[]; base(); sheet(); dock(); if(location.hash!=='#explore') history.replaceState(null,'','#explore'); },
+    xfold(){ x.closed=!x.closed; $('#x').classList.toggle('closed',x.closed); sheet(); },
+    xback(){ const p=x.stack.pop(); if(!p) return; if(p.entry) entry(p.entry,true); else if(p.sel){ base(); pick(p.sel,true); flyTo(); } else if(p.region){ reset(); x.region=p.region; base(); sheet(); V.region(p.region); } },
+    xentry(b){ shut(); if(app.route()!=='explore') app.to('x-'+b.dataset.id); else entry(b.dataset.id); },
+    xpick(b){ shut(); const m=MODELS[+b.dataset.k]; if(!m) return; const s=m.s?(x.sel?.side||'r'):''; if(!S.on[m.l]&&!S.only) S.on={...S.on,[m.l]:true}, S.peel=m.d&&S.peel>m.d?Math.max(.001,m.d-.01):S.peel; if(S.only&&!S.only.has(m)) S.only=null; pick({m,side:s}); set({}); dock(); flyTo(); },
+    xmark(b){ shut(); const m=Link.marks[+b.dataset.i]; if(!S.on.bone) S.on.bone=true; x.peel=100; base(); pick({mark:m,side:m.s?'r':''}); const g=V.RGN[regionAt(m.p)]; V.frame([m],m.p[2]<g[2]-1.5?'back':'front',{min:11}); dock(); },
+    xregion(b){ shut(); pick({region:b.dataset.r}); },
+    xwalk(b){ if(app.route()!=='explore'){ app.to('w-'+b.dataset.id); return; } push(); reset(); walk(b.dataset.id); },
+    xstep(b){ const i=+b.dataset.i, w=x.walk; if(w.blind&&i===w.i&&!w.shown){ w.shown=true; sheet(); $('#sheet')?.querySelector('.now')?.scrollIntoView({block:'nearest'}); return; } step(i); $('#sheet')?.querySelector('.now')?.scrollIntoView({block:'nearest'}); },
+    xquiz(b){ app.quiz3(b.dataset.r); },
+    // words in entry text that name a structure
+    span3(b){ const ms=Link.find(b.textContent); if(app.route()!=='explore'){ x.pending=b.textContent; app.to('explore'); return; } light(ms); }
+  };
+  function light(ms){ const k=ms.find(m=>m.mark), solid=ms.filter(m=>!m.mark); if(!solid.length&&k){ V.frame([k],undefined,{min:11}); return; } if(!solid.length) return; if(x.walk){ bar(''); V.frame(solid,undefined,{min:9}); return; } S.sel=null; set({extra:new Set([...(S.extra||[]),...solid]),hot:new Set(solid.filter(m=>m.l!=='bone')),ghost:null}); V.frame(solid,undefined,{min:9}); }
+
+  V.on({pick,load(l,f){ const n=LAYERS.find(q=>q[0]===l)?.[1]; x.msg=''; bar(f<0?`${n} could not be downloaded`:f<1?`Loading ${n.toLowerCase()} ${Math.round(f*100)}%`:''); }});
+  async function open(arg){
+    const el=$('#stage'); if(!el) return; try{ await V.mount(el); }catch{ el.innerHTML='<div class="nogl"><p>3D is not available in this browser. Turn on hardware acceleration, or use the map below.</p>'+SKELETON(r=>[...E().values()].filter(e=>e.region===r).length)+'</div>'; return; }
+    if($('#stage')!==el) return; x.q=null; S.quiz=false; dock(); sheet();
+    const first=!x.seen; x.seen=true; const early=!arg&&!x.pending&&first&&(x.entry||x.sel||x.region||x.walk);
+    if(early){ V.home(1); if(x.walk) step(x.walk.i,true); else if(x.entry) entry(x.entry,true); else { base(); if(x.sel?.m) S.sel={m:x.sel.m,side:x.sel.side}; set({}); sheet(); flyTo(); } return; }
+    if(arg.startsWith('w-')) walk(arg.slice(2)); else if(arg.startsWith('r-')&&RN[arg.slice(2)]){ reset(); x.region=arg.slice(2); base(); sheet(); if(first) V.home(1); V.region(x.region); } else if(arg){ if(first) V.home(1); entry(arg); }
+    else if(x.pending){ const t=x.pending; x.pending=''; reset(); base(); sheet(); light(Link.find(t)); }
+    else if(first||x.was3){ x.was3=false; reset(); base(); V.home(first?1:700); } else if(x.walk) step(x.walk.i); else if(x.entry) entry(x.entry,true); else base();
+  }
+  // Small stages elsewhere: Today, a card, a question.
+  async function stage(el,mode,o){ try{ await V.mount(el); }catch{ el.classList.add('off'); return; } if(!el.isConnected) return; x.was3=true; V.inset(mode==='quiz'?[0,20,150]:[0,0]); x.q&&mode!=='quiz'&&(x.q=null); x.walk=null;
+    if(mode==='home'){ set({...clear(),on:{bone:true,joint:true},peel:0,labels:true}); V.home(1); }
+    if(mode==='quiz') qscene();
+    if(mode==='card'){ const s=Link.scene(o.e), ms=s.main.filter(m=>!m.mark); set({...clear(),on:{bone:true},peel:0,extra:new Set(ms),hot:new Set(ms.filter(m=>m.l!=='bone')),ghost:ms.every(m=>m.l==='bone')?new Set(MODELS.filter(m=>m.l==='bone'&&!ms.includes(m))):null,quiz:!o.open,oneSide:true,aside:o.e.region}); if(o.fly) V.frame(big(ms)?focus(ms,o.e.region):ms,backish(o.e)==='back'?'back':s.view,{min:16,pad:1.6}); } }
+  document.addEventListener('input',e=>{ if(e.target.id==='xq') find(e.target.value); if(e.target.id==='peel'){ x.peel=+e.target.value; const keep=x.sel; if(x.entry||x.walk){ reset(); sheet(); } set({...clear(),...peelState(x.peel),sel:keep?.m&&S.on[keep.m.l]?S.sel:null}); dock(); } });
+  document.addEventListener('change',e=>{ if(e.target.id==='blind'){ x.walk.blind=e.target.checked; step(x.walk.i); } });
+  document.addEventListener('focusin',e=>{ if(!e.target.closest?.('.xfind')){ const r=$('#xres'); if(r) r.hidden=true; } else if(e.target.id==='xq'&&x.find) find(x.find); });
+  document.addEventListener('pointerdown',e=>{ if(!e.target.closest?.('.xfind')){ const r=$('#xres'); if(r) r.hidden=true; } });
+  return {html,open,stage,actions,quiz,x,settle,answer,next(){ x.q.i++; },find,results};
+};

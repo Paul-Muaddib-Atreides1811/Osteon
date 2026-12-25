@@ -1,0 +1,279 @@
+// The 3D body. One WebGL canvas that moves between screens. Units are centimetres, y up, the body faces +z,
+// and its right side is at -x. Only the right half is stored; the left is the same geometry mirrored.
+const Viewer = (() => {
+  const LIB='../vendor/three.module.min.js';
+  const LAYERS=['skin','fascia','muscle','vessel','nerve','joint','bone','print'];
+  const COLOR={bone:[0xe9dcc3,0xbfd3d8],joint:[0xe4e2d4,0x9fc0cb],muscle:[0xa8453b,0xe6dcc6],fascia:[0xc9d3d6,0xc9d3d6],nerve:[0xf0c419,0xf0c419],artery:[0xc22b2b,0xc22b2b],vein:[0x41669e,0x41669e],skin:[0xd9ab8c,0xd9ab8c],O:[0xd6413a,0xd6413a],I:[0x3773c4,0x3773c4]};
+  const RGN={spine:[0,118,-3,62,'back'],shoulder:[-15,137,-1,34,'front'],arm:[-20.5,124,-3,40,'front'],elbow:[-22,110,-3,24,'front'],forearm:[-23.5,98,-1,38,'front'],hand:[-25.5,80,4,27,'front'],
+    hip:[-6,92,0,42,'front'],thigh:[-9,70,0,56,'front'],knee:[-9,46.5,0,28,'front'],leg:[-9.5,28,-2,48,'front'],foot:[-10.5,5,4,32,'side']};
+  // Where each region's label is tied on the whole body, and which way it points (-1 left of screen).
+  const TIE={shoulder:[-18.5,141,-1],arm:[21.5,126,1],elbow:[-25,110,-1],forearm:[27,96,1],hand:[-30,79,-1],spine:[4,150,1],hip:[14,99,1],thigh:[14,72,1],knee:[13,46,1],leg:[-12.5,28,-1],foot:[14,4,1]};
+  const VIEW={front:[0,.06],back:[Math.PI,.06],side:[-Math.PI/2,.05],inside:[Math.PI/2,.05],top:[0,1.45],under:[0,-1.35]};
+  let T,ren,scene,cam,el,labels,host,ready=null,ro,objs=[],loaded={},loading={},onPick=()=>{},onChange=()=>{},onLoad=()=>{};
+  // Camera state: look-at point, distance, turn, tilt. Everything the eye sees follows from these.
+  const c={x:0,y:88,z:0,d:360,a:0,e:.06}; let W=1,H=1,fly=null,spin=[0,0],pend=0,pendAt=null,raf=0,last=0,dirtyLabels=true,lastLab=0;
+  const FOV=26, clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const st={on:{bone:true,joint:true,muscle:false,fascia:false,vessel:false,nerve:false,skin:false,print:false},peel:0,both:true,sel:null,hide:new Set(),only:null,ghost:null,hot:new Set(),labels:true,quiz:false};
+
+  const tint=(hex,k)=>{ const f=i=>clamp(((hex>>i)&255)*k,0,255)|0; return [f(16),f(8),f(0)]; };
+  const hash=s=>{ let h=7; for(let i=0;i<s.length;i++) h=(h*31+s.charCodeAt(i))|0; return ((h>>>0)%1000)/1000; };
+  const mats={};
+  function mat(kind,state){
+    const k=kind+state; if(mats[k]) return mats[k];
+    const thin=kind==='skin'||kind==='fascia', m=new T.MeshStandardMaterial({vertexColors:true,roughness:kind==='bone'?.62:kind==='muscle'?.55:.5,metalness:0,side:thin||kind==='joint'||kind==='muscle'?T.DoubleSide:T.FrontSide});
+    if(kind==='fascia'){ m.transparent=true; m.opacity=.45; m.depthWrite=false; }
+    if(kind==='print'){ m.polygonOffset=true; m.polygonOffsetFactor=-3; m.polygonOffsetUnits=-6; m.side=T.DoubleSide; }
+    if(state==='ghost'){ m.transparent=true; m.opacity=kind==='bone'?.13:.07; m.depthWrite=false; }
+    if(state==='hot'){ m.transparent=false; m.opacity=1; m.depthWrite=true; }
+    // Fine grain and edge shading that appear as you come closer, so a surface never goes flat under zoom.
+    m.onBeforeCompile=s=>{ s.uniforms.uNear=near; s.uniforms.uFat=fatU; const F=fat(kind)&&state==='hot'; s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vP; uniform float uFat;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;'+(F?'transformed+=normal*uFat;':''));
+      s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+varying vec3 vP; uniform float uNear;
+float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
+      .replace('#include <color_fragment>',`#include <color_fragment>
+float g=.36; if(uNear>.01) g=mix(.36,n3(vP*2.)*.5+n3(vP*7.)*.3+n3(vP*23.)*.2,uNear); diffuseColor.rgb*=1.+(g-.36)*${kind==='bone'?'.22':kind==='muscle'?'.3':'.1'};${state==='hot'?'float lm=dot(diffuseColor.rgb,vec3(.3,.6,.1)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.0,.36,.32)*(.55+lm*1.9),.86);':''}`)
+      .replace('#include <opaque_fragment>','float rim=1.-abs(dot(normalize(normal),normalize(vViewPosition))); outgoingLight*=1.-.42*rim*rim;\n#include <opaque_fragment>'); };
+    m.customProgramCacheKey=()=>kind+state+(fat(kind)&&state==='hot'); return mats[k]=m;
+  }
+  // Thin highlighted structures are thickened with distance so they can be seen from far away.
+  const near={value:0}, fatU={value:0}, fat=k=>k==='nerve'||k==='vessel';
+  // The part of a highlighted structure that lies behind something else, drawn faintly through it.
+  const xm={}; const xray=o=>{ const thin=fat(o.userData.layer), k=+thin; if(!xm[k]){ xm[k]=new T.MeshBasicMaterial({color:0x17a598,transparent:true,opacity:thin?.6:.42,depthWrite:false,depthFunc:T.GreaterDepth}); if(thin) xm[k].onBeforeCompile=s=>{ s.uniforms.uFat=fatU; s.vertexShader='uniform float uFat;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed+=normal*uFat;'); }; } let g=o.userData.x; if(!g){ g=o.userData.x=new T.Mesh(o.geometry,xm[k]); g.matrixAutoUpdate=false; g.matrix.copy(o.matrix); g.renderOrder=5; g.raycast=()=>{}; scene.add(g); } g.geometry=o.geometry; return g; };
+  // With a limb in view, move the other side and the trunk or arm beside it out of the way.
+  const ASIDE={arm:1,elbow:2,forearm:2,hand:2,hip:3,thigh:4,knee:4,leg:4,foot:4};
+  const away=(x,y,l)=>{ const k=ASIDE[st.aside]; return !!k&&(l&&k!==3||k===2&&y<108&&x>-17||k>2&&y>55&&x<-19.5); };
+
+  async function init(){
+    T=await lib.catch(()=>lib=import(LIB+'?retry='+Date.now())); el=document.createElement('div'); el.className='v3'; el.innerHTML='<canvas tabindex="0" role="application" aria-label="3D anatomy. Drag to turn, pinch or scroll to zoom, tap a structure to select it. Arrow keys turn, plus and minus zoom."></canvas><div class="labs"></div>';
+    const cv=el.firstChild; labels=el.lastChild;
+    ren=new T.WebGLRenderer({canvas:cv,antialias:true,stencil:false,alpha:true,powerPreference:'high-performance'}); ren.setClearAlpha(0); ren.outputColorSpace=T.SRGBColorSpace;
+    scene=new T.Scene(); cam=new T.PerspectiveCamera(FOV,1,1,900); scene.add(cam);
+    scene.add(new T.HemisphereLight(0xffffff,0x8a7f78,1.25)); const key=new T.DirectionalLight(0xfff4e6,2.1), fill=new T.DirectionalLight(0xdfeaff,.7); key.position.set(-60,70,90); fill.position.set(80,-10,40); key.target.position.set(0,0,-60); fill.target.position.set(0,0,-60); cam.add(key,fill,key.target,fill.target);
+    cv.addEventListener('webglcontextlost',e=>{ e.preventDefault(); }); cv.addEventListener('webglcontextrestored',()=>poke());
+    ro=new ResizeObserver(size); input(cv);
+  }
+  const start=()=>ready||=init().catch(e=>{ ready=null; throw e; });
+  function size(){ if(!host||!host.isConnected) return; W=host.clientWidth||1; H=host.clientHeight||1; drawn=1; ren.setPixelRatio(full()); ren.setSize(W,H,false); cam.aspect=W/H; dirtyLabels=true; poke(); }
+
+  // Files are kept in this browser after the first visit, under the model version.
+  const DB=(f,mode)=>new Promise((ok,no)=>{ const r=indexedDB.open('ortho-models',1); r.onupgradeneeded=()=>r.result.createObjectStore('f'); r.onerror=r.onblocked=()=>no(r.error); r.onsuccess=()=>{ const t=r.result.transaction('f',mode||'readonly'), q=f(t.objectStore('f')); t.oncomplete=()=>{ r.result.close(); ok(q.result); }; t.onerror=t.onabort=()=>{ r.result.close(); no(t.error); }; }; });
+  const wait=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(r,ms))]);
+  const files={}, id=n=>MODEL_REV+'/'+n;
+  function file(n){ return files[n]||=(async()=>{
+    const total=MODEL_SIZES[n]; let old; try{ old=await wait(DB(s=>s.get(id(n))),400); }catch{} if(old?.byteLength===total) return old;
+    const r=await fetch(`models/${n}.bin`); if(!r.ok) throw Error('missing'); const buf=new Uint8Array(total); let at=0;
+    if(r.body?.getReader){ const rd=r.body.getReader(); for(;;){ const {done,value}=await rd.read(); if(done) break; if(at+value.length>total) throw Error('size'); buf.set(value,at); at+=value.length; progress(n,at/total); } } else { const w=new Uint8Array(await r.arrayBuffer()); at=w.length; if(at===total) buf.set(w); }
+    if(at!==total) throw Error('size'); DB(s=>s.put(buf.buffer,id(n)),'readwrite').catch(()=>{}); return buf.buffer;
+  })().catch(e=>{ delete files[n]; throw e; }); }
+  const progress=(n,f)=>{ const l=n.replace('-lite',''); if(loading[l]&&!loaded[l]) onLoad(l,f); };
+  // Start the first picture before anything asks for it, drop files from older versions, and later fetch the rest quietly.
+  let lib=import(LIB); lib.catch(()=>{}); file('bone-lite').then(()=>file('bone')).catch(()=>{});
+  DB(s=>s.getAllKeys()).then(k=>{ const old=k.filter(x=>!String(x).startsWith(MODEL_REV)); if(old.length) return DB(s=>{ let q; old.forEach(x=>q=s.delete(x)); return q; },'readwrite'); }).catch(()=>{});
+  const sharp={}; let warm=0; async function rest(){ if(warm++||navigator.connection?.saveData) return; for(const n of ['muscle-lite','joint-lite','nerve-lite','vessel-lite','muscle','joint','nerve','vessel','print','skin','fascia']) try{ await file(n); }catch{} }
+
+  // A layer first shows its light copy, then swaps to full detail when that arrives.
+  async function load(layer){
+    if(loaded[layer]) return; if(loading[layer]) return loading[layer];
+    const lite=MODEL_SIZES[layer+'-lite'];
+    return loading[layer]=(async()=>{
+      const full=file(layer); full.catch(()=>{}); await start(); let got=await wait(full.catch(()=>null),0);
+      if(!got&&lite){ await build(layer,await file(layer+'-lite'),true); done(layer); sharpen(layer,full); } else { await build(layer,got||await full); done(layer); }
+    })().catch(e=>{ delete loading[layer]; onLoad(layer,-1); throw e; });
+  }
+  const done=l=>{ loaded[l]=true; onLoad(l,1); apply(); if(l==='bone') setTimeout(rest,1500); };
+  function sharpen(layer,full,n=0){ full.then(async b=>{ await build(layer,b); for(const m of [...mids.keys()]) if(m.l===layer) mids.delete(m); apply(); }).catch(()=>{ if(n<4) setTimeout(()=>sharpen(layer,file(layer),n+1),3000*(n+1)); }); }
+  // All parts of a layer share one set of buffers, so a frame needs a handful of draws instead of hundreds.
+  const byKey=new Map(), packs={}, breathe=()=>new Promise(r=>setTimeout(r));
+  async function build(layer,buf,lite){
+    let t0=performance.now(), V=0, at=0; const list=MODELS.filter(m=>m.l===layer), size=m=>lite?m.q:[m.o,m.v,m.i]; for(const m of list) V+=size(m)[1];
+    const P=new Float32Array(V*3), N=new Int8Array(V*4), C4=new Uint8Array(V*4), made=[];
+    for(const m of list){
+      if(performance.now()-t0>12){ await breathe(); t0=performance.now(); }
+      const [o,v,i]=size(m), b=m.b, r=unpackMesh(buf,o,v,i,b,lite?.02:MODEL_STEP[layer]), col=C4.subarray(at*4,(at+v)*4), pos=P.subarray(at*3,(at+v)*3), nor=N.subarray(at*4,(at+v)*4); pos.set(r.pos); nor.set(r.nor);
+      const kind=layer==='vessel'?(m.t==='v'?'vein':'artery'):layer==='print'?m.k:layer, k=layer==='muscle'?.86+hash(m.n)*.3:1, C=COLOR[kind].map(h=>tint(h,k));
+      for(let j=0;j<v;j++){ const t=C[r.tis[j]]; col[j*4]=t[0]; col[j*4+1]=t[1]; col[j*4+2]=t[2]; } srgb(col);
+      const g=new T.BufferGeometry(); g.setAttribute('position',new T.BufferAttribute(pos,3)); g.setAttribute('normal',new T.BufferAttribute(nor,4,true)); g.setAttribute('color',new T.BufferAttribute(col,4,true)); g.setIndex(new T.BufferAttribute(r.idx,1)); g.userData.at=at;
+      g.boundingBox=new T.Box3(new T.Vector3(b[0],b[1],b[2]),new T.Vector3(b[3],b[4],b[5])); g.boundingSphere=g.boundingBox.getBoundingSphere(new T.Sphere()); made.push([m,g]); at+=v;
+    }
+    for(const [m,g] of made){ const had=byKey.get(m);
+      if(had){ had[0].geometry.dispose(); refined.delete(m); for(const q of had){ q.geometry=g; if(q.userData.x) q.userData.x.geometry=g; } continue; }
+      const os=[]; for(const side of m.s?['r','l']:['']){ const q=new T.Mesh(g,mat(layer,'')); q.matrixAutoUpdate=false; if(side==='l') q.matrix.makeScale(-1,1,1); q.matrixWorldNeedsUpdate=true; q.userData={m,side,layer}; q.visible=q.on=false; os.push(q); scene.add(q); objs.push(q); } byKey.set(m,os); }
+    for(const [k,q] of buckets) if(q.layer===layer){ scene.remove(q.mesh); q.mesh.geometry.dispose(); buckets.delete(k); }
+    packs[layer]={position:new T.BufferAttribute(P,3),normal:new T.BufferAttribute(N,4,true),color:new T.BufferAttribute(C4,4,true)};
+    if(!lite) sharp[layer]=true;
+  }
+  const buckets=new Map();
+  function sync(){
+    const want=new Map(); for(const o of objs){ const solo=o.on&&refined.has(o.userData.m); o.visible=solo; if(!o.on||solo) continue; const k=o.userData.layer+'|'+o.userData.look+'|'+(o.userData.side==='l'?'l':''); (want.get(k)||want.set(k,[]).get(k)).push(o); }
+    for(const [k,b] of buckets) if(!want.has(k)) b.mesh.visible=false;
+    for(const [k,os] of want){ const [layer,look,side]=k.split('|'); let b=buckets.get(k);
+      if(!b){ const g=new T.BufferGeometry(); for(const [n,a] of Object.entries(packs[layer])) g.setAttribute(n,a); const mesh=new T.Mesh(g,os[0].material); mesh.matrixAutoUpdate=false; if(side) mesh.matrix.makeScale(-1,1,1); mesh.matrixWorldNeedsUpdate=true; mesh.frustumCulled=false; mesh.renderOrder=look==='ghost'?2:layer==='fascia'?1:0; scene.add(mesh); b={layer,mesh,sig:''}; buckets.set(k,b); }
+      b.mesh.visible=true; const sig=os.map(o=>o.userData.m.o).join(); if(sig===b.sig) continue; b.sig=sig;
+      let n=0; for(const o of os) n+=o.geometry.index.count; let ix=b.mesh.geometry.index; if(!ix||ix.count<n){ ix=new T.BufferAttribute(new Uint32Array(Math.ceil(n*1.1)),1); b.mesh.geometry.setIndex(ix); }
+      let p=0; for(const o of os){ const A=o.geometry.index.array, d=o.geometry.userData.at; for(let i=0;i<A.length;i++) ix.array[p++]=A[i]+d; } ix.needsUpdate=true; b.mesh.geometry.setDrawRange(0,n); }
+  }
+  const lut=Uint8Array.from({length:256},(_,i)=>{ const x=i/255; return Math.round(255*(x<=.04045?x/12.92:((x+.055)/1.055)**2.4)); });
+  const srgb=a=>{ for(let i=0;i<a.length;i++) a[i]=i%4===3?255:lut[a[i]]; return a; };
+
+  // Which structures are drawn, and how.
+  const key=(m,side)=>m.l+'|'+m.n+'|'+(m.on||'')+(m.k||'')+m.o+'|'+side;
+  // Small vessels of the trunk stay out of the way unless a text, a search or a selection asks for them.
+  const MINOR=/intercostal|subcostal|internal thoracic|lateral thoracic vein|azygos|ascending lumbar|^Lumbar (arter|vein)|iliolumbar|anterior jugular|lateral sacral|median sacral|^Perforating veins|pectoral branches|costocervical|thoracic part/i;
+  // Focus: close to a limb, the rest of the body fades. Judged from the point being looked at, once the view is still.
+  let focus='', focusL=false;
+  const far=(m,side)=>{ if(!focus) return false; const x=(m.b[0]+m.b[3])/2, y=(m.b[1]+m.b[4])/2, same=side===''||(side==='l')===focusL;
+    if(focus==='armlike') return /\brib\b|costal|lateral thoracic/i.test(m.n)||!(same&&side!==''&&(x<-13||y>126&&x<-5));
+    if(focus==='leglike') return !(side===''?y<112&&y>80:same?x>-19.5&&y<109:y>88&&y<109&&m.l==='bone');
+    return x<-16&&y<135; };
+  function refocus(){ let f='', l=focusL;
+    if(st.focus!==false&&c.d<105&&!st.aside&&!st.only&&!st.quiz&&!st.sel){ const x=(W-inset[0])/2, y=(H-inset[1]+(inset[2]||0))/2; kind=h=>{ const X=Math.abs(h.point.x), Y=h.point.y; return X>15&&Y<133&&Y>62&&!/scapula|rib|costal|hip bone/i.test(h.object.userData.m.n)?'armlike':Y<84?'leglike':X>7&&Y>124?'':'trunk'; };
+      // A limb near the middle wins over the trunk behind it. Faded parts count, so the choice does not depend on what is faded now.
+      let first=null, limb=null; place(); for(const a of [0,-.07,.07,-.14,.14]){ ray??=new T.Raycaster(); ray.setFromCamera(new T.Vector2((x+a*W)/W*2-1,1-y/H*2),cam); const h=cast(ray.ray.origin,ray.ray.direction,1e4,null,false,true); if(!h) continue; first??=h; if(/like/.test(kind(h))){ limb=h; break; } }
+      const h=limb||first; if(!h) return; l=h.point.x>0; f=kind(h); }
+    if(f===focus&&(l===focusL||f==='trunk'||!f)) return; focus=f; focusL=l; apply(); }
+  const showing=(m,side)=>{
+    if(!st.both&&side==='l') return false; if(st.hide.has(key(m,side))) return false;
+    if(st.only) return st.only.has(m)&&(side!=='l'||!st.oneSide);
+    if(st.extra?.has(m)) return side!=='l'||!st.oneSide;
+    if(!st.on[m.l]) return false; if(away((m.b[0]+m.b[3])/2,(m.b[1]+m.b[4])/2,side==='l')) return false;
+    if(m.l==='vessel'&&MINOR.test(m.n)) return false; if(m.l!=='bone'&&m.l!=='skin'&&far(m,side)) return false;
+    if((m.l==='muscle'||m.l==='fascia')&&st.peel>0&&m.d<st.peel) return false;
+    if(m.l==='skin'&&st.peel>0) return false; return true; };
+  function apply(){
+    if(!T) return;
+    for(const o of objs){ const {m,side}=o.userData, sel=st.sel&&st.sel.m===m&&(!side||st.sel.side===side); let on=showing(m,side), s='';
+      if(st.ghost?.has(m)&&!(side==='l'&&st.oneSide)){ on=!st.hide.has(key(m,side)); s='ghost'; if(away((m.b[0]+m.b[3])/2,(m.b[1]+m.b[4])/2,side==='l')) on=false; }
+      if(st.hot.has(m)&&!(side==='l'&&st.oneSide)){ on=true; s='hot'; } else if(st.risk?.has(m)&&on) s='risk';
+      if(sel&&!st.quiz){ on=true; s='hot'; } else if(on&&!s&&m.l==='bone'&&!st.extra?.has(m)&&far(m,side)) s='ghost';
+      if(s==='hot'&&on&&m.l!=='bone') xray(o).visible=true; else if(o.userData.x) o.userData.x.visible=false;
+      o.on=on; o.userData.look=s; o.material=mat(m.l,s); }
+    sync();
+    dirtyLabels=true; poke();
+  }
+  async function set(o){ Object.assign(st,o); if(o.on) st.on={...o.on}; const need=LAYERS.filter(l=>st.on[l]||[st.only,st.extra,st.risk].some(q=>q&&[...q].some(m=>m.l===l))||[...st.hot].some(m=>m.l===l)||(st.ghost&&[...st.ghost].some(m=>m.l===l))); apply(); await Promise.all(need.map(load)); apply(); }
+
+  // Rendering only happens when something moved.
+  function poke(){ if(!raf&&host) raf=requestAnimationFrame(tick); }
+  const dir=(a=c.a,e=c.e)=>[Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)];
+  function place(){ const v=dir(), d=c.d; cam.position.set(c.x+v[0]*d,c.y+v[1]*d,c.z+v[2]*d); cam.up.set(0,1,0); cam.lookAt(c.x,c.y,c.z); cam.near=Math.max(.05,d*.04); cam.far=d+420; near.value=clamp((70-d)/55,0,1); fatU.value=clamp((d-25)*.0014,0,.28); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
+  function zoomAbout(p,f){ const d=clamp(c.d*f,1.6,520); f=d/c.d; if(p&&f!==1){ c.x=p.x+(c.x-p.x)*f; c.y=p.y+(c.y-p.y)*f; c.z=p.z+(c.z-p.z)*f; } c.d=d; if(d>330){ const k=clamp((d-330)/190,0,1)*.12; c.x-=c.x*k; c.y+=(88-c.y)*k; c.z-=c.z*k; } }
+  const ease=t=>1-(1-t)**3.4;
+  // If this device cannot keep up, draw moving frames a little softer; the still picture is always full resolution.
+  let q=1, pace=14, drawn=1, restT=0; const full=()=>Math.min(devicePixelRatio||1,2), scale=k=>{ if(drawn===k) return; drawn=k; ren.setPixelRatio(full()*k); };
+  function rested(){ if(!host?.isConnected||fly||drag.size) return; refocus(); scale(1); place(); ren.render(scene,cam); dirtyLabels=true; layout(performance.now(),false); dirtyLabels=false; settle(); }
+  function tick(now){
+    raf=0; if(!host?.isConnected) return; const dt=Math.min(50,now-(last||now)); last=now; let go=false;
+    if(fly){ const t=clamp((now-fly.t0)/fly.ms,0,1), k=ease(t), A=fly.from, B=fly.to, hump=fly.hump*Math.sin(Math.PI*k); const d=Math.exp(Math.log(A.d)+(Math.log(B.d)-Math.log(A.d))*k+hump), r=Math.abs(A.d-B.d)<1e-3||fly.hump?k:clamp((A.d-d)/(A.d-B.d),0,1);
+      c.x=A.x+(B.x-A.x)*r; c.y=A.y+(B.y-A.y)*r; c.z=A.z+(B.z-A.z)*r; c.a=A.a+(B.a-A.a)*k; c.e=A.e+(B.e-A.e)*k; c.d=d; if(t<1) go=true; else { const f=fly; fly=null; f.done?.(); } }
+    if(Math.abs(pend)>.0008){ const s=pend*(1-Math.exp(-dt/65)); zoomAbout(pendAt,Math.exp(s)); pend-=s; go=true; } else pend=0;
+    if(!drag.size&&(Math.abs(spin[0])+Math.abs(spin[1]))>.00002){ turn(spin[0]*dt,spin[1]*dt); const k=Math.exp(-dt/170); spin[0]*=k; spin[1]*=k; go=true; }
+    const busy=go||drag.size>0; if(busy&&dt>0&&dt<50){ pace=pace*.88+dt*.12; if(pace>21&&q>.5){ q=Math.max(.5,q*.8); pace=16; } } if(busy) scale(q);
+    place(); ren.render(scene,cam); clearTimeout(restT); if(busy) layout(now,true); if(go) poke(); else { last=0; if(!drag.size) restT=setTimeout(rested,110); }
+  }
+  const turn=(x,y)=>{ c.a-=x; c.e=clamp(c.e+y,-1.5,1.5); };
+  const pan=(dx,dy)=>{ const k=2*c.d*Math.tan(FOV*Math.PI/360)/H, r=[Math.cos(c.a),0,-Math.sin(c.a)], v=dir(), u=[v[1]*r[2]-v[2]*r[1],v[2]*r[0]-v[0]*r[2],v[0]*r[1]-v[1]*r[0]]; c.x-=(r[0]*dx-u[0]*dy)*k; c.y-=(r[1]*dx-u[1]*dy)*k; c.z-=(r[2]*dx-u[2]*dy)*k; };
+  let ray;
+  // Straight-line test against the parts on show: boxes first, nearest box first, then triangles.
+  function cast(O,D,limit,skip,any,ghosts){
+    const c2=[]; for(const o of objs){ if(!o.on||!ghosts&&o.material.opacity<.4||o.userData.layer==='fascia'&&!st.on.fascia||skip?.(o)) continue; const f=o.userData.side==='l'?-1:1, b=o.userData.m.b, p=[O.x*f,O.y,O.z], d=[D.x*f,D.y,D.z]; let lo=0,hi=limit; for(let i=0;i<3&&lo<=hi;i++){ const k=1/d[i]; let t1=(b[i]-p[i])*k,t2=(b[i+3]-p[i])*k; if(t1>t2) [t1,t2]=[t2,t1]; if(t1>lo) lo=t1; if(t2<hi) hi=t2; } if(lo<=hi) c2.push([lo,o,p,d]); }
+    c2.sort((a,b)=>a[0]-b[0]); let best=limit, hit=null;
+    for(const [lo,o,p,d] of c2){ if(lo>=best) break; const P=o.geometry.attributes.position.array, I=o.geometry.index.array, [px,py,pz]=p,[dx,dy,dz]=d;
+      for(let i=0;i<I.length;i+=3){ const a=I[i]*3,b=I[i+1]*3,e=I[i+2]*3, ax=P[a],ay=P[a+1],az=P[a+2], ux=P[b]-ax,uy=P[b+1]-ay,uz=P[b+2]-az, vx=P[e]-ax,vy=P[e+1]-ay,vz=P[e+2]-az, hx=dy*vz-dz*vy,hy=dz*vx-dx*vz,hz=dx*vy-dy*vx, det=ux*hx+uy*hy+uz*hz; if(det<1e-9&&det>-1e-9) continue; const k=1/det, sx=px-ax,sy=py-ay,sz=pz-az, u=(sx*hx+sy*hy+sz*hz)*k; if(u<0||u>1) continue; const qx=sy*uz-sz*uy,qy=sz*ux-sx*uz,qz=sx*uy-sy*ux, v=(dx*qx+dy*qy+dz*qz)*k; if(v<0||u+v>1) continue; const t=(vx*qx+vy*qy+vz*qz)*k; if(t>.05&&t<best){ best=t; hit=o; if(any) return {object:o,distance:t}; } } }
+    return hit&&{object:hit,distance:best,point:O.clone().addScaledVector(D,best)}; }
+  function hitAt(px,py){ ray??=new T.Raycaster(); place(); ray.setFromCamera(new T.Vector2(px/W*2-1,1-py/H*2),cam); return cast(ray.ray.origin,ray.ray.direction,1e4); }
+  // The point under the finger, on a surface if there is one, otherwise on the plane through the look-at point.
+  function pointAt(px,py){ const h=hitAt(px,py); if(h) return h.point.clone(); const r=ray.ray, v=dir(), n=new T.Vector3(...v), den=r.direction.dot(n); return r.origin.clone().addScaledVector(r.direction,new T.Vector3(c.x,c.y,c.z).sub(r.origin).dot(n)/den); }
+  // Re-seat the look-at point on the surface in view, without moving the eye, so turning always pivots on what you look at.
+  function anchor(){ const h=hitAt(W/2,H/2); if(!h) return; const d=cam.position.distanceTo(h.point); if(d<1.6||d>520) return; const v=dir(); c.x=cam.position.x-v[0]*d; c.y=cam.position.y-v[1]*d; c.z=cam.position.z-v[2]*d; c.d=d; }
+
+  const drag=new Map(); let pinch=null, moved=0, tapT=0, tapXY=[0,0], single=0, pan1=false, tv=0;
+  function input(cv){
+    const at=e=>{ const b=cv.getBoundingClientRect(); return [e.clientX-b.left,e.clientY-b.top]; };
+    const stop=()=>{ if(fly){ const f=fly; fly=null; f.done?.(); } spin=[0,0]; pend=0; };
+    cv.addEventListener('pointerdown',e=>{ stop(); cv.setPointerCapture(e.pointerId); const p=at(e); drag.set(e.pointerId,p); if(drag.size===1){ moved=0; pan1=e.button===2||e.button===1||e.shiftKey; anchor(); } else { moved=99; pinch=two(); pinch.p=pointAt(pinch.x,pinch.y); } tv=e.timeStamp; poke(); });
+    const two=()=>{ const [a,b]=[...drag.values()]; return {x:(a[0]+b[0])/2,y:(a[1]+b[1])/2,d:Math.hypot(a[0]-b[0],a[1]-b[1])||1}; };
+    cv.addEventListener('pointermove',e=>{ if(!drag.has(e.pointerId)){ if(e.pointerType==='mouse') hover(at(e)); return; }
+      const p=at(e), q=drag.get(e.pointerId), dx=p[0]-q[0], dy=p[1]-q[1]; drag.set(e.pointerId,p);
+      if(drag.size===1){ moved+=Math.abs(dx)+Math.abs(dy); if(moved<5) return; if(pan1) pan(dx,dy); else { const k=4.2/Math.min(W,H,900); turn(dx*k,dy*k); const dt=Math.max(4,e.timeStamp-tv); spin=[spin[0]*.5+dx*k/dt*.5,spin[1]*.5+dy*k/dt*.5]; } }
+      else if(drag.size===2&&pinch){ const n=two(); zoomAbout(pinch.p,pinch.d/n.d); const mx=n.x-pinch.x,my=n.y-pinch.y; pan(mx,my); Object.assign(pinch,n); place(); pinch.p=reseat(pinch.p,n); }
+      tv=e.timeStamp; poke(); });
+    const reseat=(p,n)=>{ ray??=new T.Raycaster(); ray.setFromCamera(new T.Vector2(n.x/W*2-1,1-n.y/H*2),cam); const v=new T.Vector3(...dir()); return ray.ray.origin.clone().addScaledVector(ray.ray.direction,p.clone().sub(ray.ray.origin).dot(v)/ray.ray.direction.dot(v)); };
+    const up=e=>{ if(!drag.delete(e.pointerId)) return; if(drag.size){ pinch=null; spin=[0,0]; if(drag.size===1) anchor(); return; } pinch=null; if(e.timeStamp-tv>60||calm()||pan1) spin=[0,0];
+      if(e.type==='pointerup'&&moved<5){ const p=at(e), dbl=e.timeStamp-tapT<320&&Math.hypot(p[0]-tapXY[0],p[1]-tapXY[1])<28; clearTimeout(single);
+        if(dbl){ tapT=0; const w=pointAt(p[0],p[1]); go({x:w.x,y:w.y,z:w.z,d:Math.max(4,c.d*.42)},480); } else { tapT=e.timeStamp; tapXY=p; const h=hitAt(p[0],p[1]); single=setTimeout(()=>onPick(h?{m:h.object.userData.m,side:h.object.userData.side,point:h.point}:null),st.quiz?0:240); } } poke(); };
+    cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up); cv.addEventListener('contextmenu',e=>e.preventDefault());
+    let wheelT=0; cv.addEventListener('wheel',e=>{ e.preventDefault(); if(fly) stop(); const p=at(e); if(e.timeStamp-wheelT>220||!pendAt||Math.hypot(p[0]-pendAt.px,p[1]-pendAt.py)>14){ pendAt=pointAt(p[0],p[1]); pendAt.px=p[0]; pendAt.py=p[1]; } wheelT=e.timeStamp; const unit=e.deltaMode===1?16:e.deltaMode===2?200:1; pend=clamp(pend+clamp(e.deltaY*unit,-160,160)*(e.ctrlKey?.011:.0032),-1.6,1.6); poke(); },{passive:false});
+    // Trackpad pinch in Safari arrives as gesture events.
+    let gs=1; cv.addEventListener('gesturestart',e=>{ e.preventDefault(); if(drag.size) return; stop(); gs=1; const p=at(e); pendAt=pointAt(p[0],p[1]); }); cv.addEventListener('gesturechange',e=>{ e.preventDefault(); if(drag.size) return; zoomAbout(pendAt,gs/e.scale); gs=e.scale; poke(); });
+    cv.addEventListener('keydown',e=>{ const k={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,.1],ArrowDown:[0,-.1]}[e.key]; if(k){ e.preventDefault(); turn(...k); poke(); } else if(e.key==='+'||e.key==='='){ zoom(.7); } else if(e.key==='-'){ zoom(1.4); } });
+  }
+  let hovT=0; function hover(p){ const n=performance.now(); if(n-hovT<90||fly||pend) return; hovT=n; const h=hitAt(p[0],p[1]); el.style.cursor=h?'pointer':'grab'; const t=h&&!st.quiz?name(h.object.userData.m,h.object.userData.side):''; const tip=el.querySelector('.tip')||el.appendChild(Object.assign(document.createElement('span'),{className:'tip'})); tip.textContent=t; tip.style.cssText=t?`transform:translate(${p[0]+14}px,${p[1]+16}px)`:'display:none'; }
+  const zoom=f=>{ pendAt=pointAt(W/2,H/2); if(calm()){ zoomAbout(pendAt,f); } else pend=Math.log(f); poke(); };
+  function go(to,ms=850,done){ const a=c.a; let ta=to.a??a; ta=a+((ta-a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI; const B={x:to.x??c.x,y:to.y??c.y,z:to.z??c.z,d:clamp(to.d??c.d,1.6,520),a:ta,e:to.e??c.e}, far=Math.hypot(B.x-c.x,B.y-c.y,B.z-c.z);
+    spin=[0,0]; pend=0; if(calm()||!host){ Object.assign(c,B); dirtyLabels=true; poke(); done?.(); return; }
+    fly={from:{...c},to:B,t0:performance.now(),ms,hump:clamp(Math.log(far/Math.max(c.d,B.d)/.55+1e-6),0,1.1)*.8,done}; last=0; poke(); }
+
+  const boxOf=(list,side='r')=>{ const b=[1e9,1e9,1e9,-1e9,-1e9,-1e9]; for(const m of list){ const q=m.mark?[...m.p,...m.p]:m.b, f=m.s&&side==='l'?[-q[3],q[1],q[2],-q[0],q[4],q[5]]:q; for(let i=0;i<3;i++){ b[i]=Math.min(b[i],f[i]); b[i+3]=Math.max(b[i+3],f[i+3]); } } return b; };
+  // Leaves room for panels that sit over the canvas: inset = [right, bottom] in pixels.
+  let inset=[0,0,0], blocks=[];
+  function frame(list,view,o={}){ if(!list.length) return; const b=boxOf(list,o.side), w=b[3]-b[0], h=b[4]-b[1], z=b[5]-b[2], V=view&&VIEW[view], a=V?((view==='side'||view==='inside')&&o.side==='l'?-V[0]:V[0]):c.a, e=V?V[1]:c.e;
+    const across=Math.abs(Math.cos(a))*w+Math.abs(Math.sin(a))*z, up=Math.abs(Math.cos(e))*h+Math.abs(Math.sin(e))*z, uw=Math.max(80,W-inset[0]), uh=Math.max(80,H-inset[1]-(inset[2]||0)), t=2*Math.tan(FOV*Math.PI/360); let d=Math.max(up/(uh/H),across/(uw/H),o.min||4)/t*(o.pad||1.28)+Math.min(z,w)/2;
+    d=clamp(d,5,480); const k=t*d/H, ox=inset[0]/2*k, oy=-(inset[1]-(inset[2]||0))/2*k, r=[Math.cos(a),0,-Math.sin(a)]; go({x:(b[0]+b[3])/2+r[0]*ox,y:(b[1]+b[4])/2+oy,z:(b[2]+b[5])/2+r[2]*ox,d,a,e},o.ms||900,o.done); }
+  function region(r,view){ const g=RGN[r]; if(!g) return; const V=VIEW[view||g[4]], t=2*Math.tan(FOV*Math.PI/360), uh=(H-inset[1]-(inset[2]||0))/H, uw=(W-inset[0])/H, d=g[3]/t/Math.min(uh,uw*1.1)*1.12, k=t*d/H; go({x:g[0]+Math.cos(V[0])*inset[0]/2*k,y:g[1]-(inset[1]-(inset[2]||0))/2*k,z:g[2]-Math.sin(V[0])*inset[0]/2*k,d,a:V[0],e:V[1]}); }
+  function home(ms){ const t=2*Math.tan(FOV*Math.PI/360), d=clamp(178/t/Math.min((H-inset[1]-(inset[2]||0))/H,(W-inset[0])/H*2.4)*1.05,300,520); go({x:inset[0]/2*t*d/H,y:87-(inset[1]-(inset[2]||0))/2*t*d/H,z:0,d,a:0,e:.04},ms); }
+
+  // Labels change with distance: regions, then bones and structures, then landmarks.
+  let pool=[], shown=[];
+  const nm=s=>s.replace(/ (muscle|bone)s?$/,'').replace(/^Vertebra /,'').replace(/\bof (handwrist)\b/,'$1');
+  function name(m,side){ const s=side==='l'?'Left ':side==='r'?'Right ':''; if(m.l==='print') return `${m.k==='O'?'Origin':'Insertion'} of ${lower(PLAIN(m.n))}`; const n=PLAIN(m.n); return s?s+lower(n):n; }
+  const lower=n=>/^[A-Z][A-Z\d]/.test(n)||/^(Atlas|Axis) \(/.test(n)?n:n[0].toLowerCase()+n.slice(1);
+  const PLAIN=n=>nm(n).replace(/\bFibularis/g,'Peroneus').replace(/\bcommon fibular nerve/i,'Common peroneal nerve').replace(/\b(Deep|Superficial) fibular nerve/i,'$1 peroneal nerve').replace(/^Fibular (artery|veins)/,'Peroneal $1').replace(/^Greater tubercle/,'Greater tuberosity').replace(/^Lesser tubercle/,'Lesser tuberosity').replace(/^Dorsal radial tubercle/,'Lister tubercle').replace(/^Tubercle of iliotibial tract/,'Gerdy tubercle').replace(/^Deep femoral artery/,'Profunda femoris artery').replace(/first finger of foot/,'great toe').replace(/first finger of hand/,'thumb').replace(/second finger of hand/,'index finger').replace(/third finger of hand/,'middle finger').replace(/fourth finger of hand/,'ring finger').replace(/fifth finger of hand/,'little finger').replace(/(second|third|fourth|fifth) finger of foot/,'$1 toe').replace(/apera/,'aspera').replace(/^Ulnar collateral ligament$/,'Medial (ulnar) collateral ligament of elbow').replace(/^Radial collateral ligament$/,'Lateral (radial) collateral ligament of elbow').replace(/^Fibular collateral/,'Lateral collateral').replace(/tibial collateral ligament/,'medial collateral ligament').replace(/^Calcaneal tendon/,'Achilles tendon').replace(/^Plantar calcaneonavicular ligament/,'Spring ligament').replace(/ capitis$/,' capitis').replace(/ colli$/,' cervicis').replace(/^Longus cervicis/,'Longus colli').replace(/^Flexor retinaculum of wrist/,'Transverse carpal ligament').replace(/^Extensor digitorum$/,'Extensor digitorum communis');
+  const v3=()=>new T.Vector3();
+  function wanted(){
+    const L=[], push=(n,x,y,z,pri,kind,o)=>L.push({n,p:[x,y,z],pri,kind,o});
+    if(st.quiz||!st.labels) return L;
+    if(st.sel&&!st.only){ /* the card names it */ }
+    if(c.d>205&&!st.only&&!st.hot.size) for(const [r,g] of Object.entries(RGN)) { const t=TIE[r], f=Math.cos(c.a)<0?-1:1; push(W<600&&{hand:'Hand',hip:'Hip',foot:'Foot'}[r]||REGIONS.find(x=>x[0]===r)[1],t[0]*f,t[1],g[2],9,'region',r); }
+    const act=[...st.hot]; for(const m of act) if(m.b&&m.l!=='bone'){ const q=mid(m); push(PLAIN(m.n),...q,8,'hot',{m,side:m.s?'r':''}); }
+    const reach=c.d*.24, near3=(x,y,z)=>Math.hypot(x-c.x,y-c.y,(z-c.z)*.7)<reach, own=st.sel?.m; if(c.d<95&&!own) for(const o of objs){ const {m,side,layer}=o.userData; if(!o.on||o.material.opacity<.4||st.hot.has(m)||!['bone','nerve','vessel','joint'].includes(layer)&&!(layer==='muscle')) continue; const size=Math.max(m.b[3]-m.b[0],m.b[4]-m.b[1],m.b[5]-m.b[2]); if(size>c.d*.95||size<c.d*(layer==='bone'?.045:.06)) continue; if(QUIET.test(m.n)) continue; const q=mid(m); if(!near3(side==='l'?-q[0]:q[0],q[1],q[2])) continue; push(PLAIN(m.n),side==='l'?-q[0]:q[0],q[1],q[2],layer==='bone'?3+size/60:2+size/90,layer,{m,side}); }
+    if(c.d<100&&st.on.bone&&!st.only) for(const k of Link.marks){ const big=c.d<42?1:MAJOR.test(k.n)?1:0; if(!big||SKIPM.test(k.n)||(own?own.l!=='bone'||k.on!==own.n:QUIET.test(k.n+' '+k.on))) continue; for(const s of k.s?(st.both?['r','l']:['r']):['']) if(!away(k.p[0],k.p[1],s==='l')&&!faded(k,s)&&(own?!st.sel.side||s===st.sel.side||!s:near3(s==='l'?-k.p[0]:k.p[0],k.p[1],k.p[2]))) push(PLAIN(k.n).replace(/(?<!^(Spine|Head|Neck)) of (humerus|femur|tibia|fibula|radius|ulna|scapula|clavicle|talus|ilium|sacrum|calcaneus|(first|third) metacarpal|.* bone)$/,''),s==='l'?-k.p[0]:k.p[0],k.p[1],k.p[2],MAJOR.test(k.n)?6:4,'mark',{mark:k,side:s}); }
+    return L;
+  }
+  // Never labelled on their own; hovering or tapping still names them.
+  const boneOf=new Map(MODELS.filter(m=>m.l==='bone').map(m=>[m.n,m])), faded=(k,s)=>focus&&boneOf.has(k.on)&&far(boneOf.get(k.on),s);
+  const QUIET=/\brib\b|costal|sternum|xiphoid|articular (facet|circumference|capsule)|facet of|perforating|cutaneous branch|digital (vein|arter|branch)|metacarpal (vein|arter)|metatarsal (vein|arter)|venous|anastomosis/i;
+  const MAJOR=/tubercle$|trochanter|epicondyle|tuberosity|malleolus|coracoid|acromion|olecranon$|spine|styloid|head of|sustent|hook|linea aspera|spinous|dens|pars|pedicle|radial groove|surgical/i, SKIPM=/^(Body|Shaft)|surface|border|^(Femur|Tibia|Fibula|Humerus|Radius|Ulna|Scapula|Hip bone|Vertebra|Rib|Sacrum|Coccyx|Clavicle|Atlas|Pubis|Ilium|Ischium|Cervical vertebra|Thoracic vertebra|Vertebral|Axis.*|Manubrium.*|Xiphoid.*|F\w+ metatarsal bone)$|epiphysis|Laryng|thyroid|arytenoid/i;
+  const mids=new Map(), mid=m=>{ let q=mids.get(m); if(q) return q; const o=objs.find(o=>o.userData.m===m), b=m.b, ctr=[0,1,2].map(i=>(b[i]+b[i+3])/2); if(!o) return ctr; const P=o.geometry.attributes.position; let d=1e9; q=ctr; for(let i=0;i<P.count;i+=2){ const e=(P.getX(i)-ctr[0])**2+(P.getY(i)-ctr[1])**2+(P.getZ(i)-ctr[2])**2*.6-P.getZ(i)*.02; if(e<d){ d=e; q=[P.getX(i),P.getY(i),P.getZ(i)]; } } mids.set(m,q); return q; };
+  function layout(now,moving){
+    const v=v3();
+    const wide=c.d>205&&!st.hot.size; el.classList.toggle('moving',moving&&!wide); if(moving&&!wide) return;
+    if((dirtyLabels||moving)&&now-lastLab>(moving?140:0)){ lastLab=now; dirtyLabels=false; const cand=[];
+      for(const w of wanted()){ v.set(...w.p).project(cam); if(v.z>1||Math.abs(v.x)>.97||Math.abs(v.y)>.95) continue; const x=(v.x+1)/2*W, y=(1-v.y)/2*H; if(x>W-inset[0]-20||y>H-inset[1]-10||y<(inset[2]||0)) continue; cand.push({...w,x,y,depth:v.z,rank:w.pri*60-Math.hypot(x-(W-inset[0])/2,y-(H-inset[1])/2)/3}); }
+      cand.sort((a,b)=>b.rank-a.rank); const max=c.d>205?12:W<600?5:9, used=[...blocks]; shown=[]; const seen=new Set(); let tries=0;
+      for(const w of cand){ if(shown.length>=max||tries>26) break; const wd=w.n.length*6.6+22, edge=W-inset[0]-6, left=x=>w.kind==='region'?TIE[w.o][2]<0:x+wd>edge&&x>edge-x, clash=r=>used.some(u=>r[0]<u[0]+u[2]&&u[0]<r[0]+r[2]&&r[1]<u[1]+u[3]&&u[1]<r[1]+r[3]), box=f=>[f?w.x-Math.min(wd,w.x-4):w.x,w.y-22,f?Math.min(wd,w.x-4):Math.min(wd,edge-w.x),44]; let fl=left(w.x), r=box(fl); if(w.kind!=='region'&&clash(r)&&(fl?edge-w.x:w.x)>wd){ fl=!fl; r=box(fl); } if(seen.has(w.n+w.kind)&&w.kind!=='mark') continue; if(w.kind==='region'?used.slice(blocks.length).some(u=>Math.abs(u[1]-r[1])<30&&u[0]<r[0]+r[2]&&r[0]<u[0]+u[2]):clash(r)) continue;
+        if(w.kind!=='region'&&w.kind!=='hot'){ tries++; if(hidden(w)) continue; } used.push(r); seen.add(w.n+w.kind); shown.push({...w,flip:fl,room:Math.max(60,(fl?w.x:edge-w.x)-14)}); }
+      while(pool.length<shown.length){ const b=document.createElement('button'); b.type='button'; b.className='lb'; b.innerHTML='<i></i><span></span>'; labels.append(b); pool.push(b); b.addEventListener('click',()=>tapLabel(b.w)); }
+      pool.forEach((b,i)=>{ const w=shown[i]; b.w=w; if(!w){ b.className='lb off'; b.tabIndex=-1; b.lastChild.textContent=''; return; } b.lastChild.style.maxWidth=w.kind==='region'?'':w.room+'px'; b.className='lb '+w.kind+(w.flip?' flip':''); b.tabIndex=0; if(b.lastChild.textContent!==w.n) b.lastChild.textContent=w.n; });
+    }
+    for(let i=0;i<shown.length;i++){ v.set(...shown[i].p).project(cam); pool[i].style.transform=`translate(${((v.x+1)/2*W).toFixed(1)}px,${((1-v.y)/2*H).toFixed(1)}px)`; }
+  }
+  function hidden(w){ const p=v3().set(...w.p), O=cam.position, d=p.distanceTo(O); return !!cast(O,p.sub(O).normalize(),d-(w.kind==='mark'?.55:.4),o=>o.userData.layer==='print'||o.userData.m===w.o?.m,true); }
+  function tapLabel(w){ if(!w) return; if(w.kind==='region') onPick({region:w.o}); else if(w.kind==='mark') onPick({mark:w.o.mark,side:w.o.side}); else onPick({m:w.o.m,side:w.o.side}); }
+
+  // Up close, a bone's triangles are split and rounded using its own normals, so edges stay smooth at any zoom.
+  const refined=new Map(); let refT=0;
+  function settle(){ if(!host) return; clearTimeout(refT); refT=setTimeout(()=>{ if(c.d>34) return; const h=hitAt(W/2,H/2); for(const m of new Set([h?.object.userData.m,st.sel?.m])) if(m&&['bone','joint'].includes(m.l)&&sharp[m.l]){ const want=c.d<13?2:1, has=refined.get(m)||0; if(has<want&&m.i/3*4**(want-has)<150000){ const os=objs.filter(o=>o.userData.m===m), g=smooth(os[0].geometry); os.forEach(o=>{ o.geometry=g; if(o.userData.x) o.userData.x.geometry=g; }); refined.set(m,has+1); sync(); poke(); } } },160); }
+  function smooth(g){
+    const P=g.attributes.position,N=g.attributes.normal,C=g.attributes.color,I=g.index.array, n=P.count, pos=Array.from(P.array), nor=[], col=[]; for(let i=0;i<n;i++){ const x=N.getX(i),y=N.getY(i),z=N.getZ(i),l=Math.hypot(x,y,z)||1; nor.push(x/l,y/l,z/l); col.push(C.array[i*4],C.array[i*4+1],C.array[i*4+2],255); }
+    const mids=new Map(), out=new Uint32Array(I.length*4); const mk=(a,b)=>{ const k=a<b?a*1048576+b:b*1048576+a; let m=mids.get(k); if(m!==undefined) return m; m=pos.length/3; mids.set(k,m); const A=a*3,B=b*3, mx=[0,0,0]; for(let i=0;i<3;i++) mx[i]=(pos[A+i]+pos[B+i])/2; const da=(mx[0]-pos[A])*nor[A]+(mx[1]-pos[A+1])*nor[A+1]+(mx[2]-pos[A+2])*nor[A+2], db=(mx[0]-pos[B])*nor[B]+(mx[1]-pos[B+1])*nor[B+1]+(mx[2]-pos[B+2])*nor[B+2]; const q=[0,1,2].map(i=>mx[i]-.375*(da*nor[A+i]+db*nor[B+i])*1), nn=[0,1,2].map(i=>nor[A+i]+nor[B+i]), l=Math.hypot(...nn)||1; pos.push(...q); nor.push(nn[0]/l,nn[1]/l,nn[2]/l); for(let i=0;i<3;i++) col.push((col[a*4+i]+col[b*4+i])>>1); col.push(255); return m; };
+    for(let i=0,o=0;i<I.length;i+=3){ const a=I[i],b=I[i+1],d=I[i+2],x=mk(a,b),y=mk(b,d),z=mk(d,a); out.set([a,x,z,x,b,y,z,y,d,x,y,z],o); o+=12; }
+    const r=new T.BufferGeometry(); r.setAttribute('position',new T.BufferAttribute(new Float32Array(pos),3)); r.setAttribute('normal',new T.BufferAttribute(new Float32Array(nor),3)); r.setAttribute('color',new T.BufferAttribute(new Uint8Array(col),4,true)); r.setIndex(new T.BufferAttribute(out,1)); r.boundingBox=g.boundingBox; r.boundingSphere=g.boundingSphere; return r;
+  }
+
+  async function mount(h,o={}){ await start(); if(host!==h){ host=h; h.prepend(el); ro.disconnect(); ro.observe(h); } size(); if(o.inset) inset=o.inset; }
+  const unmount=()=>{ if(host){ ro?.disconnect(); el.remove(); host=null; cancelAnimationFrame(raf); raf=0; } };
+  return {mount,unmount,set,apply,load,frame,region,home,zoom,go,name,plain:PLAIN,key,st,VIEW,RGN,
+    look:v=>go({a:VIEW[v][0],e:VIEW[v][1]},600), inset:(i,b=[])=>{ inset=i; blocks=b; dirtyLabels=true; poke(); }, cam:()=>({...c}), where:m=>{ const q=mid(m); const v=v3().set(...q).project(cam); return [(v.x+1)/2*W,(1-v.y)/2*H]; }, loaded:l=>!!loaded[l], sharp:l=>!!sharp[l], mounted:()=>host,
+    on:f=>{ onPick=f.pick||onPick; onLoad=f.load||onLoad; } };
+})();

@@ -1,0 +1,87 @@
+// Content model. Add a type or field here and the atlas, editor, cards and quiz all pick it up.
+//   opt: may be left empty in built-in content
+//   list: one item per line in the editor     card: flashcard prompt ({n} = entry name)     quiz: also used for multiple choice
+const REGIONS = [
+  ['spine','Spine'],['shoulder','Shoulder'],['arm','Arm'],['elbow','Elbow'],['forearm','Forearm'],['hand','Wrist and hand'],
+  ['hip','Pelvis and hip'],['thigh','Thigh'],['knee','Knee'],['leg','Leg'],['foot','Foot and ankle']
+];
+const TYPES = {
+  muscle: { label:'Muscle', plural:'Muscles', fields:{
+    origin:{label:'Origin', card:'Origin of {n}?', quiz:true},
+    insertion:{label:'Insertion', card:'Insertion of {n}?', quiz:true},
+    nerve:{label:'Nerve', card:'Nerve supply of {n}, with roots?', quiz:true, ask:'Which nerve supplies {n}?', plus:'roots'},
+    roots:{label:'Roots'},
+    action:{label:'Action', card:'Main action of {n}?'},
+    relations:{label:'Relations', card:'Key relations of {n}?', opt:true},
+    blood:{label:'Blood supply', card:'Blood supply of {n}?', opt:true},
+    pearl:{label:'Clinical point'} }},
+  nerve: { label:'Nerve', plural:'Nerves', fields:{
+    roots:{label:'Roots', card:'Root values of the {n}?', quiz:true},
+    course:{label:'Course'},
+    motor:{label:'Motor', card:'What does the {n} supply (motor)?'},
+    sensory:{label:'Sensory', card:'Sensory territory of the {n}?', quiz:true},
+    risk:{label:'Where it is at risk', card:'Where is the {n} at risk?'},
+    test:{label:'Bedside test', card:'How do you test the {n}?'} }},
+  approach: { label:'Approach', plural:'Surgical approaches', fields:{
+    use:{label:'Used for'},
+    position:{label:'Position'},
+    plane:{label:'Internervous plane', card:'Internervous plane of the {n} approach?', quiz:true},
+    layers:{label:'Layer by layer', list:true, card:'Talk through the layers of the {n} approach.'},
+    danger:{label:'Structures at risk', list:true, card:'Structures at risk in the {n} approach?'},
+    extend:{label:'Extension'} }},
+  space: { label:'Space', plural:'Spaces and compartments', fields:{
+    bounds:{label:'Boundaries', list:true, card:'Boundaries of the {n}?'},
+    contents:{label:'Contents', list:true, card:'Contents of the {n}?'},
+    pearl:{label:'Clinical point'} }},
+  bone: { label:'Bone', plural:'Bones', fields:{
+    landmarks:{label:'Landmarks', list:true, card:'Main landmarks of the {n}?'},
+    attach:{label:'Attachments', list:true, card:'What attaches where on the {n}?'},
+    blood:{label:'Blood supply', card:'Blood supply of the {n}?', opt:true},
+    pearl:{label:'Clinical point'} }},
+  joint: { label:'Joint', plural:'Joints and ligaments', fields:{
+    kind:{label:'Type'},
+    ligaments:{label:'Ligaments and stabilisers', list:true, card:'Ligaments and stabilisers of the {n}?'},
+    motion:{label:'Movement', card:'Movements of the {n}?'},
+    pearl:{label:'Clinical point'} }},
+  ligament: { label:'Ligament', plural:'Ligaments', fields:{
+    attach:{label:'Attachments', card:'Attachments of the {n}?'},
+    role:{label:'Function', card:'What does the {n} do?'},
+    pearl:{label:'Clinical point'} }},
+  portal: { label:'Portal', plural:'Arthroscopy portals', fields:{
+    place:{label:'Placement', card:'Where do you place the {n}?'},
+    risk:{label:'At risk', card:'What is at risk at the {n}?'},
+    view:{label:'Use', card:'What is the {n} used for?'} }},
+  procedure: { label:'Injection', plural:'Injections and aspirations', fields:{
+    landmark:{label:'Landmark', card:'Landmark for the {n}?'},
+    steps:{label:'Steps', list:true, card:'Steps of the {n}?'},
+    pearl:{label:'Clinical point'} }},
+  injury: { label:'Injury or condition', plural:'Injuries and conditions', fields:{
+    why:{label:'Anatomy behind it', card:'What anatomy explains {n}?'},
+    classes:{label:'Classification', list:true, card:'Classify {n}.', opt:true},
+    risk:{label:'At risk', card:'What is at risk with {n}?'},
+    pearl:{label:'Look for'} }},
+  test: { label:'Examination test', plural:'Examination tests', fields:{
+    how:{label:'How', card:'How do you perform the {n}?'},
+    means:{label:'Positive when', card:'What does a positive {n} show?', quiz:true} }},
+  vessel: { label:'Vessel', plural:'Vessels', fields:{
+    origin:{label:'Begins', card:'Where does the {n} begin and end?'},
+    course:{label:'Course', card:'Course of the {n}?'},
+    branches:{label:'Branches', list:true, card:'Branches of the {n}?'},
+    risk:{label:'Where it is at risk', card:'Where is the {n} at risk?'} }},
+  root: { label:'Root', plural:'Spinal roots', fields:{
+    motor:{label:'Key motor', card:'Key motor function of {n}?', quiz:true},
+    sensory:{label:'Key sensory point', card:'Key sensory area of {n}?', quiz:true},
+    reflex:{label:'Reflex', card:'Reflex for {n}?'} }},
+  fact: { label:'Key fact', plural:'Key facts', fields:{
+    prompt:{label:'Question'},
+    answer:{label:'Answer', card:'{prompt}'},
+    pearl:{label:'Why it matters'} }}
+};
+for(const d of Object.values(TYPES)) Object.assign(d.fields,{netter:{label:'Netter page'},sobotta:{label:'Sobotta page'},yokochi:{label:'Yokochi page'}});
+// Quiz options from the same family are never offered together, as both could be argued correct.
+const FAMILIES = [/radial|interosseous nerve \(PIN/i,/median|AIN/,/ulnar/i,/tibial|plantar|sciatic/i,/peroneal|sciatic/i,/^none/i,/subscapular n/i,/femoral/i,/scapholunate|carpal instab/i,/superior labr|biceps/i,/impingement|supraspinatus/i,/ACL|anterior cruciate/i,/PCL|posterior cruciate|posterolateral corner/i,/sacroiliac|hip joint/i,/root|cervical/i,/myelopathy|upper motor/i,/carpal tunnel|median/i,/syndesmo|deltoid/i,/subscapularis/i,/infraspinatus/i,/anterior.*instability/i];
+const related = (a,b) => a===b || FAMILIES.some(r => r.test(a) && r.test(b));
+
+const BASE = [];
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);
+const add = (type,region,name,o) => BASE.push({id:slug(type+'-'+name),type,region,name,...o});
