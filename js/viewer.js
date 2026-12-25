@@ -3,11 +3,11 @@
 const Viewer = (() => {
   const LIB='../vendor/three.module.min.js';
   const LAYERS=['skin','fascia','muscle','vessel','nerve','joint','bone','print'];
-  const COLOR={bone:[0xe9dcc3,0xbfd3d8],joint:[0xe4e2d4,0x9fc0cb],muscle:[0xa8453b,0xe6dcc6],fascia:[0xc9d3d6,0xc9d3d6],nerve:[0xf0c419,0xf0c419],artery:[0xc22b2b,0xc22b2b],vein:[0x41669e,0x41669e],skin:[0xd9ab8c,0xd9ab8c],O:[0xd6413a,0xd6413a],I:[0x3773c4,0x3773c4]};
+  const COLOR={bone:[0xe9dcc3,0xbfd3d8],joint:[0xe4e2d4,0x9fc0cb],muscle:[0x9c3a33,0xe3d6bd],fascia:[0xc9d3d6,0xc9d3d6],nerve:[0xf0c419,0xf0c419],artery:[0xc22b2b,0xc22b2b],vein:[0x41669e,0x41669e],skin:[0xd9ab8c,0xd9ab8c],O:[0xd6413a,0xd6413a],I:[0x3773c4,0x3773c4]};
   const RGN={spine:[0,118,-3,62,'back'],shoulder:[-15,137,-1,34,'front'],arm:[-20.5,124,-3,40,'front'],elbow:[-22,110,-3,24,'front'],forearm:[-23.5,98,-1,38,'front'],hand:[-25.5,80,4,27,'front'],
     hip:[-6,92,0,42,'front'],thigh:[-9,70,0,56,'front'],knee:[-9,46.5,0,28,'front'],leg:[-9.5,28,-2,48,'front'],foot:[-10.5,5,4,32,'side']};
   // Where each region's label is tied on the whole body, and which way it points (-1 left of screen).
-  const TIE={shoulder:[-18.5,141,-1],arm:[21.5,126,1],elbow:[-25,110,-1],forearm:[27,96,1],hand:[-30,79,-1],spine:[4,150,1],hip:[14,99,1],thigh:[14,72,1],knee:[13,46,1],leg:[-12.5,28,-1],foot:[14,4,1]};
+  const TIE={shoulder:[-18.5,141,-1],arm:[21.5,126,1],elbow:[-25,110,-1],forearm:[27,96,1],hand:[-30,79,-1],spine:[4,150,1],hip:[14,99,1],thigh:[13,60,1],knee:[13,46,1],leg:[-12.5,28,-1],foot:[14,4,1]};
   const VIEW={front:[0,.06],back:[Math.PI,.06],side:[-Math.PI/2,.05],inside:[Math.PI/2,.05],top:[0,1.45],under:[0,-1.35]};
   let T,ren,scene,cam,el,labels,host,ready=null,ro,objs=[],loaded={},loading={},onPick=()=>{},onChange=()=>{},onLoad=()=>{};
   // Camera state: look-at point, distance, turn, tilt. Everything the eye sees follows from these.
@@ -20,26 +20,32 @@ const Viewer = (() => {
   const mats={};
   function mat(kind,state){
     const k=kind+state; if(mats[k]) return mats[k];
-    const thin=kind==='skin'||kind==='fascia', m=new T.MeshStandardMaterial({vertexColors:true,roughness:kind==='bone'?.62:kind==='muscle'?.55:.5,metalness:0,side:thin||kind==='joint'||kind==='muscle'?T.DoubleSide:T.FrontSide});
+    const thin=kind==='skin'||kind==='fascia', m=new T.MeshStandardMaterial({vertexColors:true,roughness:kind==='bone'?.6:kind==='muscle'?.46:.42,metalness:0,side:thin||kind==='joint'||kind==='muscle'?T.DoubleSide:T.FrontSide});
     if(kind==='fascia'){ m.transparent=true; m.opacity=.45; m.depthWrite=false; }
     if(kind==='print'){ m.polygonOffset=true; m.polygonOffsetFactor=-3; m.polygonOffsetUnits=-6; m.side=T.DoubleSide; }
     if(state==='ghost'){ m.transparent=true; m.opacity=kind==='bone'?.13:.07; m.depthWrite=false; }
     if(state==='hot'){ m.transparent=false; m.opacity=1; m.depthWrite=true; }
     // Fine grain and edge shading that appear as you come closer, so a surface never goes flat under zoom.
-    m.onBeforeCompile=s=>{ s.uniforms.uNear=near; s.uniforms.uFat=fatU; const F=fat(kind)&&state==='hot'; s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vP; uniform float uFat;').replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;'+(F?'transformed+=normal*uFat;':''));
+    m.onBeforeCompile=s=>{ s.uniforms.uNear=near; s.uniforms.uFat=fatU; s.uniforms.uMid=midU; s.uniforms.uDim=state===''?dimU:zero; const M=kind==='muscle'; const F=fat(kind)&&state==='hot'; s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vP; uniform float uFat;'+(M?'attribute vec3 ax; varying vec3 vAx;':'')).replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;'+(M?'vAx=ax;':'')+(F?'transformed+=normal*uFat;':''));
       s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-varying vec3 vP; uniform float uNear;
+varying vec3 vP; uniform float uNear,uMid,uDim; ${M?'varying vec3 vAx;':''}
 float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
       .replace('#include <color_fragment>',`#include <color_fragment>
-float g=.36; if(uNear>.01) g=mix(.36,n3(vP*2.)*.5+n3(vP*7.)*.3+n3(vP*23.)*.2,uNear); diffuseColor.rgb*=1.+(g-.36)*${kind==='bone'?'.22':kind==='muscle'?'.3':'.1'};${state==='hot'?'float lm=dot(diffuseColor.rgb,vec3(.3,.6,.1)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.0,.36,.32)*(.55+lm*1.9),.86);':''}`)
+float g=.36; if(uNear>.01) g=mix(.36,n3(vP*2.)*.5+n3(vP*7.)*.3+n3(vP*23.)*.2,uNear); diffuseColor.rgb*=1.+(g-.36)*${kind==='bone'?'.22':M?'.12':'.1'};
+${M?'vec3 A=normalize(vAx+1e-4); float al=dot(vP,A); vec3 cr=vP-A*al; float fb=n3(cr*3.6+A*al*.22)*.6+n3(cr*9.+A*al*.5)*.4*uMid; if(uNear>.01) fb+=(n3(cr*26.+A*al*1.1)-.36)*.45*uNear; diffuseColor.rgb*=1.+(fb-.33)*.62*uMid;':''}
+${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.3,.55,.15)))*.62,uDim*.62);'}`)
       .replace('#include <opaque_fragment>','float rim=1.-abs(dot(normalize(normal),normalize(vViewPosition))); outgoingLight*=1.-.42*rim*rim;\n#include <opaque_fragment>'); };
     m.customProgramCacheKey=()=>kind+state+(fat(kind)&&state==='hot'); return mats[k]=m;
   }
   // Thin highlighted structures are thickened with distance so they can be seen from far away.
-  const near={value:0}, fatU={value:0}, fat=k=>k==='nerve'||k==='vessel';
+  const near={value:0}, fatU={value:0}, midU={value:0}, dimU={value:0}, zero={value:0}, lineU={value:0}; let dimTo=0;
+  const fat=k=>k==='nerve'||k==='vessel';
   // The part of a highlighted structure that lies behind something else, drawn faintly through it.
-  const xm={}; const xray=o=>{ const thin=fat(o.userData.layer), k=+thin; if(!xm[k]){ xm[k]=new T.MeshBasicMaterial({color:0x17a598,transparent:true,opacity:thin?.6:.42,depthWrite:false,depthFunc:T.GreaterDepth}); if(thin) xm[k].onBeforeCompile=s=>{ s.uniforms.uFat=fatU; s.vertexShader='uniform float uFat;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed+=normal*uFat;'); }; } let g=o.userData.x; if(!g){ g=o.userData.x=new T.Mesh(o.geometry,xm[k]); g.matrixAutoUpdate=false; g.matrix.copy(o.matrix); g.renderOrder=5; g.raycast=()=>{}; scene.add(g); } g.geometry=o.geometry; return g; };
+  const xm={}; const xray=o=>{ const thin=fat(o.userData.layer), k=+thin; if(!xm[k]){ xm[k]=new T.MeshBasicMaterial({color:0x17a598,transparent:true,opacity:thin?.6:.2,depthWrite:false,depthFunc:T.GreaterDepth}); if(thin) xm[k].onBeforeCompile=s=>{ s.uniforms.uFat=fatU; s.vertexShader='uniform float uFat;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed+=normal*uFat;'); }; } let g=o.userData.x; if(!g){ g=o.userData.x=new T.Mesh(o.geometry,xm[k]); g.matrixAutoUpdate=false; g.matrix.copy(o.matrix); g.renderOrder=5; g.raycast=()=>{}; scene.add(g); } g.geometry=o.geometry; return g; };
+  // A selected structure keeps its own colour and gets a fine outline; everything else steps back a little.
+  let lm; const outline=o=>{ if(!lm){ lm=new T.MeshBasicMaterial({color:0x5fe3d2,side:T.BackSide}); lm.onBeforeCompile=s=>{ s.uniforms.uLine=lineU; s.vertexShader='uniform float uLine;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed+=normal*uLine;'); }; }
+    let g=o.userData.ln; if(!g){ g=o.userData.ln=new T.Mesh(o.geometry,lm); g.matrixAutoUpdate=false; g.matrix.copy(o.matrix); g.matrixWorldNeedsUpdate=true; g.raycast=()=>{}; scene.add(g); } g.geometry=o.geometry; return g; };
   // With a limb in view, move the other side and the trunk or arm beside it out of the way.
   const ASIDE={arm:1,elbow:2,forearm:2,hand:2,hip:3,thigh:4,knee:4,leg:4,foot:4};
   const away=(x,y,l)=>{ const k=ASIDE[st.aside]; return !!k&&(l&&k!==3||k===2&&y<108&&x>-17||k>2&&y>55&&x<-19.5); };
@@ -47,12 +53,26 @@ float g=.36; if(uNear>.01) g=mix(.36,n3(vP*2.)*.5+n3(vP*7.)*.3+n3(vP*23.)*.2,uNe
   async function init(){
     T=await lib.catch(()=>lib=import(LIB+'?retry='+Date.now())); el=document.createElement('div'); el.className='v3'; el.innerHTML='<canvas tabindex="0" role="application" aria-label="3D anatomy. Drag to turn, pinch or scroll to zoom, tap a structure to select it. Arrow keys turn, plus and minus zoom."></canvas><div class="labs"></div>';
     const cv=el.firstChild; labels=el.lastChild;
-    ren=new T.WebGLRenderer({canvas:cv,antialias:true,stencil:false,alpha:true,powerPreference:'high-performance'}); ren.setClearAlpha(0); ren.outputColorSpace=T.SRGBColorSpace;
+    ren=new T.WebGLRenderer({canvas:cv,antialias:false,stencil:false,alpha:true,powerPreference:'high-performance'}); ren.setClearAlpha(0); ren.outputColorSpace=T.SRGBColorSpace;
     scene=new T.Scene(); cam=new T.PerspectiveCamera(FOV,1,1,900); scene.add(cam);
-    scene.add(new T.HemisphereLight(0xffffff,0x8a7f78,1.25)); const key=new T.DirectionalLight(0xfff4e6,2.1), fill=new T.DirectionalLight(0xdfeaff,.7); key.position.set(-60,70,90); fill.position.set(80,-10,40); key.target.position.set(0,0,-60); fill.target.position.set(0,0,-60); cam.add(key,fill,key.target,fill.target);
+    studio(); scene.add(new T.HemisphereLight(0xffffff,0x6d625c,.7)); const key=new T.DirectionalLight(0xfff1e0,2.5), fill=new T.DirectionalLight(0xcfe0ff,.55); key.position.set(-60,70,90); fill.position.set(80,-10,40); key.target.position.set(0,0,-60); fill.target.position.set(0,0,-60); cam.add(key,fill,key.target,fill.target);
     cv.addEventListener('webglcontextlost',e=>{ e.preventDefault(); }); cv.addEventListener('webglcontextrestored',()=>poke());
     ro=new ResizeObserver(size); input(cv);
   }
+  // A soft studio around the body: a large light above and to the left, a cool one behind, dark floor.
+  function studio(){ const s=new T.Scene(), box=(c,i,x,y,z,w,h)=>{ const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(i),side:T.DoubleSide})); m.position.set(x,y,z); m.lookAt(0,0,0); s.add(m); }; s.background=new T.Color(0x1d1c1c); box(0xfff3e4,7,-6,7,6,7,5); box(0xdbe7ff,4,8,2,-3,4,8); box(0xffffff,2.2,0,9,-2,9,6); box(0xdbe7ff,1.4,4,-1,9,5,3); const p=new T.PMREMGenerator(ren); scene.environment=p.fromScene(s,.05).texture; p.dispose(); }
+  // The picture goes through two passes: contact shade between neighbouring structures, then tone.
+  let post=null, shade=true; const quadV='varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }';
+  function setup(){ const cam2=new T.OrthographicCamera(-1,1,1,-1,0,1), geo=new T.PlaneGeometry(2,2), depth=new T.DepthTexture(1,1), a=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:4,depthTexture:depth}), b=new T.WebGLRenderTarget(1,1,{depthBuffer:false});
+    const U={tD:{value:depth},tC:{value:a.texture},tA:{value:b.texture},px:{value:new T.Vector2()},P:{value:new T.Vector4()},R:{value:1},on:{value:1}}, head='precision highp float; varying vec2 u; uniform sampler2D tD,tC,tA; uniform vec2 px; uniform vec4 P; uniform float R,on; float Z(vec2 t){ float d=texture2D(tD,t).x; return P.z*P.w/(P.w-d*(P.w-P.z)); } vec3 V(vec2 t){ float z=Z(t); return vec3((t*2.-1.)*P.xy*z,-z); }\n', q=f=>{ const s=new T.Scene(); s.add(new T.Mesh(geo,new T.ShaderMaterial({uniforms:U,vertexShader:quadV,fragmentShader:head+f,depthTest:false,depthWrite:false,blending:T.NoBlending}))); return s; };
+    const ao=q(`void main(){ if(texture2D(tD,u).x>=.99999){ gl_FragColor=vec4(1.); return; } vec3 p=V(u), l=V(u-vec2(px.x,0.)),r=V(u+vec2(px.x,0.)),d=V(u-vec2(0.,px.y)),t=V(u+vec2(0.,px.y)); vec3 dx=abs(l.z-p.z)<abs(r.z-p.z)?p-l:r-p, dy=abs(d.z-p.z)<abs(t.z-p.z)?p-d:t-p, n=normalize(cross(dx,dy));
+      float rot=6.2832*fract(52.9829*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584)))), s=0., rs=R/(-p.z)/P.y*.5, asp=P.x/P.y; for(int i=0;i<14;i++){ float k=(float(i)+.5)/14., a=rot+float(i)*2.39996; vec2 o=vec2(cos(a)/asp,sin(a))*rs*sqrt(k); vec3 v=V(u+o)-p; float q=dot(v,v), f=max(R*R-q,0.)/(R*R); s+=f*f*max(dot(v,n)-.012*R,0.)/(sqrt(q)+.05*R); }
+      gl_FragColor=vec4(vec3(clamp(1.-s/14.*2.6,0.,1.)),1.); }`), out=q(`void main(){ vec4 c=texture2D(tC,u); if(c.a<=.002){ gl_FragColor=vec4(0.); return; } float z=Z(u), s=0., w=0.; if(on>.5){ for(int i=0;i<4;i++) for(int j=0;j<4;j++){ vec2 t=u+(vec2(float(i),float(j))-1.5)*px*2.; float k=max(.001,1.-abs(Z(t)-z)/(R*.5)); s+=texture2D(tA,t).x*k; w+=k; } s/=w; } else s=1.;
+      vec3 x=c.rgb/c.a*mix(vec3(.16,.09,.08),vec3(1.),s)*.6; x=(x*(2.51*x+.03))/(x*(2.43*x+.59)+.14); x=clamp(x,0.,1.); x=mix(x*12.92,1.055*pow(max(x,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,x)); gl_FragColor=vec4(x*c.a,c.a); }`);
+    post={a,b,U,ao,out,cam:cam2,w:0,h:0}; }
+  function draw(){ if(!post) setup(); const k=ren.getPixelRatio(), w=Math.max(2,Math.floor(W*k)), h=Math.max(2,Math.floor(H*k)), {a,b,U}=post; if(w!==post.w||h!==post.h){ post.w=w; post.h=h; a.setSize(w,h); b.setSize(w>>1,h>>1); U.px.value.set(1/w,1/h); }
+    const t=Math.tan(FOV*Math.PI/360); U.P.value.set(t*cam.aspect,t,cam.near,cam.far); U.R.value=clamp(c.d*.016,.25,2.6); U.on.value=shade?1:0;
+    ren.setRenderTarget(a); ren.clear(); ren.render(scene,cam); if(shade){ ren.setRenderTarget(b); ren.render(post.ao,post.cam); } ren.setRenderTarget(null); ren.render(post.out,post.cam); }
   const start=()=>ready||=init().catch(e=>{ ready=null; throw e; });
   function size(){ if(!host||!host.isConnected) return; W=host.clientWidth||1; H=host.clientHeight||1; drawn=1; ren.setPixelRatio(full()); ren.setSize(W,H,false); cam.aspect=W/H; dirtyLabels=true; poke(); }
 
@@ -87,22 +107,32 @@ float g=.36; if(uNear>.01) g=mix(.36,n3(vP*2.)*.5+n3(vP*7.)*.3+n3(vP*23.)*.2,uNe
   const byKey=new Map(), packs={}, breathe=()=>new Promise(r=>setTimeout(r));
   async function build(layer,buf,lite){
     let t0=performance.now(), V=0, at=0; const list=MODELS.filter(m=>m.l===layer), size=m=>lite?m.q:[m.o,m.v,m.i]; for(const m of list) V+=size(m)[1];
-    const P=new Float32Array(V*3), N=new Int8Array(V*4), C4=new Uint8Array(V*4), made=[];
+    const P=new Float32Array(V*3), N=new Int8Array(V*4), C4=new Uint8Array(V*4), AX=layer==='muscle'?new Int8Array(V*4):null, made=[];
     for(const m of list){
       if(performance.now()-t0>12){ await breathe(); t0=performance.now(); }
       const [o,v,i]=size(m), b=m.b, r=unpackMesh(buf,o,v,i,b,lite?.02:MODEL_STEP[layer]), col=C4.subarray(at*4,(at+v)*4), pos=P.subarray(at*3,(at+v)*3), nor=N.subarray(at*4,(at+v)*4); pos.set(r.pos); nor.set(r.nor);
       const kind=layer==='vessel'?(m.t==='v'?'vein':'artery'):layer==='print'?m.k:layer, k=layer==='muscle'?.86+hash(m.n)*.3:1, C=COLOR[kind].map(h=>tint(h,k));
-      for(let j=0;j<v;j++){ const t=C[r.tis[j]]; col[j*4]=t[0]; col[j*4+1]=t[1]; col[j*4+2]=t[2]; } srgb(col);
-      const g=new T.BufferGeometry(); g.setAttribute('position',new T.BufferAttribute(pos,3)); g.setAttribute('normal',new T.BufferAttribute(nor,4,true)); g.setAttribute('color',new T.BufferAttribute(col,4,true)); g.setIndex(new T.BufferAttribute(r.idx,1)); g.userData.at=at;
+      const w=soften(r,v,layer==='muscle'?lite?2:5:layer==='bone'?1:0); for(let j=0;j<v;j++) for(let q=0;q<3;q++) col[j*4+q]=C[0][q]+(C[1][q]-C[0][q])*w[j]; for(let j=3;j<v*4;j+=4) col[j]=255; srgb(col);
+      const g=new T.BufferGeometry(); g.setAttribute('position',new T.BufferAttribute(pos,3)); g.setAttribute('normal',new T.BufferAttribute(nor,4,true)); g.setAttribute('color',new T.BufferAttribute(col,4,true)); if(AX){ const d=axis(r.pos,v), A=AX.subarray(at*4,(at+v)*4); for(let j=0;j<v;j++) for(let q=0;q<3;q++) A[j*4+q]=d[q]*127; g.setAttribute('ax',new T.BufferAttribute(A,4,true)); } g.setIndex(new T.BufferAttribute(r.idx,1)); g.userData.at=at;
       g.boundingBox=new T.Box3(new T.Vector3(b[0],b[1],b[2]),new T.Vector3(b[3],b[4],b[5])); g.boundingSphere=g.boundingBox.getBoundingSphere(new T.Sphere()); made.push([m,g]); at+=v;
     }
     for(const [m,g] of made){ const had=byKey.get(m);
-      if(had){ had[0].geometry.dispose(); refined.delete(m); for(const q of had){ q.geometry=g; if(q.userData.x) q.userData.x.geometry=g; } continue; }
+      if(had){ had[0].geometry.dispose(); refined.delete(m); for(const q of had){ q.geometry=g; if(q.userData.x) q.userData.x.geometry=g; if(q.userData.ln) q.userData.ln.geometry=g; } continue; }
       const os=[]; for(const side of m.s?['r','l']:['']){ const q=new T.Mesh(g,mat(layer,'')); q.matrixAutoUpdate=false; if(side==='l') q.matrix.makeScale(-1,1,1); q.matrixWorldNeedsUpdate=true; q.userData={m,side,layer}; q.visible=q.on=false; os.push(q); scene.add(q); objs.push(q); } byKey.set(m,os); }
     for(const [k,q] of buckets) if(q.layer===layer){ scene.remove(q.mesh); q.mesh.geometry.dispose(); buckets.delete(k); }
-    packs[layer]={position:new T.BufferAttribute(P,3),normal:new T.BufferAttribute(N,4,true),color:new T.BufferAttribute(C4,4,true)};
+    packs[layer]={position:new T.BufferAttribute(P,3),normal:new T.BufferAttribute(N,4,true),color:new T.BufferAttribute(C4,4,true),...(AX&&{ax:new T.BufferAttribute(AX,4,true)})};
     if(!lite) sharp[layer]=true;
   }
+  // Tissue changes (belly to tendon, bone to cartilage) are spread over neighbouring points instead of stepping at a triangle edge.
+  function soften(r,v,n){
+    const w=Float32Array.from({length:v},(_,j)=>r.tis[j]?1:0); if(!n) return w; let sum=0; for(const t of w) sum+=t; if(!sum||sum===v) return w;
+    const at=new Map(), id=new Uint32Array(v); let k=0; for(let j=0;j<v;j++){ const q=((r.pos[j*3]*200|0)*73856093^(r.pos[j*3+1]*200|0)*19349663^(r.pos[j*3+2]*200|0)*83492791); let i=at.get(q); if(i===undefined) at.set(q,i=k++); id[j]=i; }
+    let a=new Float32Array(k), c=new Float32Array(k); for(let j=0;j<v;j++){ a[id[j]]+=w[j]; c[id[j]]++; } for(let i=0;i<k;i++) a[i]/=c[i];
+    const I=r.idx; while(n--){ const b=Float32Array.from(a), m=new Float32Array(k).fill(1); for(let i=0;i<I.length;i+=3){ const x=id[I[i]],y=id[I[i+1]],z=id[I[i+2]], s=a[x]+a[y]+a[z]; b[x]+=s-a[x]; b[y]+=s-a[y]; b[z]+=s-a[z]; m[x]+=2; m[y]+=2; m[z]+=2; } for(let i=0;i<k;i++) a[i]=b[i]/m[i]; }
+    for(let j=0;j<v;j++) w[j]=a[id[j]]; return w; }
+  // The long direction of a muscle, for its fibre grain.
+  function axis(P,v){ const m=[0,0,0]; for(let j=0;j<v*3;j++) m[j%3]+=P[j]/v; const c=[0,0,0,0,0,0]; for(let j=0;j<v;j++){ const x=P[j*3]-m[0],y=P[j*3+1]-m[1],z=P[j*3+2]-m[2]; c[0]+=x*x;c[1]+=x*y;c[2]+=x*z;c[3]+=y*y;c[4]+=y*z;c[5]+=z*z; }
+    let d=[.3,.9,.3]; for(let i=0;i<24;i++){ const [x,y,z]=d, q=[c[0]*x+c[1]*y+c[2]*z,c[1]*x+c[3]*y+c[4]*z,c[2]*x+c[4]*y+c[5]*z], l=Math.hypot(...q)||1; d=q.map(t=>t/l); } return d; }
   const buckets=new Map();
   function sync(){
     const want=new Map(); for(const o of objs){ const solo=o.on&&refined.has(o.userData.m); o.visible=solo; if(!o.on||solo) continue; const k=o.userData.layer+'|'+o.userData.look+'|'+(o.userData.side==='l'?'l':''); (want.get(k)||want.set(k,[]).get(k)).push(o); }
@@ -141,14 +171,15 @@ float g=.36; if(uNear>.01) g=mix(.36,n3(vP*2.)*.5+n3(vP*7.)*.3+n3(vP*23.)*.2,uNe
     if((m.l==='muscle'||m.l==='fascia')&&st.peel>0&&m.d<st.peel) return false;
     if(m.l==='skin'&&st.peel>0) return false; return true; };
   function apply(){
-    if(!T) return;
+    if(!T) return; let lit=false;
     for(const o of objs){ const {m,side}=o.userData, sel=st.sel&&st.sel.m===m&&(!side||st.sel.side===side); let on=showing(m,side), s='';
       if(st.ghost?.has(m)&&!(side==='l'&&st.oneSide)){ on=!st.hide.has(key(m,side)); s='ghost'; if(away((m.b[0]+m.b[3])/2,(m.b[1]+m.b[4])/2,side==='l')) on=false; }
       if(st.hot.has(m)&&!(side==='l'&&st.oneSide)){ on=true; s='hot'; } else if(st.risk?.has(m)&&on) s='risk';
       if(sel&&!st.quiz){ on=true; s='hot'; } else if(on&&!s&&m.l==='bone'&&!st.extra?.has(m)&&far(m,side)) s='ghost';
       if(s==='hot'&&on&&m.l!=='bone') xray(o).visible=true; else if(o.userData.x) o.userData.x.visible=false;
+      if(s==='hot'&&on) outline(o).visible=true; else if(o.userData.ln) o.userData.ln.visible=false; lit||=s==='hot'&&on;
       o.on=on; o.userData.look=s; o.material=mat(m.l,s); }
-    sync();
+    sync(); dimTo=lit?1:0; const tip=el.querySelector('.tip'); if(tip) tip.style.display='none';
     dirtyLabels=true; poke();
   }
   async function set(o){ Object.assign(st,o); if(o.on) st.on={...o.on}; const need=LAYERS.filter(l=>st.on[l]||[st.only,st.extra,st.risk].some(q=>q&&[...q].some(m=>m.l===l))||[...st.hot].some(m=>m.l===l)||(st.ghost&&[...st.ghost].some(m=>m.l===l))); apply(); await Promise.all(need.map(load)); apply(); }
@@ -156,12 +187,12 @@ float g=.36; if(uNear>.01) g=mix(.36,n3(vP*2.)*.5+n3(vP*7.)*.3+n3(vP*23.)*.2,uNe
   // Rendering only happens when something moved.
   function poke(){ if(!raf&&host) raf=requestAnimationFrame(tick); }
   const dir=(a=c.a,e=c.e)=>[Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)];
-  function place(){ const v=dir(), d=c.d; cam.position.set(c.x+v[0]*d,c.y+v[1]*d,c.z+v[2]*d); cam.up.set(0,1,0); cam.lookAt(c.x,c.y,c.z); cam.near=Math.max(.05,d*.04); cam.far=d+420; near.value=clamp((70-d)/55,0,1); fatU.value=clamp((d-25)*.0014,0,.28); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
+  function place(){ const v=dir(), d=c.d; cam.position.set(c.x+v[0]*d,c.y+v[1]*d,c.z+v[2]*d); cam.up.set(0,1,0); cam.lookAt(c.x,c.y,c.z); cam.near=Math.max(.05,d*.04); cam.far=d+420; near.value=clamp((70-d)/55,0,1); fatU.value=clamp((d-25)*.0014,0,.28); midU.value=clamp((330-d)/220,.25,1); lineU.value=d*.0011; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
   function zoomAbout(p,f){ const d=clamp(c.d*f,1.6,520); f=d/c.d; if(p&&f!==1){ c.x=p.x+(c.x-p.x)*f; c.y=p.y+(c.y-p.y)*f; c.z=p.z+(c.z-p.z)*f; } c.d=d; if(d>330){ const k=clamp((d-330)/190,0,1)*.12; c.x-=c.x*k; c.y+=(88-c.y)*k; c.z-=c.z*k; } }
   const ease=t=>1-(1-t)**3.4;
   // If this device cannot keep up, draw moving frames a little softer; the still picture is always full resolution.
-  let q=1, pace=14, drawn=1, restT=0; const full=()=>Math.min(devicePixelRatio||1,2), scale=k=>{ if(drawn===k) return; drawn=k; ren.setPixelRatio(full()*k); };
-  function rested(){ if(!host?.isConnected||fly||drag.size) return; refocus(); scale(1); place(); ren.render(scene,cam); dirtyLabels=true; layout(performance.now(),false); dirtyLabels=false; settle(); }
+  let q=1, pace=14, drawn=1, restT=0; const full=()=>Math.min(devicePixelRatio||1,2,Math.max(1,Math.sqrt(3.4e6/(W*H)))), scale=k=>{ if(drawn===k) return; drawn=k; ren.setPixelRatio(full()*k); };
+  function rested(){ if(!host?.isConnected||fly||drag.size) return; refocus(); scale(1); place(); shade=true; draw(); dirtyLabels=true; layout(performance.now(),false); dirtyLabels=false; settle(); }
   function tick(now){
     raf=0; if(!host?.isConnected) return; const dt=Math.min(50,now-(last||now)); last=now; let go=false;
     if(fly){ const t=clamp((now-fly.t0)/fly.ms,0,1), k=ease(t), A=fly.from, B=fly.to, hump=fly.hump*Math.sin(Math.PI*k); const d=Math.exp(Math.log(A.d)+(Math.log(B.d)-Math.log(A.d))*k+hump), r=Math.abs(A.d-B.d)<1e-3||fly.hump?k:clamp((A.d-d)/(A.d-B.d),0,1);
@@ -169,18 +200,26 @@ float g=.36; if(uNear>.01) g=mix(.36,n3(vP*2.)*.5+n3(vP*7.)*.3+n3(vP*23.)*.2,uNe
     if(Math.abs(pend)>.0008){ const s=pend*(1-Math.exp(-dt/65)); zoomAbout(pendAt,Math.exp(s)); pend-=s; go=true; } else pend=0;
     if(!drag.size&&(Math.abs(spin[0])+Math.abs(spin[1]))>.00002){ turn(spin[0]*dt,spin[1]*dt); const k=Math.exp(-dt/170); spin[0]*=k; spin[1]*=k; go=true; }
     const busy=go||drag.size>0; if(busy&&dt>0&&dt<50){ pace=pace*.88+dt*.12; if(pace>21&&q>.5){ q=Math.max(.5,q*.8); pace=16; } } if(busy) scale(q);
-    place(); ren.render(scene,cam); clearTimeout(restT); if(busy) layout(now,true); if(go) poke(); else { last=0; if(!drag.size) restT=setTimeout(rested,110); }
+    if(Math.abs(dimU.value-dimTo)>.01){ dimU.value+=(dimTo-dimU.value)*(calm()?1:1-Math.exp(-(dt||16)/90)); go=true; } else dimU.value=dimTo;
+    if(q<.75) shade=!busy; place(); draw(); clearTimeout(restT); if(busy) layout(now,true); if(go) poke(); else { last=0; if(!drag.size) restT=setTimeout(rested,110); }
   }
   const turn=(x,y)=>{ c.a-=x; c.e=clamp(c.e+y,-1.5,1.5); };
   const pan=(dx,dy)=>{ const k=2*c.d*Math.tan(FOV*Math.PI/360)/H, r=[Math.cos(c.a),0,-Math.sin(c.a)], v=dir(), u=[v[1]*r[2]-v[2]*r[1],v[2]*r[0]-v[0]*r[2],v[0]*r[1]-v[1]*r[0]]; c.x-=(r[0]*dx-u[0]*dy)*k; c.y-=(r[1]*dx-u[1]*dy)*k; c.z-=(r[2]*dx-u[2]*dy)*k; };
   let ray;
   // Straight-line test against the parts on show: boxes first, nearest box first, then triangles.
-  function cast(O,D,limit,skip,any,ghosts){
-    const c2=[]; for(const o of objs){ if(!o.on||!ghosts&&o.material.opacity<.4||o.userData.layer==='fascia'&&!st.on.fascia||skip?.(o)) continue; const f=o.userData.side==='l'?-1:1, b=o.userData.m.b, p=[O.x*f,O.y,O.z], d=[D.x*f,D.y,D.z]; let lo=0,hi=limit; for(let i=0;i<3&&lo<=hi;i++){ const k=1/d[i]; let t1=(b[i]-p[i])*k,t2=(b[i+3]-p[i])*k; if(t1>t2) [t1,t2]=[t2,t1]; if(t1>lo) lo=t1; if(t2<hi) hi=t2; } if(lo<=hi) c2.push([lo,o,p,d]); }
+  function cast(O,D,limit,skip,any,ghosts,off){
+    const c2=[]; for(const o of objs){ if(!off&&!o.on||!ghosts&&o.material.opacity<.4||o.userData.layer==='fascia'&&!st.on.fascia||skip?.(o)) continue; const f=o.userData.side==='l'?-1:1, b=o.userData.m.b, p=[O.x*f,O.y,O.z], d=[D.x*f,D.y,D.z]; let lo=0,hi=limit; for(let i=0;i<3&&lo<=hi;i++){ const k=1/d[i]; let t1=(b[i]-p[i])*k,t2=(b[i+3]-p[i])*k; if(t1>t2) [t1,t2]=[t2,t1]; if(t1>lo) lo=t1; if(t2<hi) hi=t2; } if(lo<=hi) c2.push([lo,o,p,d]); }
     c2.sort((a,b)=>a[0]-b[0]); let best=limit, hit=null;
     for(const [lo,o,p,d] of c2){ if(lo>=best) break; const P=o.geometry.attributes.position.array, I=o.geometry.index.array, [px,py,pz]=p,[dx,dy,dz]=d;
       for(let i=0;i<I.length;i+=3){ const a=I[i]*3,b=I[i+1]*3,e=I[i+2]*3, ax=P[a],ay=P[a+1],az=P[a+2], ux=P[b]-ax,uy=P[b+1]-ay,uz=P[b+2]-az, vx=P[e]-ax,vy=P[e+1]-ay,vz=P[e+2]-az, hx=dy*vz-dz*vy,hy=dz*vx-dx*vz,hz=dx*vy-dy*vx, det=ux*hx+uy*hy+uz*hz; if(det<1e-9&&det>-1e-9) continue; const k=1/det, sx=px-ax,sy=py-ay,sz=pz-az, u=(sx*hx+sy*hy+sz*hz)*k; if(u<0||u>1) continue; const qx=sy*uz-sz*uy,qy=sz*ux-sx*uz,qz=sx*uy-sy*ux, v=(dx*qx+dy*qy+dz*qz)*k; if(v<0||u+v>1) continue; const t=(vx*qx+vy*qy+vz*qz)*k; if(t>.05&&t<best){ best=t; hit=o; if(any) return {object:o,distance:t}; } } }
     return hit&&{object:hit,distance:best,point:O.clone().addScaledVector(D,best)}; }
+  // Everything under a point, front to back, down to the first bone. Nerves and vessels count when they pass within a centimetre.
+  function through(p,from){ place(); const D=from?v3().set(...from).normalize():v3().set(p.x,p.y,p.z).sub(cam.position).normalize(), O=v3().set(p.x,p.y,p.z).addScaledVector(D,-3), a=v3().crossVectors(D,Math.abs(D.y)<.9?v3().set(0,1,0):v3().set(1,0,0)).normalize(), b=v3().crossVectors(D,a), seen=new Map();
+    const run=(o,only,limit)=>{ const got=new Set(); for(let i=0;i<14;i++){ const h=cast(o,D,limit,q=>got.has(q)||!only.includes(q.userData.layer)||q.userData.layer==='vessel'&&MINOR.test(q.userData.m.n)||st.hide.has(key(q.userData.m,q.userData.side)),false,true,true); if(!h) break; got.add(h.object); if(!seen.has(h.object)||seen.get(h.object)>h.distance) seen.set(h.object,h.distance); if(h.object.userData.layer==='bone') return h.distance; } return limit; };
+    // The bone is often thin and a little to the side: look around the line for it, then list what lies in front.
+    let end=45; for(const r of [0,1.2,2.4,3.6]){ for(let i=0;i<(r?8:1);i++){ const t=i*.785, h=cast(O.clone().addScaledVector(a,Math.cos(t)*r).addScaledVector(b,Math.sin(t)*r),D,end,q=>q.userData.layer!=='bone'||st.hide.has(key(q.userData.m,q.userData.side)),false,true,true); if(h){ end=h.distance; seen.clear(); seen.set(h.object,end); } } if(seen.size) break; }
+    run(O,['muscle','joint','bone'],end+.3); for(let i=0;i<13;i++){ const r=i?i<7?.45:.95:0, t=i*1.047; run(O.clone().addScaledVector(a,Math.cos(t)*r).addScaledVector(b,Math.sin(t)*r),['nerve','vessel'],end); }
+    return [...seen].sort((x,y)=>x[1]-y[1]).map(([o,t])=>({m:o.userData.m,side:o.userData.side,t})); }
   function hitAt(px,py){ ray??=new T.Raycaster(); place(); ray.setFromCamera(new T.Vector2(px/W*2-1,1-py/H*2),cam); return cast(ray.ray.origin,ray.ray.direction,1e4); }
   // The point under the finger, on a surface if there is one, otherwise on the plane through the look-at point.
   function pointAt(px,py){ const h=hitAt(px,py); if(h) return h.point.clone(); const r=ray.ray, v=dir(), n=new T.Vector3(...v), den=r.direction.dot(n); return r.origin.clone().addScaledVector(r.direction,new T.Vector3(c.x,c.y,c.z).sub(r.origin).dot(n)/den); }
@@ -234,14 +273,14 @@ float g=.36; if(uNear>.01) g=mix(.36,n3(vP*2.)*.5+n3(vP*7.)*.3+n3(vP*23.)*.2,uNe
     const L=[], push=(n,x,y,z,pri,kind,o)=>L.push({n,p:[x,y,z],pri,kind,o});
     if(st.quiz||!st.labels) return L;
     if(st.sel&&!st.only){ /* the card names it */ }
-    if(c.d>205&&!st.only&&!st.hot.size) for(const [r,g] of Object.entries(RGN)) { const t=TIE[r], f=Math.cos(c.a)<0?-1:1; push(W<600&&{hand:'Hand',hip:'Hip',foot:'Foot'}[r]||REGIONS.find(x=>x[0]===r)[1],t[0]*f,t[1],g[2],9,'region',r); }
+    if(c.d>205&&!st.only&&!st.hot.size&&!st.sel) for(const [r,g] of Object.entries(RGN)) { const t=TIE[r], f=Math.cos(c.a)<0?-1:1; push(W<600&&{hand:'Hand',hip:'Hip',foot:'Foot'}[r]||REGIONS.find(x=>x[0]===r)[1],t[0]*f,t[1],g[2],9,'region',r); }
     const act=[...st.hot]; for(const m of act) if(m.b&&m.l!=='bone'){ const q=mid(m); push(PLAIN(m.n),...q,8,'hot',{m,side:m.s?'r':''}); }
     const reach=c.d*.24, near3=(x,y,z)=>Math.hypot(x-c.x,y-c.y,(z-c.z)*.7)<reach, own=st.sel?.m; if(c.d<95&&!own) for(const o of objs){ const {m,side,layer}=o.userData; if(!o.on||o.material.opacity<.4||st.hot.has(m)||!['bone','nerve','vessel','joint'].includes(layer)&&!(layer==='muscle')) continue; const size=Math.max(m.b[3]-m.b[0],m.b[4]-m.b[1],m.b[5]-m.b[2]); if(size>c.d*.95||size<c.d*(layer==='bone'?.045:.06)) continue; if(QUIET.test(m.n)) continue; const q=mid(m); if(!near3(side==='l'?-q[0]:q[0],q[1],q[2])) continue; push(PLAIN(m.n),side==='l'?-q[0]:q[0],q[1],q[2],layer==='bone'?3+size/60:2+size/90,layer,{m,side}); }
     if(c.d<100&&st.on.bone&&!st.only) for(const k of Link.marks){ const big=c.d<42?1:MAJOR.test(k.n)?1:0; if(!big||SKIPM.test(k.n)||(own?own.l!=='bone'||k.on!==own.n:QUIET.test(k.n+' '+k.on))) continue; for(const s of k.s?(st.both?['r','l']:['r']):['']) if(!away(k.p[0],k.p[1],s==='l')&&!faded(k,s)&&(own?!st.sel.side||s===st.sel.side||!s:near3(s==='l'?-k.p[0]:k.p[0],k.p[1],k.p[2]))) push(PLAIN(k.n).replace(/(?<!^(Spine|Head|Neck)) of (humerus|femur|tibia|fibula|radius|ulna|scapula|clavicle|talus|ilium|sacrum|calcaneus|(first|third) metacarpal|.* bone)$/,''),s==='l'?-k.p[0]:k.p[0],k.p[1],k.p[2],MAJOR.test(k.n)?6:4,'mark',{mark:k,side:s}); }
     return L;
   }
   // Never labelled on their own; hovering or tapping still names them.
-  const boneOf=new Map(MODELS.filter(m=>m.l==='bone').map(m=>[m.n,m])), faded=(k,s)=>focus&&boneOf.has(k.on)&&far(boneOf.get(k.on),s);
+  const boneOf=new Map(MODELS.filter(m=>m.l==='bone').map(m=>[m.n,m])), faded=(k,s)=>st.ghost?.has(boneOf.get(k.on))||focus&&boneOf.has(k.on)&&far(boneOf.get(k.on),s);
   const QUIET=/\brib\b|costal|sternum|xiphoid|articular (facet|circumference|capsule)|facet of|perforating|cutaneous branch|digital (vein|arter|branch)|metacarpal (vein|arter)|metatarsal (vein|arter)|venous|anastomosis/i;
   const MAJOR=/tubercle$|trochanter|epicondyle|tuberosity|malleolus|coracoid|acromion|olecranon$|spine|styloid|head of|sustent|hook|linea aspera|spinous|dens|pars|pedicle|radial groove|surgical/i, SKIPM=/^(Body|Shaft)|surface|border|^(Femur|Tibia|Fibula|Humerus|Radius|Ulna|Scapula|Hip bone|Vertebra|Rib|Sacrum|Coccyx|Clavicle|Atlas|Pubis|Ilium|Ischium|Cervical vertebra|Thoracic vertebra|Vertebral|Axis.*|Manubrium.*|Xiphoid.*|F\w+ metatarsal bone)$|epiphysis|Laryng|thyroid|arytenoid/i;
   const mids=new Map(), mid=m=>{ let q=mids.get(m); if(q) return q; const o=objs.find(o=>o.userData.m===m), b=m.b, ctr=[0,1,2].map(i=>(b[i]+b[i+3])/2); if(!o) return ctr; const P=o.geometry.attributes.position; let d=1e9; q=ctr; for(let i=0;i<P.count;i+=2){ const e=(P.getX(i)-ctr[0])**2+(P.getY(i)-ctr[1])**2+(P.getZ(i)-ctr[2])**2*.6-P.getZ(i)*.02; if(e<d){ d=e; q=[P.getX(i),P.getY(i),P.getZ(i)]; } } mids.set(m,q); return q; };
@@ -263,7 +302,7 @@ float g=.36; if(uNear>.01) g=mix(.36,n3(vP*2.)*.5+n3(vP*7.)*.3+n3(vP*23.)*.2,uNe
 
   // Up close, a bone's triangles are split and rounded using its own normals, so edges stay smooth at any zoom.
   const refined=new Map(); let refT=0;
-  function settle(){ if(!host) return; clearTimeout(refT); refT=setTimeout(()=>{ if(c.d>34) return; const h=hitAt(W/2,H/2); for(const m of new Set([h?.object.userData.m,st.sel?.m])) if(m&&['bone','joint'].includes(m.l)&&sharp[m.l]){ const want=c.d<13?2:1, has=refined.get(m)||0; if(has<want&&m.i/3*4**(want-has)<150000){ const os=objs.filter(o=>o.userData.m===m), g=smooth(os[0].geometry); os.forEach(o=>{ o.geometry=g; if(o.userData.x) o.userData.x.geometry=g; }); refined.set(m,has+1); sync(); poke(); } } },160); }
+  function settle(){ if(!host) return; clearTimeout(refT); refT=setTimeout(()=>{ if(c.d>34) return; const h=hitAt(W/2,H/2); for(const m of new Set([h?.object.userData.m,st.sel?.m])) if(m&&['bone','joint'].includes(m.l)&&sharp[m.l]){ const want=c.d<13?2:1, has=refined.get(m)||0; if(has<want&&m.i/3*4**(want-has)<150000){ const os=objs.filter(o=>o.userData.m===m), g=smooth(os[0].geometry); os.forEach(o=>{ o.geometry=g; if(o.userData.x) o.userData.x.geometry=g; if(o.userData.ln) o.userData.ln.geometry=g; }); refined.set(m,has+1); sync(); poke(); } } },160); }
   function smooth(g){
     const P=g.attributes.position,N=g.attributes.normal,C=g.attributes.color,I=g.index.array, n=P.count, pos=Array.from(P.array), nor=[], col=[]; for(let i=0;i<n;i++){ const x=N.getX(i),y=N.getY(i),z=N.getZ(i),l=Math.hypot(x,y,z)||1; nor.push(x/l,y/l,z/l); col.push(C.array[i*4],C.array[i*4+1],C.array[i*4+2],255); }
     const mids=new Map(), out=new Uint32Array(I.length*4); const mk=(a,b)=>{ const k=a<b?a*1048576+b:b*1048576+a; let m=mids.get(k); if(m!==undefined) return m; m=pos.length/3; mids.set(k,m); const A=a*3,B=b*3, mx=[0,0,0]; for(let i=0;i<3;i++) mx[i]=(pos[A+i]+pos[B+i])/2; const da=(mx[0]-pos[A])*nor[A]+(mx[1]-pos[A+1])*nor[A+1]+(mx[2]-pos[A+2])*nor[A+2], db=(mx[0]-pos[B])*nor[B]+(mx[1]-pos[B+1])*nor[B+1]+(mx[2]-pos[B+2])*nor[B+2]; const q=[0,1,2].map(i=>mx[i]-.375*(da*nor[A+i]+db*nor[B+i])*1), nn=[0,1,2].map(i=>nor[A+i]+nor[B+i]), l=Math.hypot(...nn)||1; pos.push(...q); nor.push(nn[0]/l,nn[1]/l,nn[2]/l); for(let i=0;i<3;i++) col.push((col[a*4+i]+col[b*4+i])>>1); col.push(255); return m; };
@@ -273,7 +312,7 @@ float g=.36; if(uNear>.01) g=mix(.36,n3(vP*2.)*.5+n3(vP*7.)*.3+n3(vP*23.)*.2,uNe
 
   async function mount(h,o={}){ await start(); if(host!==h){ host=h; h.prepend(el); ro.disconnect(); ro.observe(h); } size(); if(o.inset) inset=o.inset; }
   const unmount=()=>{ if(host){ ro?.disconnect(); el.remove(); host=null; cancelAnimationFrame(raf); raf=0; } };
-  return {mount,unmount,set,apply,load,frame,region,home,zoom,go,name,plain:PLAIN,key,st,VIEW,RGN,
+  return {through,mid,mount,unmount,set,apply,load,frame,region,home,zoom,go,name,plain:PLAIN,key,st,VIEW,RGN,
     look:v=>go({a:VIEW[v][0],e:VIEW[v][1]},600), inset:(i,b=[])=>{ inset=i; blocks=b; dirtyLabels=true; poke(); }, cam:()=>({...c}), where:m=>{ const q=mid(m); const v=v3().set(...q).project(cam); return [(v.x+1)/2*W,(1-v.y)/2*H]; }, loaded:l=>!!loaded[l], sharp:l=>!!sharp[l], mounted:()=>host,
     on:f=>{ onPick=f.pick||onPick; onLoad=f.load||onLoad; } };
 })();

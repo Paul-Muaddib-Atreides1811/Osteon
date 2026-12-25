@@ -225,7 +225,6 @@ document.addEventListener('keydown',ev=>{
   const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName);
   if(ev.key==='/'&&!typing){ ev.preventDefault(); if(route!=='split'&&route!=='explore') to('explore'); setTimeout(()=>($('#xq')||$('#q'))?.focus(),60); return; }
   if(ev.key==='Enter'&&ev.target.id==='xq') return $('#xres button')?.click();
-  if(ev.key==='Escape'&&route==='explore') return acts.xclose();
   if(route==='quiz'&&ui.quiz&&!typing&&/^[1-4]$/.test(ev.key)) return document.querySelector(`[data-act=pick][data-i="${ev.key-1}"]`)?.click();
   if(route!=='review'||!ui.review?.queue.length||ev.metaKey||ev.ctrlKey||/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) return;
   if(ev.key===' '&&!ui.review.open){ ev.preventDefault(); acts.open(); }

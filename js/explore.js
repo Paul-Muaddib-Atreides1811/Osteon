@@ -4,7 +4,7 @@ const Explore = app => {
   const {$,esc,E,RN}=app, V=Viewer, S=V.st;
   const LAYERS=[['skin','Skin'],['fascia','Fascia'],['muscle','Muscle'],['vessel','Vessels'],['nerve','Nerves'],['joint','Ligaments'],['bone','Bone'],['print','Attachments']];
   const KIND={bone:'Bone',joint:'Ligament or cartilage',muscle:'Muscle',fascia:'Fascia or bursa',vessel:'Vessel',nerve:'Nerve',skin:'Surface region',print:'Attachment'};
-  const x={peel:100,sel:null,entry:'',walk:null,find:'',closed:false,msg:'',region:'',stack:[]};
+  const x={core:null,peel:100,sel:null,entry:'',walk:null,find:'',closed:false,msg:'',region:'',stack:[]};
   const depths=MODELS.filter(m=>m.l==='muscle').map(m=>m.d).sort((a,b)=>a-b);
   const narrow=()=>innerWidth<760, icon=(p,s=18)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${p}</svg>`;
   const I={close:'<path d="M18 6 6 18M6 6l12 12"/>',back:'<path d="m15 18-6-6 6-6"/>',next:'<path d="m9 18 6-6-6-6"/>',plus:'<path d="M5 12h14M12 5v14"/>',minus:'<path d="M5 12h14"/>',reset:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',tag:'<path d="M12 3H4v8l9 9 8-8zM8 8h.01"/>',down:'<path d="m6 9 6 6 6-6"/>',up:'<path d="m18 15-6-6-6 6"/>'};
@@ -27,11 +27,24 @@ const Explore = app => {
     <div class="dock" role="group" aria-label="Layers">${LAYERS.map(([k,n])=>`<button data-act="xlayer" data-l="${k}" aria-pressed="false"><i class="sw ${k}"></i>${n}</button>`).join('')}</div>
     <div class="tools"><div class="seg" role="group" aria-label="View from">${[['front','Front'],['back','Back'],['side','Side'],['inside','Inner'],['top','Top'],['under','Under']].map(([k,n])=>`<button data-act="xlook" data-v="${k}">${n}</button>`).join('')}</div>
       <div class="seg icons"><button data-act="xzoom" data-f="1.6" aria-label="Zoom out">${icon(I.minus)}</button><button data-act="xzoom" data-f=".6" aria-label="Zoom in">${icon(I.plus)}</button><button data-act="xhome" aria-label="Whole body">${icon(I.reset)}</button><button data-act="xfocus" aria-label="Fade the rest of the body when close" title="Fade the rest of the body when close" aria-pressed="${S.focus!==false}">${icon('<circle cx="12" cy="12" r="3"/><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/>')}</button><button data-act="xlabels" aria-label="Labels" aria-pressed="${S.labels}">${icon(I.tag)}</button></div></div>
-    <div class="peel"><span>Skin</span><input id="peel" type="range" min="0" max="100" value="${x.peel}" aria-label="Peel from skin to bone"><span>Bone</span></div>
+    <nav class="crumbs" id="crumbs" aria-label="Where you are"></nav>
+    <div class="peel"><div class="pk"><span>Depth</span><b id="peelv"></b></div><input id="peel" type="range" min="0" max="100" value="${x.peel}" aria-label="Depth, from skin to bone"></div>
+    <div class="deep" id="deep" hidden></div><button class="undo" id="undo" data-act="xshow" hidden></button>${localStorage.getItem('osteon-hint')?'':`<p class="hint3" id="hint3">${matchMedia('(pointer:coarse)').matches?'Drag to turn. Pinch to zoom. Tap a structure to open it.':'Drag to turn. Scroll to zoom. Click a structure to open it. Right-drag to move.'}</p>`}
     <p class="load" id="xload" role="status"></p><aside class="sheet" id="sheet" aria-label="Details"></aside></section>`;
   }
   function bar(t){ const l=$('#xload'); if(l) l.textContent=t??x.msg; }
-  function dock(){ document.querySelectorAll('[data-act=xlayer]').forEach(b=>b.setAttribute('aria-pressed',!!S.on[b.dataset.l])); const p=$('#peel'); if(p){ p.value=x.peel; p.style.setProperty('--v',x.peel+'%'); } }
+  // What the depth slider means right now, in words.
+  const level=v=>v<5?'Skin':v<14?'Fascia':v<82?['Superficial muscle','Middle muscle','Deep muscle'][Math.min(2,(v-14)/68*3|0)]:v<90?'Vessels and nerves':v<97?'Ligaments':'Bone';
+  // Going deeper: the structures under the point that was tapped, one behind the other.
+  function dig(h){ x.core=null; if(!h?.m||x.entry||x.walk||x.q) return; const p=h.point||(q=>({x:h.side==='l'?-q[0]:q[0],y:q[1],z:q[2]}))(V.mid(h.m)); let L=V.through(p); const i=L.findIndex(o=>o.m===h.m&&o.side===h.side); L=i<0?[{m:h.m,side:h.side},...L.filter(o=>o.m!==h.m)]:L.slice(i); L=L.filter((o,j)=>L.findIndex(q=>q.m===o.m)===j); x.core={p,L,i:0,dir:null}; }
+  function deeper(i){ const c=x.core; if(!c||i<0||i>=c.L.length) return; c.i=i; c.L.forEach((o,j)=>{ const k=V.key(o.m,o.side); j<i?S.hide.add(k):S.hide.delete(k); }); const o=c.L[i], keep=c; const shut=x.closed; reset(); x.core=keep; x.closed=shut; $('#x').classList.toggle('closed',shut); x.sel={m:o.m,side:o.side}; S.sel={m:o.m,side:o.side}; V.apply(); sheet(); }
+  function deck(){ const d=$('#deep'), c=x.core, wrap=$('#x'); if(!d) return; const show=!!(c&&x.sel?.m&&!S.only); d.hidden=!show; wrap.classList.toggle('digging',show); wrap.classList.toggle('fixed',!!(x.walk||x.entry)); const u=$('#undo'), n=S.hide.size; u.hidden=!n; u.textContent=`Put back ${n} removed`;
+    if(show){ const last=c.i===c.L.length-1, nx=c.L[c.i+1]; d.innerHTML=`<button data-act="xup"${c.i?'':' disabled'} aria-label="Back up one layer">${icon(I.up)}</button><div><b>${esc(V.plain(c.L[c.i].m.n))}</b><span>${last?(c.L.length>1?'Deepest here':'Nothing beneath here'):'Under it: '+esc(V.plain(nx.m.n))}</span></div><button class="go" data-act="xdown"${last?' disabled':''}>Go deeper${icon(I.down)}</button>`; }
+    crumbs(); }
+  function crumbs(){ const n=$('#crumbs'); if(!n) return; const h=x.sel?.mark||x.sel?.m, r=x.region||(x.entry?E().get(x.entry)?.region:h?regionAt(h.p||V.mid(h)):''), name=x.sel?.m?V.plain(x.sel.m.n):x.sel?.mark?V.plain(x.sel.mark.n):x.entry?E().get(x.entry)?.name:''; n.hidden=!r||!!x.walk; n.innerHTML=!r?'':`<button data-act="xhome">Body</button>${icon(I.next,13)}${name?`<button data-act="xregion" data-r="${r}">${esc(RN[r])}</button>${icon(I.next,13)}<span>${esc(name)}</span>`:`<span>${esc(RN[r])}</span>`}`; }
+  // The list of the same layers in the side panel.
+  const stackHtml=()=>{ const c=x.core; return c&&c.L.length>1&&!S.only?`<section class="stack"><h2>Layers at this spot</h2><ol>${c.L.map((o,i)=>`<li class="${i<c.i?'gone':i===c.i?'now':''}"><button data-act="xlevel" data-i="${i}"${i===c.i?' aria-current="step"':''}><i class="sw ${o.m.l}"></i><strong>${esc(V.plain(o.m.n))}</strong><span>${i<c.i?'Removed':i===c.i?'Here':''}</span></button></li>`).join('')}</ol></section>`:''; };
+  function dock(){ const w=$('#peelv'); if(w) w.textContent=level(x.peel);  document.querySelectorAll('[data-act=xlayer]').forEach(b=>b.setAttribute('aria-pressed',!!S.on[b.dataset.l])); const p=$('#peel'); if(p){ p.value=x.peel; p.style.setProperty('--v',x.peel+'%'); } }
 
   // Sheet contents.
   const acts3=(a)=>`<div class="chips">${a.map(([k,t,on])=>`<button data-act="${k}"${on==null?'':` aria-pressed="${!!on}"`}>${t}</button>`).join('')}</div>`;
@@ -39,10 +52,10 @@ const Explore = app => {
     const el=$('#sheet'); if(!el) return; let h='';
     if(x.walk) h=walkHtml(); else if(x.entry){ const e=E().get(x.entry); if(e) h=`${top(TYPES[e.type].label+', '+RN[e.region].toLowerCase(),e.name)}${tools(Link.scene(e))}${app.fields(e)}${more(e)}`; }
     else if(x.sel) h=selHtml(x.sel); else if(x.region) h=regionHtml(x.region);
-    el.innerHTML=h; const wrap=$('#x'); wrap.classList.toggle('has',!!h); el.scrollTop=0; V.inset(h&&!x.closed?(narrow()?[0,Math.min(innerHeight*.44,380),108]:[innerWidth<1101?370:400,0]):narrow()?[0,70,108]:[0,56],covers());
+    el.innerHTML=h; const wrap=$('#x'); wrap.classList.toggle('has',!!h); el.scrollTop=0; deck(); V.inset(h&&!x.closed?(narrow()?[0,Math.min(innerHeight*.44,380),108]:[innerWidth<1101?370:400,0]):narrow()?[0,h?150:70,108]:[0,56],covers());
   }
   // Panels over the canvas, so that labels keep clear of them.
-  const covers=()=>{ const o=$('#stage')?.getBoundingClientRect(); return o?[...document.querySelectorAll('.dock,.tools .seg,.xfind .field,.peel')].map(e=>e.getBoundingClientRect()).filter(r=>r.width).map(r=>[r.left-o.left-4,r.top-o.top-4,r.width+8,r.height+8]):[]; };
+  const covers=()=>{ const o=$('#stage')?.getBoundingClientRect(); return o?[...document.querySelectorAll('.dock,.tools .seg,.xfind .field,.peel,.deep:not([hidden]),.crumbs:not([hidden])')].map(e=>e.getBoundingClientRect()).filter(r=>r.width).map(r=>[r.left-o.left-4,r.top-o.top-4,r.width+8,r.height+8]):[]; };
   const top=(kind,title)=>`<header><div><p>${esc(kind)}</p><h1>${esc(title)}</h1></div>${x.stack.length?`<button class="ib" data-act="xback" aria-label="Back">${icon(I.back)}</button>`:''}<button class="ib fold" data-act="xfold" aria-label="${x.closed?'Expand':'Collapse'}">${icon(x.closed?I.up:I.down)}</button><button class="ib" data-act="xclose" aria-label="Close">${icon(I.close)}</button></header>`;
   const tools=s=>acts3([['xalone','Isolate',S.only&&!x.walk],...(s.main.some(m=>m.l==='muscle')?[['xprints','Attachments',x.pr]]:[]),...(s.main.some(m=>m.l==='nerve')?[['xsupply','Muscles supplied',x.su]]:[]),['xfly','Centre']]);
   const more=e=>`<div class="row foot">${e.type==='approach'&&(e.layers||[]).length?`<button class="go" data-act="xwalk" data-id="${e.id}">Walk through in 3D</button>`:`<button class="go" data-act="drill" data-id="${e.id}">Drill these cards</button>`}<a class="btn" href="#e-${e.id}">Notes and full entry</a></div>`;
@@ -50,7 +63,7 @@ const Explore = app => {
     if(s.mark){ const m=s.mark, b=MODELS.find(q=>q.n===m.on&&q.l==='bone'), at=near(m,s.side), es=[...E().values()].filter(e=>text(e).includes(V.plain(m.n).toLowerCase().replace(/ of .*/,''))&&V.plain(m.n).replace(/ of .*/,'').length>6).slice(0,8);
       return `${top('Landmark on the '+V.plain(m.on).toLowerCase(),V.plain(m.n))}${acts3([['xfly','Centre'],['xbone','Show whole bone']])}${at.length?`<section><h2>Attached here</h2><ul class="list">${at.map(p=>`<li><button data-act="xpick" data-k="${MODELS.indexOf(muscleOf(p)[0]||p)}"><strong>${esc(V.plain(p.n))}</strong><span class="${p.k}">${p.k==='O'?'Origin':'Insertion'}</span></button></li>`).join('')}</ul></section>`:''}${es.length?`<section><h2>Mentioned in</h2>${list(es)}</section>`:''}`; }
     const m=s.m, es=m.l==='print'?muscleOf(m).flatMap(q=>Link.entries(q,E())):Link.entries(m,E()), own=es[0]&&app.isOwn(es[0])?es[0]:null, rest=es.filter(e=>e!==own).slice(0,12), sc={main:[m]}, ms=m.l==='bone'?boneMuscles(m):null;
-    return `${top(KIND[m.l],V.name(m,s.side))}${acts3([['xalone','Isolate',!!S.only],['xhide','Hide'],['xghost','See through',S.ghost?.has(m)],...(m.l==='muscle'?[['xprints','Attachments',x.pr]]:[]),...(m.l==='nerve'?[['xsupply','Muscles supplied',x.su]]:[]),['xfly','Centre']])}
+    return `${top(KIND[m.l],V.name(m,s.side))}${acts3([['xalone','Isolate',!!S.only],['xhide','Remove'],['xghost','See through',S.ghost?.has(m)],...(m.l==='muscle'?[['xprints','Attachments',x.pr]]:[]),...(m.l==='nerve'?[['xsupply','Muscles supplied',x.su]]:[]),['xfly','Centre']])}${stackHtml()}
     ${own?app.fields(own):m.l==='print'&&muscleOf(m)[0]?'':es.length?'':'<p class="soft">No entry covers this structure yet. Search the library, or add your own.</p>'}
     ${ms?.length?`<section><h2>Attached to this bone</h2><ul class="list tight">${ms.map(([n,o,i,mm])=>`<li><button data-act="xpick" data-k="${mm}"><strong>${esc(n)}</strong><span>${o?'<b class="O">Origin</b>':''}${i?'<b class="I">Insertion</b>':''}</span></button></li>`).join('')}</ul></section>`:''}
     ${rest.length?`<section><h2>${own?'Also in':'Found in'}</h2>${list(rest)}</section>`:''}${own?more(own):''}`;
@@ -81,7 +94,7 @@ const Explore = app => {
 
   // Moving between things.
   const push=()=>{ const s={sel:x.sel,entry:x.entry,region:x.region}; if(s.sel||s.entry||s.region) x.stack.push(s); if(x.stack.length>12) x.stack.shift(); };
-  function reset(){ x.sel=null; x.entry=''; x.walk=null; x.region=''; x.pr=x.su=false; x.closed=false; $('#x')?.classList.remove('closed'); }
+  function reset(){ x.core=null; x.sel=null; x.entry=''; x.walk=null; x.region=''; x.pr=x.su=false; x.closed=false; $('#x')?.classList.remove('closed'); }
   function pick(h,keep){
     if(x.q) return answer(h);
     if(!h){ if(x.walk) return; if(narrow()&&(x.sel||x.entry||x.region)){ x.closed=!x.closed; $('#x').classList.toggle('closed',x.closed); sheet(); } else if(x.sel){ reset(); x.stack=[]; S.sel=null; V.apply(); sheet(); } return; }
@@ -89,7 +102,9 @@ const Explore = app => {
     if(x.walk){ if(h.m){ bar(V.name(h.m,h.side)); setTimeout(()=>bar(''),1800); } return; }
     if(!keep) push(); reset();
     if(h.mark){ x.sel=h; S.sel=null; V.apply(); sheet(); return; }
-    x.sel=h; const pr=S.extra; S.sel={m:h.m,side:h.side}; if(!S.only) set({hot:new Set(),ghost:S.ghost,extra:pr}); else V.apply(); sheet();
+    try{ localStorage.setItem('osteon-hint','1'); }catch{} $('#hint3')?.remove(); dig(h); x.sel=h; if(narrow()&&h.point&&x.core?.L.length>1){ x.closed=true; $('#x')?.classList.add('closed'); } const pr=S.extra; S.sel={m:h.m,side:h.side}; if(!S.only) set({hot:new Set(),ghost:S.ghost,extra:pr}); else V.apply(); sheet();
+    // From far away, go to what was tapped. Up close, stay put.
+    const b=h.m.b, size=Math.max(b[3]-b[0],b[4]-b[1],b[5]-b[2]); if(!keep&&h.point&&V.cam().d>150&&size<90) V.frame([h.m],undefined,{side:h.side,min:18,pad:1.5,ms:750});
   }
   const main=()=>x.entry?Link.scene(E().get(x.entry)).main.filter(m=>!m.mark):x.sel?.m?[x.sel.m.l==='print'&&muscleOf(x.sel.m)[0]||x.sel.m]:[];
   function entry(id,keep){
@@ -137,13 +152,16 @@ const Explore = app => {
 
   function flyTo(){ const ms=main(); if(x.walk) return step(x.walk.i,true); if(x.sel?.mark) V.frame([x.sel.mark],undefined,{min:9,side:x.sel.side}); else if(ms.length) V.frame(ms,undefined,{side:x.sel?.side,min:6}); else if(x.region) V.region(x.region); }
   const actions={
-    xlayer(b){ const l=b.dataset.l, on={...S.on,[l]:!S.on[l]}; if(S.only) S.only=null; if(on[l]&&l==='muscle'&&S.peel>50) S.peel=0; set({on,ghost:S.ghost,extra:S.extra}); dock(); },
+    xlayer(b){ const l=b.dataset.l, on={...S.on,[l]:!S.on[l]}; if(S.only) S.only=null; if(on[l]&&l==='muscle'&&S.peel>50){ S.peel=0; x.peel=14; } if(on[l]&&l==='muscle') V.load('muscle').then(()=>Promise.all([V.load('nerve'),V.load('vessel'),V.load('joint')])).catch(()=>{}); set({on,ghost:S.ghost,extra:S.extra}); dock(); },
     xlook(b){ V.look(b.dataset.v); }, xzoom(b){ V.zoom(+b.dataset.f); },
     xhome(){ reset(); x.stack=[]; x.peel=x.peel<5?0:x.peel; S.hide.clear(); base(); sheet(); dock(); V.home(); if(location.hash!=='#explore') history.replaceState(null,'','#explore'); },
     xlabels(b){ V.set({labels:!S.labels}); b.setAttribute('aria-pressed',S.labels); },
     xfocus(b){ V.set({focus:S.focus===false}); b.setAttribute('aria-pressed',S.focus!==false); },
     xalone(){ const ms=main(); if(!ms.length) return; if(S.only) set({only:null}); else set({only:new Set([...ms,...(x.pr?prints(ms):[])]),oneSide:x.sel?.side!=='l'}); sheet(); flyTo(); },
-    xhide(){ if(!x.sel?.m) return; S.hide.add(V.key(x.sel.m,x.sel.side)); reset(); S.sel=null; V.apply(); sheet(); bar('Hidden. Whole body brings it back.'); setTimeout(()=>bar(''),2600); },
+    xhide(){ if(!x.sel?.m) return; S.hide.add(V.key(x.sel.m,x.sel.side)); reset(); S.sel=null; V.apply(); sheet(); },
+    xdown(){ x.core&&deeper(x.core.i+1); }, xup(){ x.core&&deeper(x.core.i-1); }, xlevel(b){ deeper(+b.dataset.i); },
+    xshow(){ S.hide.clear(); if(x.core) x.core=null; V.apply(); sheet(); },
+    xesc(){ if(x.core?.i) deeper(x.core.i-1); else if(x.sel||x.entry||x.region||x.walk) actions.xclose(); else actions.xhome(); },
     xghost(){ const m=x.sel?.m; if(!m) return; const g=new Set(S.ghost||[]); g.has(m)?g.delete(m):g.add(m); S.sel=null; set({ghost:g}); sheet(); },
     xprints(){ const ms=main(), p=prints(ms); x.pr=!x.pr; if(x.pr){ S.sel=null; set({extra:new Set([...(S.extra||[]),...p]),ghost:new Set(ms),hot:new Set(),oneSide:x.sel?.side!=='l',on:{...S.on,bone:true}}); if(!p.length) bar('This muscle has no attachment marks in the model.'); } else x.entry?entry(x.entry,true):set({extra:null,ghost:null}); if(x.pr) sheet(); },
     xsupply(){ const n=main().filter(m=>m.l==='nerve'); x.su=!x.su; if(!x.su){ x.entry?entry(x.entry,true):set({extra:null}); return; } const own=x.entry&&E().get(x.entry), set1=new Set(); for(const e of E().values()) if(e.type==='muscle'){ const f=Link.find(e.nerve||''); if(f.some(m=>n.includes(m))) Link.scene(e).main.forEach(m=>set1.add(m)); } if(own) Link.find([].concat(own.motor||'').join('; ')).forEach(m=>m.l==='muscle'&&set1.add(m)); S.sel=null; set({extra:set1,hot:new Set(n),oneSide:true}); sheet(); if(set1.size) V.frame([...set1,...n]); },
@@ -180,6 +198,7 @@ const Explore = app => {
     if(mode==='quiz') qscene();
     if(mode==='card'){ const s=Link.scene(o.e), ms=s.main.filter(m=>!m.mark); set({...clear(),on:{bone:true},peel:0,extra:new Set(ms),hot:new Set(ms.filter(m=>m.l!=='bone')),ghost:ms.every(m=>m.l==='bone')?new Set(MODELS.filter(m=>m.l==='bone'&&!ms.includes(m))):null,quiz:!o.open,oneSide:true,aside:o.e.region}); if(o.fly) V.frame(big(ms)?focus(ms,o.e.region):ms,backish(o.e)==='back'?'back':s.view,{min:16,pad:1.6}); } }
   document.addEventListener('input',e=>{ if(e.target.id==='xq') find(e.target.value); if(e.target.id==='peel'){ x.peel=+e.target.value; const keep=x.sel; if(x.entry||x.walk){ reset(); sheet(); } set({...clear(),...peelState(x.peel),sel:keep?.m&&S.on[keep.m.l]?S.sel:null}); dock(); } });
+  document.addEventListener('keydown',e=>{ if(app.route()!=='explore'||x.q||e.metaKey||e.ctrlKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)&&e.target.id!=='peel'||document.querySelector('dialog[open]')) return; const f={d:'xdown',u:'xup',Escape:'xesc',h:'xhide'}[e.key]; if(f){ e.preventDefault(); actions[f](); } });
   document.addEventListener('change',e=>{ if(e.target.id==='blind'){ x.walk.blind=e.target.checked; step(x.walk.i); } });
   document.addEventListener('focusin',e=>{ if(!e.target.closest?.('.xfind')){ const r=$('#xres'); if(r) r.hidden=true; } else if(e.target.id==='xq'&&x.find) find(x.find); });
   document.addEventListener('pointerdown',e=>{ if(!e.target.closest?.('.xfind')){ const r=$('#xres'); if(r) r.hidden=true; } });
