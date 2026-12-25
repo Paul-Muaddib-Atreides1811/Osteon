@@ -31,12 +31,20 @@ function plan(){
   const mixed=shuffle(fresh); if(focus) mixed.sort((a,b)=>(b.e.region===focus)-(a.e.region===focus));
   return {due:shuffle(due),fresh:mixed.slice(0,Math.max(0,perDay-done))};
 }
+// What was opened last, on this device only.
+const seen=id=>{ try{ localStorage.setItem('osteon-recent',JSON.stringify([id,...seenIds().filter(i=>i!==id)].slice(0,12))); }catch{} };
+const seenIds=()=>{ try{ const a=JSON.parse(localStorage.getItem('osteon-recent')||'[]'); return Array.isArray(a)?a:[]; }catch{ return []; } }, recent=()=>seenIds().map(i=>E.get(i)).filter(Boolean);
+const recentList=n=>{ const l=recent().slice(0,n); return l.length?`<section class="sect"><h2>Continue</h2><ul class="list tight">${l.map(e=>`<li><a href="#e-${e.id}"><strong>${esc(e.name)}</strong><span>${TYPES[e.type].label}, ${RN[e.region].toLowerCase()}</span></a></li>`).join('')}</ul></section>`:''; };
+const ico=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`, IC={back:'<path d="m15 18-6-6 6-6"/>',gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',find:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',plate:'<path d="M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4"/>',lost:'<circle cx="12" cy="12" r="9"/><path d="M12 7.500v5.500M12 16.300v.2"/>'};
+const empty=(i,h,p,a='')=>`<div class="empty">${ico(IC[i])}<h2>${h}</h2><p>${p}</p>${a?`<div class="row">${a}</div>`:''}</div>`;
+const prog=(a,b,l)=>`<div class="prog" role="progressbar" aria-label="${l}" aria-valuemin="0" aria-valuemax="${b}" aria-valuenow="${a}"><b style="width:${b?a/b*100:0}%"></b></div>`;
+const page=(h,p='',a='')=>`<header class="phead"><div><h1>${h}</h1>${p?`<p class="soft">${p}</p>`:''}</div>${a?`<div class="row">${a}</div>`:''}</header>`;
 // Words that name a structure open it in 3D.
 const rich=t=>{ t=String(t??''); let o='',at=0; for(const s of Link.spans(t)){ if(s.at<at) continue; o+=esc(t.slice(at,s.at))+`<button type="button" class="t3" data-act="span3">${esc(s.text)}</button>`; at=s.at+s.len; } return o+esc(t.slice(at)); };
 const show=(e,f,plain)=>{const v=arr(e[f]), t=plain?esc:rich; return v.length>1?(f==='layers'?'<ol>':'<ul>')+v.map(x=>`<li>${t(x)}</li>`).join('')+(f==='layers'?'</ol>':'</ul>'):t(v[0])};
 const BOOKS={netter:'Netter',sobotta:'Sobotta',yokochi:'Yokochi'};
 const refs=e=>{ const b=Object.entries(BOOKS).filter(([k])=>arr(e[k]).join('')).map(([k,n])=>`<span>${n}${arr(e[k]).join(', ').split(/,\s*/).map(p=>/^\d+/.test(p)?` <button type="button" data-act="book" data-b="${k}" data-p="${parseInt(p)}">${esc(p)}</button>`:' '+esc(p)).join('')}</span>`); return b.length?`<p class="refs">${b.join('')}</p>`:''; };
-const fieldsHtml=(e,skip=()=>false)=>`<dl>${Object.entries(TYPES[e.type].fields).filter(([f])=>!BOOKS[f]&&arr(e[f]).join('')&&!skip(f)).map(([f,d])=>`<dt>${d.label}</dt><dd>${show(e,f)}</dd>`).join('')}</dl>${refs(e)}`;
+const fieldsHtml=(e,skip=()=>false)=>`<dl class="facts">${Object.entries(TYPES[e.type].fields).filter(([f])=>!BOOKS[f]&&arr(e[f]).join('')&&!skip(f)).map(([f,d])=>`<dt class="f-${f}">${d.label}</dt><dd class="f-${f}">${show(e,f)}</dd>`).join('')}</dl>${refs(e)}`;
 const pct=v=>(v*100).toFixed(2)+'%';
 // mode: study (tap a cover to lift it), card (one target), edit
 const plateView=(p,mode,target,open)=>`<div class="pan" id="pan"><div class="plate ${mode}" id="plate" data-id="${p.id}" style="width:${ui.zoom*100}%;aspect-ratio:${+p.w||3}/${+p.h||4}"><img src="_blob/${encodeURIComponent(p.asset)}" alt="${esc(p.title)}" draggable="false">${p.labels.map((l,i)=>{const on=l.id===target;
@@ -47,75 +55,78 @@ const SUB={muscle:'nerve',approach:'plane',fact:'prompt',space:'contents',ligame
 
 const quiz3View=()=>{ const Q=X.x.q, q=Q.items[Q.i];
   if(!q){ const miss=Q.log.filter(l=>!l.ok); return `<div class="wrap narrow"><h1>${Q.right} of ${Q.items.length} correct</h1>${miss.length?`<h2>Look at these again</h2><ul class="list">${miss.map(m=>`<li>${m.id?`<button data-act="xentry" data-id="${m.id}"><strong>${esc(m.n)}</strong><span>Open in 3D</span></button>`:`<span class="plain">${esc(m.n)}</span>`}</li>`).join('')}</ul>`:'<p>Clean sheet</p>'}<div class="row"><button class="go" data-act="newquiz">New quiz</button></div></div>`; }
-  const d=Q.done; return `<div class="q3"><div class="host3" data-v3="quiz"></div><div class="ask ${d?d.ok?'yes':'no':''}" aria-live="polite"><p>${Q.i+1} of ${Q.items.length}${d?', '+esc(d.msg):Q.mode==='find'?', tap it on the model':''}</p><h1>${Q.mode==='name'&&!d&&!Q.shown?'What is highlighted?':esc(q.n)}</h1>
+  const d=Q.done; return `<div class="q3"><div class="host3" data-v3="quiz"></div><div class="ask ${d?d.ok?'yes':'no':''}" aria-live="polite">${prog(Q.i+(d?1:0),Q.items.length,'Questions answered')}<p>${Q.i+1} of ${Q.items.length}${d?', '+esc(d.msg):Q.mode==='find'?', tap it on the model':''}</p><h1>${Q.mode==='name'&&!d&&!Q.shown?'What is highlighted?':esc(q.n)}</h1>
     <div class="row">${d?`<button class="go" data-act="q3next">${Q.i+1<Q.items.length?'Next':'See result'}</button>${q.e?`<a class="btn" href="#x-${q.e.id}">Open entry</a>`:''}`:Q.mode==='name'?Q.shown?'<button data-act="q3mark" data-ok="">Missed it</button><button class="go" data-act="q3mark" data-ok="1">Knew it</button>':'<button class="go" data-act="q3show">Show name</button>':'<button data-act="q3give">Show me</button>'}<button data-act="newquiz">Stop</button></div></div></div>`; };
 const views={
   explore(){ return X.html(); },
-  about(){ return `<div class="wrap narrow"><h1>Sources and licence</h1><h2>3D anatomy</h2><p>BodyParts3D, © The Database Center for Life Science, licensed under <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a>.</p><p><a href="https://www.z-anatomy.com">Z-Anatomy</a>, the open source atlas of anatomy, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p><p>Changes made here: musculoskeletal parts only, left side mirrored from the right, meshes simplified and recoloured, some names changed to common surgical usage, some origin and insertion marks corrected. The files in the models folder are shared under CC BY-SA 4.0.</p><p>The model shows one idealised adult male. Nerves and vessels vary between patients, and their drawn course is approximate. Do not plan an incision from it.</p><h2>Text</h2><p>Written for this app from Netter's Concise Orthopaedic Anatomy, 2nd edition (Thompson, 2010). Page numbers are the printed ones. Sobotta and Yokochi pages come from each atlas's own index. The book predates current treatment guidance, so treatment is left out.</p></div>`; },
+  about(){ return `<div class="wrap narrow"><a class="back gear" href="#data">${ico(IC.back)}Settings</a><h1>Sources and licence</h1><h2>3D anatomy</h2><p>BodyParts3D, © The Database Center for Life Science, licensed under <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a>.</p><p><a href="https://www.z-anatomy.com">Z-Anatomy</a>, the open source atlas of anatomy, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p><p>Changes made here: musculoskeletal parts only, left side mirrored from the right, meshes simplified and recoloured, some names changed to common surgical usage, some origin and insertion marks corrected. The files in the models folder are shared under CC BY-SA 4.0.</p><p>The model shows one idealised adult male. Nerves and vessels vary between patients, and their drawn course is approximate. Do not plan an incision from it.</p><h2>Text</h2><p>Written for this app from Netter's Concise Orthopaedic Anatomy, 2nd edition (Thompson, 2010). Page numbers are the printed ones. Sobotta and Yokochi pages come from each atlas's own index. The book predates current treatment guidance, so treatment is left out.</p></div>`; },
   home(){
     const p=plan(), n=p.due.length+p.fresh.length, s=settings();
-    const bars=REGIONS.map(([r,name])=>{const cs=[...C.values()].filter(c=>c.e.region===r),k=cs.filter(learned).length;return `<a href="#r-${r}"><span>${name}</span><i><b style="width:${cs.length?k/cs.length*100:0}%"></b></i><span>${k}/${cs.length}</span></a>`}).join('');
+    const bars=REGIONS.map(([r,name])=>{const cs=[...C.values()].filter(c=>c.e.region===r),k=cs.filter(learned).length;return `<a href="#r-${r}"><span>${name}</span>${prog(k,cs.length,name+' learned')}<span>${k}/${cs.length}</span></a>`}).join('');
     const next=[...E.values()].filter(e=>e.type==='approach'&&(!s.focus||e.region===s.focus)); const ap=next.length?next[today()%next.length]:null;
-    return `<div class="home"><section class="hero"><div class="host3" data-v3="home"></div><p class="hint">Tap a region, or pinch and scroll to go closer</p></section><section class="side">
-    <div class="mark">${LOGO.wide}</div><header><h1>Today</h1><label class="inline">Rotation<select id="focus">${regionOpts(s.focus,'All regions')}</select></label></header>
-    <div class="due"><span class="big">${n}</span><p>${n?`cards: ${p.due.length} to review, ${p.fresh.length} new`:'cards left today'}</p></div>
+    const known=[...C.values()].filter(learned).length, day=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
+    return `<div class="home"><section class="hero"><div class="host3" data-v3="home"></div><p class="hint">Tap a region to open it in 3D</p></section><section class="side">
+    <header><div><h1>Today</h1><p>${esc(day)}</p></div><a class="btn ib gear" href="#data" aria-label="Settings">${ico(IC.gear).replace('<svg','<svg width="22" height="22"')}</a></header>
+    <section class="due" aria-label="Cards for today"><div class="nums"><div><b>${p.due.length}</b><span>To review</span></div><div><b>${p.fresh.length}</b><span>New</span></div><div><b>${known}</b><span>Learned</span></div></div>
     <div class="row">${n?'<button class="go" data-act="review">Start review</button>':'<a class="btn go" href="#quiz">Take a quiz</a>'}<button data-act="quiz3" data-r="${s.focus}">Find it in 3D</button></div>
-    ${ap?`<section class="tcase"><p>Approach of the day</p><h2>${esc(ap.name)}</h2><p class="soft">${esc(ap.use)}</p><div class="row"><button data-act="xwalk" data-id="${ap.id}">Walk through in 3D</button></div></section>`:''}
-    <section><h2>Learned by region</h2><div class="bars">${bars}</div><p class="soft small">A card counts once its next review is a week or more away</p></section>
-    <footer><p class="soft small"><span id="status" role="status"></span> <a href="#data">Backup and settings</a></p><p class="soft small">Written from Netter's Concise Orthopaedic Anatomy, 2nd ed. (2010), with page numbers. Treatment is left out. 3D anatomy: <a href="#about">sources and licence</a></p></footer></section></div>`},
+    <label class="inline">My rotation<select id="focus" style="flex:1">${regionOpts(s.focus,'All regions')}</select></label></section>
+    ${ap?`<section class="tcase"><p>Approach of the day</p><h2>${esc(ap.name)}</h2><p class="soft">${esc(ap.use)}</p><div class="row"><button data-act="xwalk" data-id="${ap.id}">Walk through in 3D</button><a class="btn ib" style="width:auto;padding:0 12px" href="#e-${ap.id}">Read it</a></div></section>`:''}
+    ${recentList(4)}
+    <section class="sect"><h2>Learned by region</h2><div class="bars">${bars}</div><p class="soft small" style="margin-top:8px">A card counts as learned once its next review is a week or more away.</p></section>
+    <footer><p id="status" role="status"></p><p>Written from Netter's Concise Orthopaedic Anatomy, 2nd ed. (2010), with page numbers. Treatment is left out. 3D anatomy: <a href="#about">sources and licence</a></p></footer></section></div>`},
   hits(){
     const f=ui.filter, q=f.q.toLowerCase().split(/\s+/).filter(Boolean), cases=ui.mode==='cases';
     const hit=[...E.values()].filter(e=>(!f.region||e.region===f.region)&&(cases?e.type==='approach':!f.type||e.type===f.type)&&q.every(w=>JSON.stringify(e).toLowerCase().includes(w)));
     const groups=(cases?REGIONS.map(([k,n])=>[n,hit.filter(e=>e.region===k)]):Object.entries(TYPES).map(([k,d])=>[d.plural,hit.filter(e=>e.type===k)])).filter(g=>g[1].length);
-    return groups.map(([n,es])=>`<section><h2>${n} <small>${es.length}</small></h2><ul class="list">${es.map(e=>`<li><a href="#e-${e.id}"${e.id===arg?' aria-current="true"':''}><strong>${esc(e.name)}</strong><span>${esc(cases?e.use:sub(e))}</span></a></li>`).join('')}</ul></section>`).join('')||'<p>Nothing matches. Clear a filter, or add the entry yourself.</p>'},
+    return groups.map(([n,es])=>`<section><h2>${cases?'':dot(es[0].type)}${n} <small>${es.length}</small></h2><ul class="list">${es.map(e=>`<li><a href="#e-${e.id}"${e.id===arg?' aria-current="true"':''}><strong>${esc(e.name)}</strong><span>${esc(cases?e.use:sub(e))}</span></a></li>`).join('')}</ul></section>`).join('')||empty('find','Nothing matches','Try a shorter word, clear the filters, or add the entry yourself.','<button data-act="clearf">Clear filters</button><a class="btn" href="#add">Add entry</a>')},
   split(){
     const f=ui.filter, cases=ui.mode==='cases';
-    return `<div class="split${arg?' has':''}"><aside class="pane" id="pane"><div class="row"><h1>Library</h1>${cases?'':'<a class="btn" href="#add">Add entry</a>'}</div><div class="seg wide" role="group" aria-label="Show"><a href="#atlas"${cases?'':' aria-current="true"'}>Everything</a><a href="#cases"${cases?' aria-current="true"':''}>Approaches</a></div>
+    return `<div class="split${arg?' has':''}"><aside class="pane" id="pane"><div class="phead"><h1>Library</h1>${cases?'':'<a class="btn" href="#add">Add entry</a>'}</div><div class="seg wide" role="group" aria-label="Show"><a href="#atlas"${cases?'':' aria-current="true"'}>Everything</a><a href="#cases"${cases?' aria-current="true"':''}>Approaches</a></div>
     <div class="filters"><label class="full"><span class="vh">Search</span><input id="q" type="search" value="${esc(f.q)}" placeholder="${cases?'Search approaches':'Search every field, such as PIN'}"></label><label><span class="vh">Region</span><select id="fr">${regionOpts(f.region)}</select></label>${cases?'':`<label><span class="vh">Type</span><select id="ft">${opt([['','All types'],...Object.entries(TYPES).map(([k,d])=>[k,d.plural])],f.type)}</select></label>`}</div>
     <div id="hits">${views.hits()}</div></aside><section class="detail" id="detail">${views.detail()}</section></div>`},
-  detail(){ return arg?views.entry(arg):`<div class="empty"><h2>${ui.mode==='cases'?'Pick an approach':'Pick an entry'}</h2><p class="soft">${ui.mode==='cases'?'Each one can be walked through in 3D, from skin to bone':'Highlighted words open the structure in 3D'}</p></div>`},
+  detail(){ return arg?views.entry(arg):`<div class="wrap narrow">${empty('find',ui.mode==='cases'?'Pick an approach':'Pick an entry',ui.mode==='cases'?'Each one can be walked through in 3D, from skin to bone.':'Underlined words in an entry open that structure in 3D.')}${recentList(6)}<section class="sect"><h2>Browse by region</h2><div class="regions">${REGIONS.map(([k,n])=>`<a href="#r-${k}">${n}<span>${[...E.values()].filter(e=>e.region===k).length}</span></a>`).join('')}</div></section></div>` },
   entry(id){
-    const e=E.get(id); if(!e) return `<div class="wrap"><h1>Entry not found</h1><a href="#atlas">Back to the atlas</a></div>`;
+    const e=E.get(id); if(!e) return `<div class="wrap narrow">${empty('lost','Entry not found','It may have been deleted, or renamed on another device.','<a class="btn" href="#atlas">Back to the library</a>')}</div>`;
     const T=TYPES[e.type], ap=e.type==='approach', chk=Store.get('chk-'+id), see=arr(e.see).map(i=>E.get(i)).filter(Boolean);
     const L=arr(e.layers), cols=['#d9ab8c','#e2c9a4','#c9836f','#b25a4c','#a8453b','#b98d7a','#d6c7ab','#e9dcc3'];
-    const seen=[...P.values()].filter(p=>p.labels.some(l=>(l.t||'').toLowerCase().includes(e.name.toLowerCase())));
-    return `<article class="wrap narrow"><a class="back" href="#${ui.mode}">Library</a><div><p class="soft">${T.label}, <a href="#r-${e.region}">${RN[e.region].toLowerCase()}</a>${e.mine?', your version':''}</p><h1>${esc(e.name)}</h1></div>
-    <div class="row">${ap&&L.length?`<button class="go" data-act="xwalk" data-id="${id}">Walk through in 3D</button>`:`<button class="go" data-act="xentry" data-id="${id}">Show in 3D</button>`}<button data-act="drill" data-id="${id}">Drill ${ap?'this case':'these cards'}</button></div>
+    const onPlates=[...P.values()].filter(p=>p.labels.some(l=>(l.t||'').toLowerCase().includes(e.name.toLowerCase())));
+    return `<article class="wrap narrow article"><div class="ahead col"><a class="back" href="#${ui.mode}">${ico(IC.back)}Library</a><div><p class="soft">${T.label}, <a href="#r-${e.region}">${RN[e.region].toLowerCase()}</a>${e.mine?', your version':''}</p><h1>${esc(e.name)}</h1></div>
+    <div class="row">${ap&&L.length?`<button class="go" data-act="xwalk" data-id="${id}">Walk through in 3D</button>`:`<button class="go" data-act="xentry" data-id="${id}">Show in 3D</button>`}<button data-act="drill" data-id="${id}">Drill ${ap?'this case':'these cards'}</button></div></div><div class="col">
     ${fieldsHtml(e,f=>ap&&(f==='layers'||f==='danger'))}
     ${ap&&L.length?`<section><h2>Skin to bone</h2><ol class="layers">${L.map((x,i)=>`<li style="--c:${cols[Math.round(i/Math.max(1,L.length-1)*(cols.length-1))]}"><span>${rich(x)}</span></li>`).join('')}</ol></section>`:''}
     ${ap&&arr(e.danger).length?`<section class="danger"><h2>At risk</h2>${show(e,'danger')}</section>`:''}
+    </div><div class="col"><label>My notes<textarea id="note" data-id="${id}" placeholder="Consultant tips, mnemonics, page references">${esc(Store.get('note-'+id)?.text)}</textarea></label>
     ${see.length?`<section><h2>Review with this</h2><ul class="list">${see.map(x=>`<li><a href="#e-${x.id}"><strong>${esc(x.name)}</strong><span>${esc(sub(x))}</span></a></li>`).join('')}</ul></section>`:''}
-    ${seen.length?`<section><h2>On your plates</h2><ul class="list">${seen.map(p=>`<li><a href="#p-${p.id}"><strong>${esc(p.title)}</strong><span>${esc(p.ref)}</span></a></li>`).join('')}</ul></section>`:''}
+    ${onPlates.length?`<section><h2>On your plates</h2><ul class="list">${onPlates.map(p=>`<li><a href="#p-${p.id}"><strong>${esc(p.title)}</strong><span>${esc(p.ref)}</span></a></li>`).join('')}</ul></section>`:''}
     <div class="row"><a class="btn" href="#edit-${id}">Edit</a>${e.mine?`<button data-act="revert" data-id="${id}">${BASE.some(b=>b.id===id)?'Restore original':'Delete'}</button>`:''}</div>
-    <label class="chk"><input type="checkbox" id="chk" data-id="${id}"${chk?' checked':''}>I have checked this against a textbook</label>
-    <label>My notes<textarea id="note" data-id="${id}" placeholder="Consultant tips, mnemonics, page references">${esc(Store.get('note-'+id)?.text)}</textarea></label></article>`},
+    <label class="chk"><input type="checkbox" id="chk" data-id="${id}"${chk?' checked':''}>I have checked this against a textbook</label></div></article>`},
   review(){
     const R=ui.review; if(!R) return '';
     const c=C.get(R.queue[0]);
-    if(!c) return `<div class="wrap narrow"><h1>Session finished</h1><p>${R.done} answers, ${R.again} marked again.</p><div class="row"><a class="btn go" href="${esc(R.back)}">Done</a>${R.undo.length?'<button data-act="undo">Undo last</button>':''}</div></div>`;
-    const iv=g=>{const n=grade(srs(c.id),g).ivl;return n?n+(n===1?' day':' days'):'this session'};
-    return `<div class="study"><div class="row bar"><span class="soft" style="margin-right:auto">${R.queue.length} left</span>${R.undo.length?'<button data-act="undo">Undo</button>':''}<a class="btn" href="${esc(R.back)}">Stop</a></div>
+    if(!c) return `<div class="wrap narrow">${page('Session finished',`${R.done} answers, ${R.again} marked again.`)}<div class="row"><a class="btn go" href="${esc(R.back)}">Done</a>${R.undo.length?'<button data-act="undo">Undo last</button>':''}</div></div>`;
+    const iv=g=>{const n=grade(srs(c.id),g).ivl;return n?n+(n===1?' day':' days'):'soon'};
+    return `<div class="study"><div class="row bar"><span class="count">${R.queue.length} left</span>${prog(R.done,R.done+R.queue.length,'Cards answered')}${R.undo.length?'<button data-act="undo">Undo</button>':''}<a class="btn" href="${esc(R.back)}">Stop</a></div>
     <div class="stage${c.plate?' withplate':c.see?' with3':''}"><section class="card" aria-live="polite"${R.open?'':' data-act="open"'}><p>${c.plate?esc(c.e.name):TYPES[c.e.type].label+', '+RN[c.e.region].toLowerCase()}</p><h1>${esc(c.q)}</h1>${R.open?`<div class="a">${answer(c)}</div>${c.e.pearl?`<p>${esc(c.e.pearl)}</p>`:''}<p><a href="${c.plate?'#p-'+c.plate.id:'#e-'+c.e.id}">${c.plate?'Open plate':'Open full entry'}</a></p>`:''}</section>${c.plate?plateView(c.plate,'card',c.label.id,R.open):c.see?'<div class="host3" data-v3="card"></div>':''}</div>
     <div class="actions">${c.plate?zoomBtns():''}${R.open?`<div class="grades">${['Again','Hard','Good','Easy'].map((t,g)=>`<button data-act="grade" data-g="${g}">${t}<small>${iv(g)}</small></button>`).join('')}</div>`:'<button class="go" data-act="open" style="justify-content:center">Show answer</button>'}<p class="keys soft small">Space shows the answer. Keys 1 to 4 grade it.</p></div></div>`},
   quiz(){
     if(X.x.q) return quiz3View();
     const Q=ui.quiz;
-    if(!Q) return `<div class="wrap narrow"><div><h1>Quiz</h1><p class="soft">A wrong answer puts that card back in today's review</p></div><form id="quizf"><fieldset class="modes"><legend class="vh">Kind of quiz</legend>${[['find','Find it in 3D','You get a name, tap the structure'],['name','Name it in 3D','A structure lights up, say what it is'],['mc','Multiple choice','Origins, nerves, planes, roots and tests']].map(([v,n,d],i)=>`<label><input type="radio" name="qm" value="${v}"${(ui.qm||'find')===v?' checked':''}><strong>${n}</strong><span>${d}</span></label>`).join('')}</fieldset><div class="two"><label>Region<select id="qr">${regionOpts(settings().focus)}</select></label><label>Type<select id="qt">${opt([['','All types'],...(ui.qm==='mc'?Object.entries(TYPES).filter(([,d])=>Object.values(d.fields).some(f=>f.quiz)).map(([k,d])=>[k,d.plural]):[['muscle','Muscles'],['nerve','Nerves'],['vessel','Vessels'],['ligament','Ligaments'],['bone','Bones'],...(ui.qm==='name'?[]:[['landmark','Bony landmarks']])])],'')}</select></label><label>Questions<select id="qn">${opt([['10','10'],['20','20'],['40','40']],'10')}</select></label></div><div><button class="go">Start quiz</button></div><p id="msg" role="alert"></p></form></div>`;
+    if(!Q) return `<div class="wrap narrow">${page('Quiz',"A wrong answer puts that card back in today's review.")}<form id="quizf"><fieldset class="modes"><legend class="vh">Kind of quiz</legend>${[['find','Find it in 3D','You get a name, tap the structure'],['name','Name it in 3D','A structure lights up, say what it is'],['mc','Multiple choice','Origins, nerves, planes, roots and tests']].map(([v,n,d],i)=>`<label><input type="radio" name="qm" value="${v}"${(ui.qm||'find')===v?' checked':''}><strong>${n}</strong><span>${d}</span></label>`).join('')}</fieldset><div class="two"><label>Region<select id="qr">${regionOpts(settings().focus)}</select></label><label>Type<select id="qt">${opt([['','All types'],...(ui.qm==='mc'?Object.entries(TYPES).filter(([,d])=>Object.values(d.fields).some(f=>f.quiz)).map(([k,d])=>[k,d.plural]):[['muscle','Muscles'],['nerve','Nerves'],['vessel','Vessels'],['ligament','Ligaments'],['bone','Bones'],...(ui.qm==='name'?[]:[['landmark','Bony landmarks']])])],'')}</select></label><label>Questions<select id="qn">${opt([['10','10'],['20','20'],['40','40']],'10')}</select></label></div><button class="go">Start quiz</button><p id="msg" role="alert"></p></form></div>`;
     const q=Q.items[Q.i];
     if(!q){const miss=Q.items.filter(x=>x.pick!==x.ans);return `<div class="wrap narrow"><h1>${Q.items.length-miss.length} of ${Q.items.length} correct</h1>${miss.length?`<h2>Look at these again</h2><dl>${miss.map(x=>`<dt><a href="#e-${x.eid}">${esc(x.q)}</a></dt><dd>${esc(x.opts[x.ans])}</dd>`).join('')}</dl>`:'<p>Clean sheet.</p>'}<div class="row"><button class="go" data-act="newquiz">New quiz</button></div></div>`}
-    return `<div class="wrap narrow"><div class="row"><span class="soft" style="margin-right:auto">Question ${Q.i+1} of ${Q.items.length}</span><button data-act="newquiz">Stop</button></div><section class="card" style="min-height:180px"><h1>${esc(q.q)}</h1></section>
+    return `<div class="wrap narrow"><div class="row"><span class="soft" style="margin-right:auto">Question ${Q.i+1} of ${Q.items.length}</span><button data-act="newquiz">Stop</button></div>${prog(Q.i+(q.pick!=null?1:0),Q.items.length,'Questions answered')}<section class="card"><h1>${esc(q.q)}</h1></section>
     <div class="opts">${q.opts.map((o,i)=>`<button data-act="pick" data-i="${i}" class="${q.pick==null?'':i===q.ans?'yes':i===q.pick?'no':''}"${q.pick!=null?' aria-disabled="true"':''}>${esc(o)}${q.pick!=null&&i===q.ans?' (correct)':q.pick===i&&i!==q.ans?' (your answer)':''}</button>`).join('')}</div>
     ${q.pick!=null?`<div class="row"><button class="go" data-act="next">Next</button><a class="btn" href="#e-${q.eid}">Open entry</a></div>`:''}</div>`},
   plates(){
     const ok=Store.files(), groups=REGIONS.map(([k,n])=>[n,[...P.values()].filter(p=>p.region===k)]).filter(g=>g[1].length), pg=Plates.pages();
-    return `<div class="wrap"><div><h1>Plates</h1><p class="soft">Open your Netter or Sobotta PDF, pick a page, and its printed labels are covered so you can test yourself.</p></div>
-    <section class="import"><div class="two"><label class="file">Open a PDF book<input id="pdf" type="file" accept="application/pdf,.pdf"></label><label class="file">Add photos or screenshots<input id="pics" type="file" accept="image/*" multiple></label><label>File under<select id="preg">${regionOpts(ui.preg||settings().focus||'shoulder','')}</select></label></div>
+    return `<div class="wrap">${page('Plates','Open your Netter or Sobotta PDF, pick a page, and its printed labels are covered so you can test yourself.')}
+    <section class="panel"><div class="two"><label class="file">Open a PDF book<input id="pdf" type="file" accept="application/pdf,.pdf"></label><label class="file">Add photos or screenshots<input id="pics" type="file" accept="image/*" multiple></label><label>File under<select id="preg">${regionOpts(ui.preg||settings().focus||'shoulder','')}</select></label></div>
     <p class="small">The book stays on this device. Only the pages you add are saved, privately, to this app.${ok?'':' One moment while the app finishes opening.'}</p>
     ${pg?`<div class="picker"><div class="row"><button data-act="turn" data-d="-1">Previous</button><label class="inline">Page<input id="pgno" type="number" inputmode="numeric" min="1" max="${pg}" value="${ui.page}"></label><span>of ${pg}</span><button data-act="turn" data-d="1">Next</button><button class="go" data-act="usepage">Add this page</button></div><div id="pv" class="pv"></div></div>`:''}<p id="msg" role="alert"></p></section>
-    ${groups.map(([n,ps])=>`<section><h2>${n}</h2><div class="thumbs">${ps.map(p=>`<a href="#p-${p.id}"><img loading="lazy" src="_blob/${encodeURIComponent(p.asset)}" alt=""><strong>${esc(p.title)}</strong><span>${p.labels.length} labels${p.ref?', '+esc(p.ref):''}</span></a>`).join('')}</div></section>`).join('')||'<p>No plates yet. Start with the page for your next case.</p>'}</div>`},
+    ${groups.map(([n,ps])=>`<section><h2>${n}</h2><div class="thumbs">${ps.map(p=>`<a href="#p-${p.id}"><img loading="lazy" src="_blob/${encodeURIComponent(p.asset)}" alt=""><strong>${esc(p.title)}</strong><span>${p.labels.length} labels${p.ref?', '+esc(p.ref):''}</span></a>`).join('')}</div></section>`).join('')||empty('plate','No plates yet','Start with the page for your next case.')}</div>`},
   plate(id){
     const p=P.get(id); if(!p) return views.missing();
-    return `<div class="study"><div class="row bar"><a class="back show" href="#plates">Plates</a><h2 style="margin-right:auto">${esc(p.title)}</h2><a class="btn" href="#pe-${id}">Edit labels</a></div><div class="stage">${plateView(p,'study')}</div>
+    return `<div class="study"><div class="row bar"><a class="back" style="margin:0" href="#plates">${ico(IC.back)}Plates</a><h2 style="margin-right:auto">${esc(p.title)}</h2><a class="btn" href="#pe-${id}">Edit labels</a></div><div class="stage">${plateView(p,'study')}</div>
     <div class="actions"><p id="found" role="status">${p.labels.length?'Name it, then tap a cover to check.':'No covers yet. Choose Edit labels and drag over a printed label.'}</p><div class="row">${zoomBtns()}<button data-act="all">Show all</button><button data-act="none">Cover all</button>${p.labels.length?`<button class="go" data-act="plateDrill" data-id="${id}">Drill as cards</button>`:''}</div></div></div>`},
   plateEdit(id){
     const p=P.get(id); if(!p) return views.missing();
@@ -123,18 +134,23 @@ const views={
     <div class="edgrid"><div class="stage">${plateView(p,'edit '+ui.tool)}</div><div class="labels"><div class="two"><label>Title<input id="pl-title" value="${esc(p.title)}"></label><label>Region<select id="pl-region">${regionOpts(p.region,'')}</select></label><label>Reference<input id="pl-ref" value="${esc(p.ref)}" placeholder="Netter plate 411"></label></div>
     <p class="soft small">Drag over a printed label to cover it. Tap a structure to drop a pin. Changes save as you go.</p>${p.labels.map((l,i)=>`<div class="lab"><label><span class="vh">Label ${i+1}</span><input id="pl-t-${i}" value="${esc(l.t)}" placeholder="${l.w?'Name (optional)':'Name this pin'}"></label><button data-act="delLabel" data-i="${i}" aria-label="Remove label ${i+1}">Remove</button></div>`).join('')}
     <button data-act="delPlate" data-id="${id}">Delete plate</button></div></div></div>`},
-  missing(){ return '<div class="wrap"><h1>Not found</h1><p>It may have been deleted on another device.</p><a href="#home">Go to Today</a></div>'},
+  missing(){ return `<div class="wrap narrow">${empty('lost','Plate not found','It may have been deleted on another device.','<a class="btn" href="#plates">Back to plates</a>')}</div>`},
   form(id){
     if(!ui.form||ui.form.id!==id){ const e=id?E.get(id):null; if(id&&!e) return views.entry(id); ui.form={id,v:e?JSON.parse(JSON.stringify(e)):{type:'muscle',region:settings().focus||'shoulder',name:''}}; }
     const v=ui.form.v;
-    return `<div class="wrap narrow"><h1>${id?'Edit entry':'Add an entry'}</h1><form id="entryf"><div class="two"><label>Type<select id="f-type"${id?' disabled':''}>${opt(Object.entries(TYPES).map(([k,d])=>[k,d.label]),v.type)}</select></label><label>Region<select id="f-region">${regionOpts(v.region,'')}</select></label></div>
+    return `<div class="wrap narrow">${page(id?'Edit entry':'Add an entry')}<form id="entryf"><div class="two"><label>Type<select id="f-type"${id?' disabled':''}>${opt(Object.entries(TYPES).map(([k,d])=>[k,d.label]),v.type)}</select></label><label>Region<select id="f-region">${regionOpts(v.region,'')}</select></label></div>
     <label>Name<input id="f-name" required maxlength="80" value="${esc(v.name)}"></label>
     ${Object.entries(TYPES[v.type].fields).map(([f,d])=>`<label>${d.label}${d.list?' (one per line)':''}<textarea id="f-${f}">${esc(d.list?arr(v[f]).join('\n'):v[f])}</textarea></label>`).join('')}
     <p class="soft small">Every filled field that can be asked becomes a flashcard.</p><p id="msg" role="alert"></p><div class="row"><button class="go">Save entry</button><button type="button" data-act="cancel">Cancel</button></div></form></div>`},
   data(){
-    return `<div class="wrap narrow"><h1>Backup and settings</h1><label>New cards per day<input id="perday" type="number" min="0" max="100" value="${settings().perDay}"></label>
-    <section><h2>Version ${RELEASES[0][0]}</h2><div class="row" style="margin-top:12px"><button data-ver>What is new, and check for updates</button></div></section>${self.Web?Web.panel():''}<section><h2>Backup</h2><p>Copies your progress, notes, entries and edits as text. Keep it in a file or note.</p><div class="row" style="margin-top:12px"><button data-act="copy">Copy backup</button></div></section>
-    <form id="restore"><label>Restore from a backup<textarea id="paste" placeholder="Paste backup text"></textarea></label><p class="soft small">Merges with what is here. The newer version of each item is kept.</p><p id="msg" role="alert"></p><div><button>Restore</button></div></form></div>`}
+    const keys=[['/','Search'],['D','Go one layer deeper'],['U','Go back up'],['H','Remove the structure'],['Esc','Step back'],['Space','Show the answer'],['1 to 4','Grade, or pick an answer']];
+    return `<div class="wrap narrow"><a class="back gear" href="#home">${ico(IC.back)}Today</a>${page('Settings')}
+    <section class="panel"><h2>Study</h2><label class="setrow"><span>New cards per day</span><input id="perday" type="number" inputmode="numeric" min="0" max="100" value="${settings().perDay}"></label></section>
+    ${self.Web?Web.panel():''}
+    <section class="panel"><h2>Backup</h2><p class="soft">Copies your progress, notes, entries and edits as text. Keep it in a file or note.</p><div class="row"><button data-act="copy">Copy backup</button></div>
+    <form id="restore"><label>Restore from a backup<textarea id="paste" placeholder="Paste backup text"></textarea></label><p class="soft small">Merges with what is here. The newer version of each item is kept.</p><p id="msg" role="alert"></p><div><button>Restore</button></div></form></section>
+    <section class="panel shortcuts-panel"><h2>Keyboard</h2><ul class="shortcuts">${keys.map(([k,t])=>`<li>${t}<kbd>${k}</kbd></li>`).join('')}</ul></section>
+    <section class="panel"><h2>Osteon ${RELEASES[0][0]}</h2><div class="row"><button data-ver>What is new, and check for updates</button><a class="btn" href="#about">Sources and licence</a></div></section></div>`}
 };
 
 const ui={mode:'atlas',filter:{q:'',region:'',type:''},review:null,quiz:null,form:null,zoom:1,tool:'draw',page:1,preg:''}; let route='', arg='';
@@ -160,9 +176,11 @@ function draw(){
   if(route==='plates'&&Plates.pages()) preview();
 }
 let seenCard='';
-const status=()=>{ const s=$('#status'); if(s) s.textContent=Store.status(); };
+const dot=t=>['muscle','nerve','vessel','ligament','bone'].includes(t)?`<i class="sw ${t}"></i>`:'';
+const badge=()=>{ const b=$('#badge'), t=today(); let n=0; for(const c of C.values()) if(srs(c.id)?.due<=t) n++; b.textContent=n?n>99?'99+':n:''; b.setAttribute('aria-label',n?n+' to review':''); };
+const status=()=>{ badge(); const s=$('#status'); if(s) s.textContent=Store.status(); };
 function go(){
-  const was=route, mode=ui.mode, fil=JSON.stringify(ui.filter); [route,arg]=parse(); document.body.dataset.route=route; if(route!=='quiz') X.x.q=null;
+  const was=route, mode=ui.mode, fil=JSON.stringify(ui.filter); [route,arg]=parse(); document.body.dataset.route=route; if(route==='split'&&E.has(arg)) seen(arg); document.title=({split:E.get(arg)?.name||'Library',home:'Today',quiz:'Quiz',plates:'Plates',plate:'Plate',plateEdit:'Edit plate',review:'Review',data:'Settings',about:'Sources',form:'Entry'}[route]||'Explore')+' | Osteon'; if(route!=='quiz') X.x.q=null;
   if($('#book').open) $('#book').close();
   if(route==='explore'&&was==='explore'&&$('#x')){ X.open(arg); return; }
   if(route!==was) ui.zoom=1;
@@ -170,8 +188,8 @@ function go(){
     $('.split').classList.toggle('has',!!arg); $('#detail').innerHTML=views.detail(); $('#detail').scrollTop=0;
     document.querySelectorAll('#hits a').forEach(a=>a.hash==='#e-'+arg?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));
   } else { draw(); main.scrollTop=0; }
-  const tab=route==='split'||route==='form'?'atlas':/^plate/.test(route)?'plates':route==='review'||route==='data'||route==='about'?'home':route;
-  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  const tab=route==='split'||route==='form'?'atlas':/^plate/.test(route)?'plates':route==='review'||innerWidth<760&&/^(data|about)$/.test(route)?'home':route==='about'?'data':route;
+  document.querySelectorAll('.main-nav a:not(.brand)').forEach(a=>a.hash==='#'+tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
 }
 const to=h=>location.hash==='#'+h?go():location.hash=h;
 function startReview(ids,back='#home'){ const p=ids?null:plan(); ui.review={queue:ids||[...p.due,...p.fresh].map(c=>c.id),open:false,done:0,again:0,undo:[],back}; }
@@ -190,7 +208,7 @@ function makeQuiz(region,type,n){
 const say=t=>{const m=$('#msg'); if(m) m.textContent=t};
 
 const redrawAsk=()=>{ const a=$('.q3 .ask'); if(!a) return draw(); const t=document.createElement('div'); t.innerHTML=quiz3View(); const n=t.querySelector('.ask'); n?a.replaceWith(n):draw(); };
-const X=Explore({$,esc,E:()=>E,RN,rich,fields:e=>fieldsHtml(e),isOwn,srs,shuffle,to:h=>to(h),route:()=>route,quiz3:r=>acts.quiz3({dataset:{r}}),redrawQuiz:redrawAsk,score:(id,ok)=>Store.put('srs-'+id,grade(srs(id),ok?2:0))});
+const X=Explore({$,esc,E:()=>E,RN,rich,fields:e=>fieldsHtml(e),isOwn,srs,shuffle,seen,recent,to:h=>to(h),route:()=>route,quiz3:r=>acts.quiz3({dataset:{r}}),redrawQuiz:redrawAsk,score:(id,ok)=>Store.put('srs-'+id,grade(srs(id),ok?2:0))});
 const acts={
   ...X.actions,
   quiz3(b){ ui.quiz=null; if(X.quiz(b.dataset.r||'','','find',10)){ location.hash==='#quiz'?draw():to('quiz'); } },
@@ -199,6 +217,8 @@ const acts={
   book(b){ openBook(b.dataset.b,+b.dataset.p); }, bturn(b){ openBook(ui.book.k,ui.book.p+ +b.dataset.d); }, bclose(){ $('#book').close(); }, bzoom(){ const p=$('#bpage'); p.classList.toggle('big'); },
   async bplate(b){ await work(b,()=>Plates.fromBook(ui.book.k,ui.book.p,settings().focus||'shoulder')); },
   review(){ startReview(); to('review'); },
+  side(){ const d=document.documentElement.dataset, rail=d.side!=='rail'; rail?d.side='rail':delete d.side; try{ rail?localStorage.setItem('osteon-side','rail'):localStorage.removeItem('osteon-side'); }catch{} $('#side span').textContent=rail?'Expand':'Collapse'; },
+  clearf(){ ui.filter={q:'',region:'',type:''}; draw(); },
   drill(b){ const e=E.get(b.dataset.id), set=[e,...arr(e.see).map(i=>E.get(i)).filter(Boolean)]; startReview(set.flatMap(cardsOf).map(c=>c.id),'#e-'+e.id); to('review'); },
   open(){ if(ui.review.open) return; ui.review.open=true; draw(); $('[data-g="2"]')?.focus({preventScroll:true}); },
   grade(b){ const R=ui.review,id=R.queue.shift(),g=+b.dataset.g,prev=srs(id); R.undo.push({id,prev,g}); Store.put('srs-'+id,grade(prev,g)); R.done++; if(!g){R.again++; R.queue.splice(Math.min(6,R.queue.length),0,id);} R.open=false; draw(); main.focus({preventScroll:true}); },
@@ -286,7 +306,7 @@ document.addEventListener('submit',ev=>{ ev.preventDefault(); const id=ev.target
 addEventListener('hashchange',()=>{ if(!/^#(review|e-)/.test(location.hash)) ui.review=null; if(!/^#(add|edit-)/.test(location.hash)) ui.form=null; go(); });
 Store.onChange(k=>{ if(k==='data'){ rebuild(); if(route==='home'||route==='plate') draw(); else if(route==='split'&&!/^(note|q)$/.test(document.activeElement?.id)){ $('#hits').innerHTML=views.hits(); $('#detail').innerHTML=views.detail(); } } status(); if(k==='assets'&&route==='plates'&&!Plates.pages()) draw(); });
 
-const start=d=>{ if(d?.ui) Object.assign(ui,d.ui); rebuild(); go(); Store.connect(); };
+const start=d=>{ if(d?.ui) Object.assign(ui,d.ui); rebuild(); if(document.documentElement.dataset.side==='rail') $('#side span').textContent='Expand'; go(); Store.connect(); };
 const hot=self.claude?.hot; hot?.snapshot?.(()=>({ui:JSON.parse(JSON.stringify(ui))}));
 hot?.ready?hot.ready(start):start(hot?.data);
 }

@@ -44,4 +44,4 @@ const Opening={ play(ready=()=>true){ const el=document.createElement('div'); el
   // A slow frame while the 3D files are being read holds the picture for a moment instead of jumping ahead.
   const step=n=>{ if(t<a.ms+350){ t+=Math.min(34,Math.max(0,n-last)); a.seek(t); } else wait+=Math.min(100,n-last); last=n; if(skip||t>=a.ms+350&&(ready()||wait>6000)) return end(); requestAnimationFrame(step); };
   const end=()=>{ removeEventListener('pointerdown',over); removeEventListener('keydown',over); el.classList.add('off'); setTimeout(()=>el.remove(),400); }; requestAnimationFrame(step); },
-  start(){ this.play(()=>document.readyState!=='loading'&&(!/^#?(explore)?$/.test(location.hash)||typeof Viewer!=='undefined'&&Viewer.loaded('bone')||!!document.querySelector('.nogl'))); } };
+  start(){ this.play(()=>document.readyState!=='loading'&&(!/^#?(explore)?$/.test(location.hash)||typeof Viewer!=='undefined'&&Viewer.loaded('bone')||!!document.querySelector('.nogl,#oops:not([hidden])'))); } };

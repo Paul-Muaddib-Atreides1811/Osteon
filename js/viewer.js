@@ -171,7 +171,7 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
     if(focus==='leglike') return !(side===''?y<112&&y>80:same?x>-19.5&&y<109:y>88&&y<109&&m.l==='bone');
     return x<-16&&y<135; };
   function refocus(){ let f='', l=focusL;
-    if(st.focus!==false&&c.d<105&&!st.aside&&!st.only&&!st.quiz&&!st.sel){ const x=(W-inset[0])/2, y=(H-inset[1]+(inset[2]||0))/2; kind=h=>{ const X=Math.abs(h.point.x), Y=h.point.y; return X>15&&Y<133&&Y>62&&!/scapula|rib|costal|hip bone/i.test(h.object.userData.m.n)?'armlike':Y<84?'leglike':X>7&&Y>124?'':'trunk'; };
+    if(st.focus!==false&&c.d<105&&!st.aside&&!st.only&&!st.quiz&&!st.sel){ const x=(W-inset[0]+(inset[3]||0))/2, y=(H-inset[1]+(inset[2]||0))/2; kind=h=>{ const X=Math.abs(h.point.x), Y=h.point.y; return X>15&&Y<133&&Y>62&&!/scapula|rib|costal|hip bone/i.test(h.object.userData.m.n)?'armlike':Y<84?'leglike':X>7&&Y>124?'':'trunk'; };
       // A limb near the middle wins over the trunk behind it. Faded parts count, so the choice does not depend on what is faded now.
       let first=null, limb=null; place(); for(const a of [0,-.07,.07,-.14,.14]){ ray??=new T.Raycaster(); ray.setFromCamera(new T.Vector2((x+a*W)/W*2-1,1-y/H*2),cam); const h=cast(ray.ray.origin,ray.ray.direction,1e4,null,false,true); if(!h) continue; first??=h; if(/like/.test(kind(h))){ limb=h; break; } }
       const h=limb||first; if(!h) return; l=h.point.x>0; f=kind(h); }
@@ -202,7 +202,7 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   function poke(){ if(!raf&&host) raf=requestAnimationFrame(tick); }
   const dir=(a=c.a,e=c.e)=>[Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)];
   function place(){ const v=dir(), d=c.d; cam.position.set(c.x+v[0]*d,c.y+v[1]*d,c.z+v[2]*d); cam.up.set(0,1,0); cam.lookAt(c.x,c.y,c.z); cam.near=Math.max(.05,d*.04); cam.far=d+420; near.value=clamp((70-d)/55,0,1); fatU.value=clamp((d-25)*.0014,0,.28); midU.value=clamp((330-d)/220,.25,1); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
-  function zoomAbout(p,f){ const d=clamp(c.d*f,1.6,520); f=d/c.d; if(p&&f!==1){ c.x=p.x+(c.x-p.x)*f; c.y=p.y+(c.y-p.y)*f; c.z=p.z+(c.z-p.z)*f; } c.d=d; if(d>330){ const k=clamp((d-330)/190,0,1)*.12; c.x-=c.x*k; c.y+=(88-c.y)*k; c.z-=c.z*k; } }
+  function zoomAbout(p,f){ const d=clamp(c.d*f,1.6,620); f=d/c.d; if(p&&f!==1){ c.x=p.x+(c.x-p.x)*f; c.y=p.y+(c.y-p.y)*f; c.z=p.z+(c.z-p.z)*f; } c.d=d; /* far out, the body drifts back to the middle of the free space */ if(d>330&&f>1){ const k=clamp((d-330)/190,0,1)*.12, q=room(), u=q.t*d/H; c.x+=(Math.cos(c.a)*q.x*u-c.x)*k; c.y+=(87-q.y*u-c.y)*k; c.z+=(-Math.sin(c.a)*q.x*u-c.z)*k; } }
   const ease=t=>1-(1-t)**3.4;
   // If this device cannot keep up, draw moving frames a little softer; the still picture is always full resolution.
   let q=1, pace=14, drawn=1, restT=0; const full=()=>Math.min(devicePixelRatio||1,2,Math.max(1,Math.sqrt(3.4e6/(W*H)))), scale=k=>{ if(drawn===k) return; drawn=k; ren.setPixelRatio(full()*k); };
@@ -263,18 +263,19 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   }
   let hovT=0; function hover(p){ const n=performance.now(); if(n-hovT<90||fly||pend) return; hovT=n; const h=hitAt(p[0],p[1]); point(h&&!st.quiz?h.object:null); el.style.cursor=h?'pointer':'grab'; const t=h&&!st.quiz?name(h.object.userData.m,h.object.userData.side):''; const tip=el.querySelector('.tip')||el.appendChild(Object.assign(document.createElement('span'),{className:'tip'})); tip.textContent=t; tip.style.cssText=t?`transform:translate(${p[0]+14}px,${p[1]+16}px)`:'display:none'; }
   const zoom=f=>{ pendAt=pointAt(W/2,H/2); if(calm()){ zoomAbout(pendAt,f); } else pend=Math.log(f); poke(); };
-  function go(to,ms=850,done){ const a=c.a; let ta=to.a??a; ta=a+((ta-a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI; const B={x:to.x??c.x,y:to.y??c.y,z:to.z??c.z,d:clamp(to.d??c.d,1.6,520),a:ta,e:to.e??c.e}, far=Math.hypot(B.x-c.x,B.y-c.y,B.z-c.z);
+  function go(to,ms=850,done){ const a=c.a; let ta=to.a??a; ta=a+((ta-a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI; const B={x:to.x??c.x,y:to.y??c.y,z:to.z??c.z,d:clamp(to.d??c.d,1.6,620),a:ta,e:to.e??c.e}, far=Math.hypot(B.x-c.x,B.y-c.y,B.z-c.z);
     spin=[0,0]; pend=0; if(calm()||!host){ Object.assign(c,B); dirtyLabels=true; poke(); done?.(); return; }
     fly={from:{...c},to:B,t0:performance.now(),ms,hump:clamp(Math.log(far/Math.max(c.d,B.d)/.55+1e-6),0,1.1)*.8,done}; last=0; poke(); }
 
   const boxOf=(list,side='r')=>{ const b=[1e9,1e9,1e9,-1e9,-1e9,-1e9]; for(const m of list){ const q=m.mark?[...m.p,...m.p]:m.b, f=m.s&&side==='l'?[-q[3],q[1],q[2],-q[0],q[4],q[5]]:q; for(let i=0;i<3;i++){ b[i]=Math.min(b[i],f[i]); b[i+3]=Math.max(b[i+3],f[i+3]); } } return b; };
-  // Leaves room for panels that sit over the canvas: inset = [right, bottom] in pixels.
-  let inset=[0,0,0], blocks=[];
+  // Leaves room for panels that sit over the canvas: inset = [right, bottom, top, left] in pixels.
+  let inset=[0,0,0,0], blocks=[];
+  const room=()=>{ const [r,b,t=0,l=0]=inset; return {w:Math.max(80,W-r-l),h:Math.max(80,H-b-t),x:(r-l)/2,y:(b-t)/2,t:2*Math.tan(FOV*Math.PI/360)}; };
   function frame(list,view,o={}){ if(!list.length) return; const b=boxOf(list,o.side), w=b[3]-b[0], h=b[4]-b[1], z=b[5]-b[2], V=view&&VIEW[view], a=V?((view==='side'||view==='inside')&&o.side==='l'?-V[0]:V[0]):c.a, e=V?V[1]:c.e;
-    const across=Math.abs(Math.cos(a))*w+Math.abs(Math.sin(a))*z, up=Math.abs(Math.cos(e))*h+Math.abs(Math.sin(e))*z, uw=Math.max(80,W-inset[0]), uh=Math.max(80,H-inset[1]-(inset[2]||0)), t=2*Math.tan(FOV*Math.PI/360); let d=Math.max(up/(uh/H),across/(uw/H),o.min||4)/t*(o.pad||1.28)+Math.min(z,w)/2;
-    d=clamp(d,5,480); const k=t*d/H, ox=inset[0]/2*k, oy=-(inset[1]-(inset[2]||0))/2*k, r=[Math.cos(a),0,-Math.sin(a)]; go({x:(b[0]+b[3])/2+r[0]*ox,y:(b[1]+b[4])/2+oy,z:(b[2]+b[5])/2+r[2]*ox,d,a,e},o.ms||900,o.done); }
-  function region(r,view){ const g=RGN[r]; if(!g) return; const V=VIEW[view||g[4]], t=2*Math.tan(FOV*Math.PI/360), uh=(H-inset[1]-(inset[2]||0))/H, uw=(W-inset[0])/H, d=g[3]/t/Math.min(uh,uw*1.1)*1.12, k=t*d/H; go({x:g[0]+Math.cos(V[0])*inset[0]/2*k,y:g[1]-(inset[1]-(inset[2]||0))/2*k,z:g[2]-Math.sin(V[0])*inset[0]/2*k,d,a:V[0],e:V[1]}); }
-  function home(ms){ const t=2*Math.tan(FOV*Math.PI/360), d=clamp(178/t/Math.min((H-inset[1]-(inset[2]||0))/H,(W-inset[0])/H*2.4)*1.05,300,520); go({x:inset[0]/2*t*d/H,y:87-(inset[1]-(inset[2]||0))/2*t*d/H,z:0,d,a:0,e:.04},ms); }
+    const q=room(), across=Math.abs(Math.cos(a))*w+Math.abs(Math.sin(a))*z, up=Math.abs(Math.cos(e))*h+Math.abs(Math.sin(e))*z; let d=Math.max(up/(q.h/H),across/(q.w/H),o.min||4)/q.t*(o.pad||1.28)+Math.min(z,w)/2;
+    d=clamp(d,5,480); const k=q.t*d/H, ox=q.x*k; go({x:(b[0]+b[3])/2+Math.cos(a)*ox,y:(b[1]+b[4])/2-q.y*k,z:(b[2]+b[5])/2-Math.sin(a)*ox,d,a,e},o.ms||900,o.done); }
+  function region(r,view){ const g=RGN[r]; if(!g) return; const V=VIEW[view||g[4]], q=room(), d=g[3]/q.t/Math.min(q.h/H,q.w/H*1.1)*1.12, k=q.t*d/H; go({x:g[0]+Math.cos(V[0])*q.x*k,y:g[1]-q.y*k,z:g[2]-Math.sin(V[0])*q.x*k,d,a:V[0],e:V[1]}); }
+  function home(ms){ const q=room(), d=clamp(178/q.t/Math.min(q.h/H,q.w/H*1.8)*1.05,300,620), k=q.t*d/H; go({x:q.x*k,y:87-q.y*k,z:0,d,a:0,e:.04},ms); }
 
   // Labels change with distance: regions, then bones and structures, then landmarks.
   let pool=[], shown=[];
@@ -287,7 +288,7 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
     const L=[], push=(n,x,y,z,pri,kind,o)=>L.push({n,p:[x,y,z],pri,kind,o});
     if(st.quiz||!st.labels) return L;
     if(st.sel&&!st.only){ /* the card names it */ }
-    if(c.d>205&&!st.only&&!st.hot.size&&!st.sel) for(const [r,g] of Object.entries(RGN)) { const t=TIE[r], f=Math.cos(c.a)<0?-1:1; push(W<600&&{hand:'Hand',hip:'Hip',foot:'Foot'}[r]||REGIONS.find(x=>x[0]===r)[1],t[0]*f,t[1],g[2],9,'region',r); }
+    if(c.d>205&&!st.only&&!st.hot.size&&!st.sel) for(const [r,g] of Object.entries(RGN)) { const t=TIE[r], f=Math.cos(c.a)<0?-1:1; push(room().w<520&&{hand:'Hand',hip:'Hip',foot:'Foot'}[r]||REGIONS.find(x=>x[0]===r)[1],t[0]*f,t[1],g[2],9,'region',r); }
     const act=[...st.hot]; for(const m of act) if(m.b&&m.l!=='bone'){ const q=mid(m); push(PLAIN(m.n),...q,8,'hot',{m,side:m.s?'r':''}); }
     const reach=c.d*.24, near3=(x,y,z)=>Math.hypot(x-c.x,y-c.y,(z-c.z)*.7)<reach, own=st.sel?.m; if(c.d<95&&!own) for(const o of objs){ const {m,side,layer}=o.userData; if(!o.on||o.material.opacity<.4||st.hot.has(m)||!['bone','nerve','vessel','joint'].includes(layer)&&!(layer==='muscle')) continue; const size=Math.max(m.b[3]-m.b[0],m.b[4]-m.b[1],m.b[5]-m.b[2]); if(size>c.d*.95||size<c.d*(layer==='bone'?.045:.06)) continue; if(QUIET.test(m.n)) continue; const q=mid(m); if(!near3(side==='l'?-q[0]:q[0],q[1],q[2])) continue; push(PLAIN(m.n),side==='l'?-q[0]:q[0],q[1],q[2],layer==='bone'?3+size/60:2+size/90,layer,{m,side}); }
     if(c.d<100&&st.on.bone&&!st.only) for(const k of Link.marks){ const big=c.d<42?1:MAJOR.test(k.n)?1:0; if(!big||SKIPM.test(k.n)||(own?own.l!=='bone'||k.on!==own.n:QUIET.test(k.n+' '+k.on))) continue; for(const s of k.s?(st.both?['r','l']:['r']):['']) if(!away(k.p[0],k.p[1],s==='l')&&!faded(k,s)&&(own?!st.sel.side||s===st.sel.side||!s:near3(s==='l'?-k.p[0]:k.p[0],k.p[1],k.p[2]))) push(PLAIN(k.n).replace(/(?<!^(Spine|Head|Neck)) of (humerus|femur|tibia|fibula|radius|ulna|scapula|clavicle|talus|ilium|sacrum|calcaneus|(first|third) metacarpal|.* bone)$/,''),s==='l'?-k.p[0]:k.p[0],k.p[1],k.p[2],MAJOR.test(k.n)?6:4,'mark',{mark:k,side:s}); }
@@ -302,9 +303,9 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
     const v=v3();
     const wide=c.d>205&&!st.hot.size; el.classList.toggle('moving',moving&&!wide); if(moving&&!wide) return;
     if((dirtyLabels||moving)&&now-lastLab>(moving?140:0)){ lastLab=now; dirtyLabels=false; const cand=[];
-      for(const w of wanted()){ v.set(...w.p).project(cam); if(v.z>1||Math.abs(v.x)>.97||Math.abs(v.y)>.95) continue; const x=(v.x+1)/2*W, y=(1-v.y)/2*H; if(x>W-inset[0]-20||y>H-inset[1]-10||y<(inset[2]||0)) continue; cand.push({...w,x,y,depth:v.z,rank:w.pri*60-Math.hypot(x-(W-inset[0])/2,y-(H-inset[1])/2)/3}); }
+      for(const w of wanted()){ v.set(...w.p).project(cam); if(v.z>1||Math.abs(v.x)>.97||Math.abs(v.y)>.95) continue; const x=(v.x+1)/2*W, y=(1-v.y)/2*H; if(x>W-inset[0]-20||x<(inset[3]||0)||y>H-inset[1]-10||y<(inset[2]||0)) continue; cand.push({...w,x,y,depth:v.z,rank:w.pri*60-Math.hypot(x-(W-inset[0]+(inset[3]||0))/2,y-(H-inset[1])/2)/3}); }
       cand.sort((a,b)=>b.rank-a.rank); const max=c.d>205?12:W<600?5:9, used=[...blocks]; shown=[]; const seen=new Set(); let tries=0;
-      for(const w of cand){ if(shown.length>=max||tries>26) break; const wd=w.n.length*6.6+22, edge=W-inset[0]-6, left=x=>w.kind==='region'?TIE[w.o][2]<0:x+wd>edge&&x>edge-x, clash=r=>used.some(u=>r[0]<u[0]+u[2]&&u[0]<r[0]+r[2]&&r[1]<u[1]+u[3]&&u[1]<r[1]+r[3]), box=f=>[f?w.x-Math.min(wd,w.x-4):w.x,w.y-22,f?Math.min(wd,w.x-4):Math.min(wd,edge-w.x),44]; let fl=left(w.x), r=box(fl); if(w.kind!=='region'&&clash(r)&&(fl?edge-w.x:w.x)>wd){ fl=!fl; r=box(fl); } if(seen.has(w.n+w.kind)&&w.kind!=='mark') continue; if(w.kind==='region'?used.slice(blocks.length).some(u=>Math.abs(u[1]-r[1])<30&&u[0]<r[0]+r[2]&&r[0]<u[0]+u[2]):clash(r)) continue;
+      for(const w of cand){ if(shown.length>=max||tries>26) break; const wd=w.n.length*6.6+22, edge=W-inset[0]-6, left=x=>w.kind==='region'?TIE[w.o][2]<0:x+wd>edge&&x>edge-x, clash=r=>used.some(u=>r[0]<u[0]+u[2]&&u[0]<r[0]+r[2]&&r[1]<u[1]+u[3]&&u[1]<r[1]+r[3]), box=f=>[f?w.x-Math.min(wd,w.x-4):w.x,w.y-22,f?Math.min(wd,w.x-4):Math.min(wd,edge-w.x),44]; let fl=left(w.x), r=box(fl); if(w.kind!=='region'&&clash(r)&&(fl?edge-w.x:w.x)>wd){ fl=!fl; r=box(fl); } if(seen.has(w.n+w.kind)&&w.kind!=='mark') continue; if(w.kind==='region'?blocks.some(u=>r[0]<u[0]+u[2]&&u[0]<r[0]+r[2]&&r[1]+10<u[1]+u[3]&&u[1]<r[1]+34)||used.slice(blocks.length).some(u=>Math.abs(u[1]-r[1])<30&&u[0]<r[0]+r[2]&&r[0]<u[0]+u[2]):clash(r)) continue;
         if(w.kind!=='region'&&w.kind!=='hot'){ tries++; if(hidden(w)) continue; } used.push(r); seen.add(w.n+w.kind); shown.push({...w,flip:fl,room:Math.max(60,(fl?w.x:edge-w.x)-14)}); }
       while(pool.length<shown.length){ const b=document.createElement('button'); b.type='button'; b.className='lb'; b.innerHTML='<i></i><span></span>'; labels.append(b); pool.push(b); b.addEventListener('click',()=>tapLabel(b.w)); }
       pool.forEach((b,i)=>{ const w=shown[i]; b.w=w; if(!w){ b.className='lb off'; b.tabIndex=-1; b.lastChild.textContent=''; return; } b.lastChild.style.maxWidth=w.kind==='region'?'':w.room+'px'; b.className='lb '+w.kind+(w.flip?' flip':''); b.tabIndex=0; if(b.lastChild.textContent!==w.n) b.lastChild.textContent=w.n; });
