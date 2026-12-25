@@ -1,5 +1,6 @@
 // The version shown at the bottom left. Add a line on top of this list with every release.
 const RELEASES=[
+  ['1.5','25 Dec 2026',['The opening now plays every time Osteon opens']],
   ['1.4','25 Dec 2026',['Opening animation: an osteon under the microscope becomes the logo','Version number at the bottom left, with this list','Update button when a new version is ready']],
   ['1.3','25 Dec 2026',['Clean, even outline around the selected structure','Dashed line where it runs behind something','Preview outline under the pointer']],
   ['1.2','25 Dec 2026',['Go deeper, one layer at a time down to bone','List of every layer at the spot you tapped','Muscle fibres, softer tendons and natural shadow']],

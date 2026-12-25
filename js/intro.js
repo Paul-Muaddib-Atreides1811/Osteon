@@ -36,12 +36,12 @@ const Intro=(()=>{
   };
   return {make,SCENES};
 })();
-// Plays in full on the first open of the day; other opens show the still logo while the app loads. A tap or key skips it.
-const Opening={ play(ready=()=>true,full=true){ const el=document.createElement('div'); el.id='boot'; el.setAttribute('aria-hidden','true'); document.body.append(el);
-  const still=matchMedia('(prefers-reduced-motion:reduce)').matches, a=Intro.make(el,'section'), t0=performance.now(); let t=full&&!still?0:a.ms+350, last=t0, skip=false; a.seek(t);
-  const over=()=>{ skip=true; }; addEventListener('pointerdown',over); addEventListener('keydown',over);
+// Plays in full every time the app opens. A tap or key skips it.
+const Opening={ play(ready=()=>true){ const el=document.createElement('div'); el.id='boot'; el.setAttribute('aria-hidden','true'); document.body.append(el);
+  const still=matchMedia('(prefers-reduced-motion:reduce)').matches, a=Intro.make(el,'section'), t0=performance.now(); let t=still?a.ms+350:0, last=t0, wait=0, skip=false; a.seek(t);
+  // Keys held for a shortcut, such as Cmd+R, and the tap that opened the app do not count as a skip.
+  const over=e=>{ if(performance.now()-t0>500&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!/^(Meta|Control|Alt|Shift|Tab)/.test(e.key||'')) skip=true; }; addEventListener('pointerdown',over); addEventListener('keydown',over);
   // A slow frame while the 3D files are being read holds the picture for a moment instead of jumping ahead.
-  const step=n=>{ if(t<a.ms+350){ t+=Math.min(34,Math.max(0,n-last)); a.seek(t); } last=n; if(skip||t>=a.ms+350&&(ready()||n-t0>9000)||n-t0>9000) return end(); requestAnimationFrame(step); };
+  const step=n=>{ if(t<a.ms+350){ t+=Math.min(34,Math.max(0,n-last)); a.seek(t); } else wait+=Math.min(100,n-last); last=n; if(skip||t>=a.ms+350&&(ready()||wait>6000)) return end(); requestAnimationFrame(step); };
   const end=()=>{ removeEventListener('pointerdown',over); removeEventListener('keydown',over); el.classList.add('off'); setTimeout(()=>el.remove(),400); }; requestAnimationFrame(step); },
-  start(){ const d=new Date().toDateString(); let full=true; try{ full=localStorage.getItem('osteon-intro')!==d; localStorage.setItem('osteon-intro',d); }catch{}
-    this.play(()=>document.readyState!=='loading'&&(!/^#?(explore)?$/.test(location.hash)||typeof Viewer!=='undefined'&&Viewer.loaded('bone')||!!document.querySelector('.nogl')),full); } };
+  start(){ this.play(()=>document.readyState!=='loading'&&(!/^#?(explore)?$/.test(location.hash)||typeof Viewer!=='undefined'&&Viewer.loaded('bone')||!!document.querySelector('.nogl'))); } };
