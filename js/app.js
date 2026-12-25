@@ -151,7 +151,7 @@ const views={
     ${Object.entries(TYPES[v.type].fields).map(([f,d])=>`<label>${d.label}${d.list?' (one per line)':''}<textarea id="f-${f}">${esc(d.list?arr(v[f]).join('\n'):v[f])}</textarea></label>`).join('')}
     <p class="soft small">Every filled field that can be asked becomes a flashcard.</p><p id="msg" role="alert"></p><div class="row"><button class="go">Save entry</button><button type="button" data-act="cancel">Cancel</button></div></form></div>`},
   data(){
-    const keys=[['/','Search'],['D','Go one layer deeper'],['U','Go back up'],['H','Remove the structure'],['Esc','Step back'],['Space','Show the answer'],['1 to 4','Grade, or pick an answer']];
+    const keys=[['/','Search'],['D','Go one layer deeper'],['U','Go back up'],['H','Hide the structure'],['I','Isolate it'],['A','Show all'],['F','Fit to screen'],['0','Whole body'],['L','List of structures'],['Shift + arrows','Move the model'],['Esc','Step back'],['Space','Show the answer'],['1 to 4','Grade, or pick an answer'],['1 to 6','In 3D: front, back, side, inner, top, under']];
     return `<div class="wrap narrow"><a class="back gear" href="#home">${ico(IC.back)}Today</a>${page('Settings')}
     <section class="panel"><h2>Study</h2><label class="setrow"><span>New cards per day</span><input id="perday" type="number" inputmode="numeric" min="0" max="100" value="${settings().perDay}"></label></section>
     ${self.Web?Web.panel():''}
