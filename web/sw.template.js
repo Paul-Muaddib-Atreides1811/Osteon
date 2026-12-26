@@ -1,0 +1,8 @@
+// Opens from the copy saved on the device. A new version is saved as one complete set and used from the next open.
+const CACHE='orthoanatomy-__VERSION__', PICS='orthoanatomy-plates', FILES=__FILES__;
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.registration.active?null:self.skipWaiting())));
+self.addEventListener('message',e=>{ if(e.data==='take-over') self.skipWaiting(); });
+self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('orthoanatomy-')&&n!==CACHE&&n!==PICS).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',e=>{ const u=new URL(e.request.url); if(e.request.method!=='GET'||u.origin!==location.origin) return;
+  if(u.pathname.includes('/_blob/')) return e.respondWith(caches.open(PICS).then(c=>c.match(u.href)).then(r=>r||new Response('',{status:404})));
+  e.respondWith(caches.open(CACHE).then(c=>c.match(e.request,{ignoreSearch:true})).then(r=>r||fetch(e.request))); });
