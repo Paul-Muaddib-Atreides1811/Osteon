@@ -331,9 +331,12 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   // Leaves room for panels that sit over the canvas: inset = [right, bottom, top, left] in pixels.
   let inset=[0,0,0,0], blocks=[];
   const room=()=>{ const [r,b,t=0,l=0]=inset; return {w:Math.max(80,W-r-l),h:Math.max(80,H-b-t),x:(r-l)/2,y:(b-t)/2,t:2*Math.tan(FOV*Math.PI/360)}; };
-  function frame(list,view,o={}){ if(!list.length) return; const b=boxOf(list,o.side), w=b[3]-b[0], h=b[4]-b[1], z=b[5]-b[2], V=view&&VIEW[view], a=V?((view==='side'||view==='inside')&&o.side==='l'?-V[0]:V[0]):c.a, e=V?V[1]:o.keep||Math.abs(c.e)<1?c.e:Math.sign(c.e)*.3;
+  function aim(list,view,o={}){ const b=boxOf(list,o.side), w=b[3]-b[0], h=b[4]-b[1], z=b[5]-b[2], V=view&&VIEW[view], a=V?((view==='side'||view==='inside')&&o.side==='l'?-V[0]:V[0]):c.a, e=V?V[1]:o.keep||Math.abs(c.e)<1?c.e:Math.sign(c.e)*.3;
     const q=room(), across=Math.abs(Math.cos(a))*w+Math.abs(Math.sin(a))*z, up=Math.abs(Math.cos(e))*h+Math.abs(Math.sin(e))*z; let d=Math.max(up/(q.h/H),across/(q.w/H),o.min||4)/q.t*(o.pad||1.28)+Math.min(z,w)/2;
-    d=clamp(d,5,480); const k=q.t*d/H, ox=q.x*k; go({x:(b[0]+b[3])/2+Math.cos(a)*ox,y:(b[1]+b[4])/2-q.y*k,z:(b[2]+b[5])/2-Math.sin(a)*ox,d,a,e},o.ms||900,o.done); }
+    d=clamp(d,5,480); const k=q.t*d/H, ox=q.x*k; return {x:(b[0]+b[3])/2+Math.cos(a)*ox,y:(b[1]+b[4])/2-q.y*k,z:(b[2]+b[5])/2-Math.sin(a)*ox,d,a,e}; }
+  const frame=(list,view,o={})=>{ if(list.length) go(aim(list,view,o),o.ms||900,o.done); };
+  // Whether a point shows from the exact place the camera will take.
+  const sees=(p,t,ms,slack=.8)=>{ const D=dir(t.a,t.e), O=v3().set(t.x+D[0]*t.d,t.y+D[1]*t.d,t.z+D[2]*t.d), P=v3().set(...p), far=P.distanceTo(O); return !cast(O,P.sub(O).normalize(),far-slack,o=>o.userData.layer==='print',true,true,true,ms.list??=inWay(ms)); };
   // Slides the view just enough to keep a point clear of the panels.
   function reveal(p){ const to=fly?.to; const save={...c}; if(to) Object.assign(c,to); const k0=fly; fly=null; place(); const v=v3().set(...p).project(cam), x=(v.x+1)/2*W, y=(1-v.y)/2*H, [r,b,t=0,l=0]=inset, m=Math.min(70,room().w/4), dx=clamp(x,l+m,W-r-m)-x, dy=clamp(y,t+m,H-b-m)-y; let goal=null; if(Math.abs(dx)>4||Math.abs(dy)>4){ pan(dx,dy); goal={...c}; } Object.assign(c,save); fly=k0; place(); if(goal) go(goal,420); }
   function region(r,view){ const g=RGN[r]; if(!g) return; const V=VIEW[view||g[4]], q=room(), d=g[3]/q.t/Math.min(q.h/H,q.w/H*1.1)*1.12, k=q.t*d/H; go({x:g[0]+Math.cos(V[0])*q.x*k,y:g[1]-q.y*k,z:g[2]-Math.sin(V[0])*q.x*k,d,a:V[0],e:V[1]}); }
@@ -348,8 +351,8 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   const v3=()=>new T.Vector3();
   function wanted(){
     const L=[], push=(n,x,y,z,pri,kind,o)=>L.push({n,p:[x,y,z],pri,kind,o});
-    for(const q of st.pins||[]) push(q.n,...q.p,12,'hot',q);   // marks set by a quiz: your pick, the answer
-    if(st.quiz||!st.labels) return L;
+    for(const q of st.pins||[]) push(q.n,...q.p,q.soft?10:12,q.dot!=null?'dot':'hot',q);   // marks set by a quiz: your pick, the answer
+    if(st.quiz||!st.labels||st.pins?.some(q=>q.soft)) return L;
     if(st.sel?.m.b){ const q=mid(st.sel.m); push(name(st.sel.m,st.sel.side),st.sel.side==='l'?-q[0]:q[0],q[1],q[2],11,'hot',{m:st.sel.m,side:st.sel.side}); }
     if(c.d>205&&!st.only&&!st.hot.size&&!st.sel) for(const [r,g] of Object.entries(RGN)) { const t=TIE[r], f=Math.cos(c.a)<0?-1:1; push(room().w<520&&{hand:'Hand',hip:'Hip',foot:'Foot'}[r]||REGIONS.find(x=>x[0]===r)[1],t[0]*f,t[1],g[2],9,'region',r); }
     const act=[...st.hot]; for(const m of act) if(m.b&&m.l!=='bone'&&!st.pins?.length){ const q=mid(m); push(PLAIN(m.n),...q,8,'hot',{m,side:m.s?'r':''}); }
@@ -364,19 +367,19 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   const mids=new Map(), mid=m=>{ let q=mids.get(m); if(q) return q; const o=byKey.get(m)?.[0], b=m.b, ctr=[0,1,2].map(i=>(b[i]+b[i+3])/2); if(!o) return ctr; const P=o.geometry.attributes.position; let d=1e9; q=ctr; for(let i=0;i<P.count;i+=2){ const e=(P.getX(i)-ctr[0])**2+(P.getY(i)-ctr[1])**2+(P.getZ(i)-ctr[2])**2*.6-P.getZ(i)*.02; if(e<d){ d=e; q=[P.getX(i),P.getY(i),P.getZ(i)]; } } mids.set(m,q); return q; };
   function layout(now,moving){
     const v=v3();
-    const wide=c.d>205&&!st.hot.size; el.classList.toggle('moving',moving&&!wide); if(moving&&!wide) return;
+    const wide=c.d>205&&!st.hot.size||!!st.pins?.some(q=>q.dot!=null); el.classList.toggle('moving',moving&&!wide); if(moving&&!wide) return;
     if((dirtyLabels||moving)&&now-lastLab>(moving?140:0)){ lastLab=now; dirtyLabels=false; const cand=[];
       for(const w of wanted()){ v.set(...w.p).project(cam); if(v.z>1||Math.abs(v.x)>.97||Math.abs(v.y)>.95) continue; const x=(v.x+1)/2*W, y=(1-v.y)/2*H; if(x>W-inset[0]-20||x<(inset[3]||0)||y>H-inset[1]-10||y<(inset[2]||0)) continue; cand.push({...w,x,y,depth:v.z,rank:w.pri*60-Math.hypot(x-(W-inset[0]+(inset[3]||0))/2,y-(H-inset[1])/2)/3}); }
       cand.sort((a,b)=>b.rank-a.rank); const max=c.d>205?12:W<600?5:9, used=[...blocks]; shown=[]; const seen=new Set(); let tries=0;
-      for(const w of cand){ if(shown.length>=max||tries>26) break; const wd=w.n.length*6.6+22, edge=W-inset[0]-6, left=x=>w.kind==='region'?TIE[w.o][2]<0:x+wd>edge&&x>edge-x, clash=r=>used.some(u=>r[0]<u[0]+u[2]&&u[0]<r[0]+r[2]&&r[1]<u[1]+u[3]&&u[1]<r[1]+r[3]), box=f=>[f?w.x-Math.min(wd,w.x-4):w.x,w.y-22,f?Math.min(wd,w.x-4):Math.min(wd,edge-w.x),44]; let fl=left(w.x), r=box(fl); if(w.kind!=='region'&&(clash(r)||w.o?.bad)&&(fl?edge-w.x:w.x)>wd){ fl=!fl; r=box(fl); } if(seen.has(w.n+w.kind)&&w.kind!=='mark') continue; if(w.kind==='region'?blocks.some(u=>r[0]<u[0]+u[2]&&u[0]<r[0]+r[2]&&r[1]+10<u[1]+u[3]&&u[1]<r[1]+34)||used.slice(blocks.length).some(u=>Math.abs(u[1]-r[1])<30&&u[0]<r[0]+r[2]&&r[0]<u[0]+u[2]):clash(r)&&!w.o?.p) continue;
+      for(const w of cand){ if(shown.length>=max||tries>26) break; const wd=w.n.length*6.6+22, edge=W-inset[0]-6, left=x=>w.kind==='region'?TIE[w.o][2]<0:x+wd>edge&&x>edge-x, clash=r=>used.some(u=>r[0]<u[0]+u[2]&&u[0]<r[0]+r[2]&&r[1]<u[1]+u[3]&&u[1]<r[1]+r[3]), box=f=>[f?w.x-Math.min(wd,w.x-4):w.x,w.y-22,f?Math.min(wd,w.x-4):Math.min(wd,edge-w.x),44]; let fl=left(w.x), r=box(fl); if(w.kind!=='region'&&(clash(r)||w.o?.bad)&&(fl?edge-w.x:w.x)>wd){ fl=!fl; r=box(fl); } if(w.kind==='dot'){ shown.push({...w,flip:false,room:60,far:hidden(w)}); continue; } if(seen.has(w.n+w.kind)&&w.kind!=='mark') continue; if(w.o?.soft&&clash(r)){ let put=null; for(const dy of [0,-26,26,-52,52,-78,78]){ for(const f of [fl,!fl]){ if((f?w.x:edge-w.x)<wd+8) continue; const q=box(f); q[1]+=dy+8; q[3]=28; if(!clash(q)&&q[1]>(inset[2]||0)&&q[1]+28<H-inset[1]){ put={q,f,dy}; break; } } if(put) break; } if(put) used.push(put.q); shown.push({...w,flip:put?put.f:fl,room:put?wd+30:60,bare:!put,dy:put?.dy}); continue; } if(w.kind==='region'?blocks.some(u=>r[0]<u[0]+u[2]&&u[0]<r[0]+r[2]&&r[1]+10<u[1]+u[3]&&u[1]<r[1]+34)||used.slice(blocks.length).some(u=>Math.abs(u[1]-r[1])<30&&u[0]<r[0]+r[2]&&r[0]<u[0]+u[2]):clash(r)&&!w.o?.p) continue;
         if(w.kind!=='region'&&w.kind!=='hot'){ tries++; if(hidden(w)) continue; } used.push(r); seen.add(w.n+w.kind); shown.push({...w,flip:fl,room:Math.max(60,(fl?w.x:edge-w.x)-14)}); }
       while(pool.length<shown.length){ const b=document.createElement('button'); b.type='button'; b.className='lb'; b.innerHTML='<i></i><span></span>'; labels.append(b); pool.push(b); b.addEventListener('click',()=>tapLabel(b.w)); }
-      pool.forEach((b,i)=>{ const w=shown[i]; b.w=w; if(!w){ b.className='lb off'; b.tabIndex=-1; b.lastChild.textContent=''; return; } b.lastChild.style.maxWidth=w.kind==='region'?'':w.room+'px'; b.className='lb '+w.kind+(w.o?.bad?' bad':'')+(w.flip?' flip':''); b.tabIndex=0; if(b.lastChild.textContent!==w.n) b.lastChild.textContent=w.n; });
+      pool.forEach((b,i)=>{ const w=shown[i]; b.w=w; if(!w){ b.className='lb off'; b.tabIndex=-1; b.lastChild.textContent=''; return; } b.lastChild.style.marginTop=w.dy?w.dy+'px':''; b.lastChild.style.maxWidth=w.kind==='region'?'':w.room+'px'; b.className='lb '+w.kind+(w.o?.bad?' bad':'')+(w.o?.soft?' soft':'')+(w.o?.on?' on':'')+(w.far?' far':'')+(w.bare?' bare':'')+(w.flip?' flip':''); b.tabIndex=0; if(b.lastChild.textContent!==w.n) b.lastChild.textContent=w.n; });
     }
     for(let i=0;i<shown.length;i++){ v.set(...shown[i].p).project(cam); pool[i].style.transform=`translate(${((v.x+1)/2*W).toFixed(1)}px,${((1-v.y)/2*H).toFixed(1)}px)`; }
   }
-  function hidden(w){ const p=v3().set(...w.p), O=cam.position, d=p.distanceTo(O); return !!cast(O,p.sub(O).normalize(),d-(w.kind==='mark'?.55:.4),o=>o.userData.layer==='print'||o.userData.m===w.o?.m,true); }
-  function tapLabel(w){ if(!w) return; if(w.kind==='region') onPick({region:w.o}); else if(w.kind==='mark') onPick({mark:w.o.mark,side:w.o.side}); else onPick({m:w.o.m,side:w.o.side}); }
+  function hidden(w){ const p=v3().set(...w.p), O=cam.position, d=p.distanceTo(O); return !!cast(O,p.sub(O).normalize(),d-(w.kind==='mark'?.55:w.kind==='dot'?w.o.slack||.8:.4),o=>o.userData.layer==='print'||o.userData.m===w.o?.m||!!w.o?.ms?.includes(o.userData.m),true); }
+  function tapLabel(w){ if(!w) return; if(w.kind==='dot') return onPick({dot:w.o.dot}); if(w.o?.soft) return; if(w.kind==='region') onPick({region:w.o}); else if(w.kind==='mark') onPick({mark:w.o.mark,side:w.o.side}); else onPick({m:w.o.m,side:w.o.side}); }
 
   // Up close, a bone's triangles are split and rounded using its own normals, so edges stay smooth at any zoom.
   const refined=new Map(); let refT=0;
@@ -391,6 +394,15 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   }
 
   async function mount(h,o={}){ await start(); if(host!==h){ host=h; h.prepend(el); ro.disconnect(); ro.observe(h); } size(); if(o.inset) inset=o.inset; }
+  // Whether a point on the skeleton can be seen from a standard view, and where it falls in that picture (right, up).
+  // With a set of parts, only those can stand in the way; without one, whatever is on show.
+  const inWay=ms=>ms&&objs.filter(o=>ms.has(o.userData.m)&&(o.userData.side!=='l'||o.userData.m.l==='bone'));
+  const block=(p,v,slack=.8,ms)=>{ const D=v3().set(...dir(...VIEW[v])), O=v3().set(...p).addScaledVector(D,150); return cast(O,D.negate(),150-slack,o=>o.userData.layer==='print',!ms||!ms.first,true,!!ms,ms&&(ms.list??=inWay(ms))); };
+  const open=(p,v,ms,slack)=>!block(p,v,slack,ms);
+  // Points spread over a structure on the right side, and the ones of them that can be seen from a standard view.
+  const spread=ms=>{ const out=[]; for(const m of ms){ const o=byKey.get(m)?.[0]; if(!o) continue; const P=o.geometry.attributes.position, N=o.geometry.attributes.normal, k=Math.max(8,Math.round(44/ms.length)); for(let i=0;i<k;i++){ const j=Math.floor((i+.5)/k*P.count); out.push({p:[P.getX(j),P.getY(j),P.getZ(j)],n:N?[N.getX(j),N.getY(j),N.getZ(j)]:null}); } } return out; };
+  const spots=(pts,v,ms)=>{ const D=dir(...VIEW[v]); return pts.filter(q=>(!q.n||q.n[0]*D[0]+q.n[1]*D[1]+q.n[2]*D[2]>-.05)&&open(q.p,v,ms,.15)).map(q=>q.p); };
+  const flat=(p,v)=>{ const [a,e]=VIEW[v], d=dir(a,e), r=[Math.cos(a),0,-Math.sin(a)], u=[d[1]*r[2]-d[2]*r[1],d[2]*r[0]-d[0]*r[2],d[0]*r[1]-d[1]*r[0]], t=q=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2]; return [t(r),t(u)]; };
   let idle=0; const unmount=()=>{ if(host){ ro?.disconnect(); el.remove(); host=null; halt(); clearTimeout(idle); idle=setTimeout(()=>{ if(!host){ fresh(); [...refined.keys()].forEach(coarse); } },20000); } };
   // Standard views. For a structure on the left, "side" is its own outer side.
   const seen=(v,left)=>(v==='side'||v==='inside')&&left?-VIEW[v][0]:VIEW[v][0], lefty=()=>st.sel?.side==='l'||!st.sel&&c.x>4&&c.d<150;
@@ -398,7 +410,7 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   // What is drawn now, for lists and for the memory check.
   const visible=m=>!!byKey.get(m)?.some(o=>o.on&&!o.userData.look.startsWith('ghost'));
   const stats=()=>({...ren.info.memory,refined:refined.size,buckets:buckets.size,quality:q,light,lost,pixels:[post?.w,post?.h]});
-  return {through,mid,mount,unmount,set,apply,load,frame,region,home,zoom,go,name,plain:PLAIN,key,st,VIEW,RGN,
+  return {aim,sees,open,flat,spread,spots,block,space:()=>room(),through,mid,mount,unmount,set,apply,load,frame,region,home,zoom,go,name,plain:PLAIN,key,st,VIEW,RGN,
     look:v=>go({a:seen(v,lefty()),e:VIEW[v][1]},600), live,reveal,fade:v=>{ live(); fade(v); },visible,stats,pickAt,shown:showing,renew:()=>{ lost=false; down(); clearTimeout(lostT); renew(); }, inset:(i,b=[])=>{ inset=i; blocks=b; dirtyLabels=true; poke(); }, cam:()=>({...c}), check:()=>{ let drawn=0, want=0; for(const b of buckets.values()) if(b.mesh.visible) drawn+=b.mesh.geometry.drawRange.count; for(const o of objs) if(o.on) o.visible?0:want+=plainGeo(o).index.count; return {drawn,want}; }, project:p=>{ const v=v3().set(...p).project(cam); return [(v.x+1)/2*W,(1-v.y)/2*H]; }, where:m=>{ const q=mid(m); const v=v3().set(...q).project(cam); return [(v.x+1)/2*W,(1-v.y)/2*H]; }, loaded:l=>!!loaded[l], sharp:l=>!!sharp[l], mounted:()=>host,
     on:f=>{ onPick=f.pick||onPick; onLoad=f.load||onLoad; onChange=f.change||onChange; onStill=f.still||onStill; } };
 })();

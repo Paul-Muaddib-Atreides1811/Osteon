@@ -82,3 +82,7 @@ details{border-top:1px solid var(--line)}summary{display:flex;justify-content:sp
 @media(min-width:760px) and (max-height:860px) and (pointer:fine){.dock button,.disp button{min-height:34px}}
 @media(max-width:759px) and (max-height:700px){.has .tools [data-act=xfit]{display:none}}
 @media(min-width:760px){.hint3{max-width:calc(100% - var(--cl) - var(--pw) - 170px)}}
+
+/* Lettered dots in a landmark question, and their names afterwards */
+.lb.dot i{display:none}.lb.dot span{left:-16px;top:-16px;width:32px;height:32px;padding:0;line-height:32px;border-radius:50%;text-align:center;font-size:var(--t3);font-weight:600;background:var(--card);color:var(--ink);box-shadow:0 0 0 2px var(--acc),var(--e2,0 2px 8px rgb(0 0 0/.3));animation:none;overflow:visible}.lb.dot::after{left:-24px;top:-24px;width:48px;height:48px}
+.lb.dot.on span{background:var(--acc);color:var(--onacc);box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--acc)}.lb.dot.far span{opacity:.42}.lb.hot.soft span{background:var(--glass);color:var(--ink)}.lb.hot.soft i{background:var(--card);box-shadow:0 0 0 1.5px var(--ink)}.lb.hot.soft{pointer-events:none}.lb.bare span{display:none}

@@ -10,6 +10,8 @@ const Results=(app)=>{ const {esc,RN,prog,ico,page}=app, KEEP=200, DAY=864e5;
   function add(rec,item){ rec.items.push(item); const {id,...r}=rec; Store.put('quiz-'+id,{...r,items:[...r.items]}); if(rec.items.length===1) all().slice(KEEP).forEach(o=>Store.drop(o.key)); }
   // Weak spots: whatever was wrong the last time it was asked.
   function weak(){ const last=new Map(); for(const r of all().reverse()) for(const i of r.items){ const k=(r.mode==='mc'?'c ':'s ')+i.k, o=last.get(k); last.set(k,{...i,mc:r.mode==='mc',miss:(o?.miss||0)+(i.ok?0:1)}); } return [...last.values()].filter(i=>!i.ok).sort((a,b)=>b.miss-a.miss); }
+  // When each thing was last asked, counted in questions, and whether it was right.
+  function asked(mc){ const m=new Map(); let n=0; for(const r of all()) if((r.mode==='mc')===mc) for(const i of [...r.items].reverse()){ if(!m.has(i.k)) m.set(i.k,{ago:n,ok:i.ok}); n++; } return m; }
   const when=t=>{ const d=new Date(t), n=Math.round((new Date().setHours(0,0,0,0)-new Date(t).setHours(0,0,0,0))/DAY); return (n===0?'Today':n===1?'Yesterday':d.toLocaleDateString(undefined,{day:'numeric',month:'short',...(d.getFullYear()!==new Date().getFullYear()&&{year:'numeric'})}))+', '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}); };
   const what=r=>[r.redo?'Missed ones':r.region?RN[r.region]:'All regions',r.type?kind(r.type).toLowerCase():''].filter(Boolean).join(', ');
   const group=(items,f)=>{ const m=new Map(); for(const i of items){ const k=f(i); if(!k) continue; const g=m.get(k)||m.set(k,{k,ok:0,n:0}).get(k); g.n++; if(i.ok) g.ok++; } return [...m.values()].sort((a,b)=>a.ok/a.n-b.ok/b.n||b.n-a.n); };
@@ -38,5 +40,5 @@ const Results=(app)=>{ const {esc,RN,prog,ico,page}=app, KEEP=200, DAY=864e5;
     ${it.length?`<section class="sect"><h2>Last 30 days</h2><p class="soft">${month.length} ${month.length===1?'quiz':'quizzes'}, ${it.length} ${it.length===1?'question':'questions'}, ${pc(ok,it.length)}% correct.${reg.length>1?` Weakest region: ${(RN[reg[0].k]||reg[0].k).toLowerCase()}, ${reg[0].ok} of ${reg[0].n}.`:''}</p></section>`:''}
     <div class="row"><a class="btn" href="#stats">See your stats</a></div>
     <section class="sect"><h2>All quizzes <small>${l.length}</small></h2><ul class="list past">${show.map(r=>`<li><a href="#q-${r.key.slice(5)}"><strong>${MODE[r.mode]||'Quiz'}</strong><span>${esc(what(r))}</span><small>${when(r.t0)}</small><b>${right(r)} of ${r.items.length}</b>${prog(right(r),r.items.length,'Score')}</a></li>`).join('')}</ul>${l.length>show.length?`<button data-act="allquiz">Show all ${l.length}</button>`:''}</section>`; }
-  return {group,rows,kind,pc,KEEP,start,add,get,all,weak,view,history,MODE};
+  return {asked,group,rows,kind,pc,KEEP,start,add,get,all,weak,view,history,MODE};
 };
