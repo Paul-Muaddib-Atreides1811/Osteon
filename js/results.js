@@ -2,7 +2,7 @@
 // One record per quiz, "quiz-<id>": {mode,region,type,total,t0,items:[{k,n,ok,hint,s,r,ty,a,c,id}]}
 //   k: what was asked (entry, landmark or card)   s: seconds   a: what was answered   c: the right answer, when it is not the name
 const Results=(app)=>{ const {esc,RN,prog,ico,page}=app, KEEP=200, DAY=864e5;
-  const MODE={find:'Find it in 3D',name:'Name it in 3D',mc:'Multiple choice'}, KIND={muscle:'Muscles',nerve:'Nerves',vessel:'Vessels',ligament:'Ligaments',bone:'Bones',landmark:'Bony landmarks'};
+  const MODE={find:'Find it in 3D',name:'Name it in 3D',mc:'Multiple choice'}, KIND={muscle:'Muscles',nerve:'Nerves',vessel:'Vessels',ligament:'Ligaments and joints',bone:'Bones',fascia:'Fascia, bursae, sheaths',landmark:'Bony landmarks'};
   const kind=t=>KIND[t]||TYPES[t]?.plural||'Other', pc=(a,b)=>b?Math.round(a/b*100):0, right=r=>r.items.filter(i=>i.ok).length;
   const all=()=>Store.all('quiz').filter(r=>Array.isArray(r.items)&&r.items.length).sort((a,b)=>b.t0-a.t0);
   const get=id=>{ const r=Store.get('quiz-'+id); return r&&Array.isArray(r.items)?{...r,key:'quiz-'+id}:null; };
@@ -28,7 +28,7 @@ const Results=(app)=>{ const {esc,RN,prog,ico,page}=app, KEEP=200, DAY=864e5;
     <header class="result"><div class="big"><b>${ok}</b><span>of ${n} correct</span></div><div><h1>${MODE[r.mode]}</h1><p class="soft">${esc(what(r))}. ${when(r.t0)}</p>${n<r.total?`<p class="soft">Stopped early: ${n} of ${r.total} answered.</p>`:''}</div></header>
     <dl class="stats"><div><dt>Score</dt><dd>${pc(ok,n)}%</dd></div><div><dt>Since last time</dt><dd>${diff==null?'First one':diff?`${diff>0?'Up':'Down'} ${Math.abs(diff)} points`:'The same'}</dd></div><div><dt>Per question</dt><dd>${secs?secs+' s':'Under 1 s'}</dd></div>${mc?'':`<div><dt>${r.mode==='name'?'Graded by':'Hints used'}</dt><dd>${r.mode==='name'?'You':hints}</dd></div>`}</dl>
     <div class="row">${miss.length?`<button class="go" data-act="redo" data-id="${id}">Try the ${miss.length} missed again</button>`:''}<button${miss.length?'':' class="go"'} data-act="again" data-id="${id}">Same quiz, new questions</button><a class="btn" href="#quiz">Choose another</a></div>
-    ${miss.length?`<section class="sect"><h2>Missed <small>${miss.length}</small></h2><ul class="list marks">${miss.map(i=>line(i,mc)).join('')}</ul>${miss.some(i=>i.r&&i.ty!=='landmark')?`<p class="soft small">${miss.some(i=>i.ty==='landmark')?'These are back in today\'s review, except bony landmarks, which have no card.':'These are back in today\'s review.'}</p>`:''}</section>`:'<p class="note">Nothing missed.</p>'}
+    ${miss.length?`<section class="sect"><h2>Missed <small>${miss.length}</small></h2><ul class="list marks">${miss.map(i=>line(i,mc)).join('')}</ul>${miss.some(i=>i.id)?`<p class="soft small">${miss.some(i=>!i.id)?'The ones that have a study card are back in today\'s review.':'These are back in today\'s review.'}</p>`:''}</section>`:'<p class="note">Nothing missed.</p>'}
     ${n>ok||!miss.length?`${ok?`<section class="sect"><h2>Correct <small>${ok}</small></h2><ul class="list marks">${r.items.filter(i=>i.ok).map(i=>line(i,mc)).join('')}</ul></section>`:''}`:''}
     ${byR.length>1?`<section class="sect"><h2>By region</h2>${rows(byR,k=>RN[k]||k)}</section>`:''}${byT.length>1?`<section class="sect"><h2>By type</h2>${rows(byT,kind)}</section>`:''}
     <div class="row"><button data-act="delquiz" data-id="${id}">Delete this result</button></div></div>`; }
