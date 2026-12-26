@@ -11,3 +11,5 @@
 3D models: Z-Anatomy (CC BY-SA 4.0), derived from BodyParts3D, © The Database Center for Life Science (CC BY-SA 2.1 Japan). They were cut down, mirrored, simplified, recoloured and partly renamed. The files in `models/` are shared under CC BY-SA 4.0. three.js (MIT), pdf.js (Apache 2.0) and Geist (OFL) keep their own licences, included beside the files.
 
 For study only. It does not replace clinical judgement or local protocols.
+
+The source, build script and checks are on the `source` branch. This branch is the built app.

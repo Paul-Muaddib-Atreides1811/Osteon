@@ -191,8 +191,8 @@ const Explore = app => {
   // Only the skeleton and those structures are drawn, all solid, seen from the side where the answer shows.
   const PART=[[/iliac crest/i,/iliac tubercle|iliac spine/i],[/linea aspera/i,/supracondylar line/i],[/trochlear notch/i,/coronoid process|^olecranon$/i],[/spine of scapula/i,/acromi|deltoid tubercle/i],[/iliac fossa/i,/arcuate/i]], same=(a,b)=>a===b||Ask.within(a,b)||PART.some(([p,q])=>p.test(a)&&q.test(b)||p.test(b)&&q.test(a)), away=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);
   function around(q){ if(q.mark){ const k=q.mark; return Link.marks.filter(m=>m!==k&&ASK(m)&&!same(V.plain(m.n),V.plain(k.n))&&(!k.s||m.p[0]<1)).map(m=>[away(m.p,k.p)+(m.on===k.on?0:12),{n:V.plain(m.n),p:m.p,on:m.on}]).filter(a=>a[0]<60).sort((a,b)=>a[0]-b[0]).map(a=>a[1]).slice(0,30); }
-    const box=m=>[0,1,2].map(i=>(m.b[i]+m.b[i+3])/2), own=new Set(q.m.map(m=>m.n)), C=q.m.map(box); const ty=kindOf(q), mine=q.n.toLowerCase(), vein=o=>/vein|venous|vena/i.test(o.n), of=(a,b)=>a.includes(' of '+b)||a.includes(' of the '+b);
-    const list=pool('',ty).filter(o=>!o.m.some(m=>own.has(m.n))&&!of(o.n.toLowerCase(),mine)&&!of(mine,o.n.toLowerCase()));
+    const box=m=>[0,1,2].map(i=>(m.b[i]+m.b[i+3])/2), own=new Set(q.m.map(m=>m.n)), C=q.m.map(box); const ty=kindOf(q), vein=o=>/vein|venous|vena/i.test(o.n);
+    const list=pool('',ty).filter(o=>!o.m.some(m=>own.has(m.n))&&!same(o.n,q.n));
     return list.map(o=>[Math.min(...o.m.map(m=>Math.min(...C.map(c=>away(box(m),c)))))+(ty==='vessel'&&vein(o)!==vein(q)?15:0),{n:o.n,ms:o.m}]).sort((a,b)=>a[0]-b[0]).slice(0,18).map(a=>a[1]); }
   const lower=n=>/^[A-Z][A-Z\d]/.test(n)?n:n[0].toLowerCase()+n.slice(1);
   const LINEUP={min:12,pad:1.5}, VIEWS=['front','back','side','inside','top','under'];
@@ -334,5 +334,5 @@ const Explore = app => {
   document.addEventListener('pointermove',e=>{ if(pull?.id!==e.pointerId) return; const max=$('#x').clientHeight-64; Object.assign(pull.s.style,{height:Math.max(64,Math.min(max,pull.h+pull.y-e.clientY))+'px',maxHeight:'none'}); });
   const drop=e=>{ if(pull?.id!==e.pointerId) return; const d=e.type==='pointercancel'?0:pull.y-e.clientY, s=pull.s; pull=null; s.style.height=s.style.maxHeight=''; if(Math.abs(d)<24) return; const eat=c=>{ c.stopPropagation(); c.preventDefault(); }; document.addEventListener('click',eat,{capture:true,once:true}); setTimeout(()=>document.removeEventListener('click',eat,true),80); if(d>0) x.closed?x.closed=false:x.tall=true; else x.tall?x.tall=false:x.closed=true; const at=s.scrollTop; sheet(); s.scrollTop=at; };
   document.addEventListener('pointerup',drop); document.addEventListener('pointercancel',drop);
-  return {html,open,stage,actions,quiz,x,settle,answer,check,hint,leave,kindOf,regOf,qview,look:v=>V.look(v),zoom:f=>V.zoom(f),next(){ x.q.i++; },find,results};
+  return {html,open,stage,actions,quiz,keys:()=>new Set(pool('','').map(keyOf)),x,settle,answer,check,hint,leave,kindOf,regOf,qview,look:v=>V.look(v),zoom:f=>V.zoom(f),next(){ x.q.i++; },find,results};
 };

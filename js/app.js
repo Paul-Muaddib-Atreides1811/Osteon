@@ -229,7 +229,7 @@ function park(){ const Q=X.x.q; if(!Q) return; if(Q.done){ Q.i++; Q.shown=false;
 const finish=rec=>{ ui.quiz=ui.hold=null; X.leave(); rec?.items.length?to('q-'+rec.id):location.hash==='#quiz'?draw():to('quiz'); };
 const begin3=(region,type,mode,n,keys)=>{ if(!X.quiz(region,type,mode,n,keys)) return false; ui.quiz=ui.hold=null; const Q=X.x.q; Q.rec=Log.start({mode,region,type,total:Q.items.length,...(keys&&{redo:1})}); route==='quiz'&&location.hash==='#quiz'?draw():to('quiz'); return true; };
 const beginMc=(region,type,n,ids)=>{ const items=makeQuiz(region,type,n,ids); if(!items.length) return false; X.leave(); ui.hold=null; ui.quiz={i:0,items,t0:Date.now(),rec:Log.start({mode:'mc',region,type,total:items.length,...(ids&&{redo:1})})}; route==='quiz'?draw():to('quiz'); main.scrollTop=0; return true; };
-const Log=Results({esc,RN,prog,ico,IC,page,empty,has:id=>E.has(id)}), Marks=Stats({esc,RN,ico,IC,page,empty,has:id=>E.has(id)},Log);
+const Log=Results({esc,RN,prog,ico,IC,page,empty,has:id=>E.has(id),asks:()=>{ const k=X.keys(); return i=>i.mc?C.has(i.k):k.has(i.k); }}), Marks=Stats({esc,RN,ico,IC,page,empty,has:id=>E.has(id)},Log);
 const X=Explore({$,esc,E:()=>E,RN,rich,fields:e=>fieldsHtml(e),isOwn,srs,shuffle,seen,recent,to:h=>to(h),route:()=>route,quiz3:r=>acts.quiz3({dataset:{r}}),redrawQuiz:redrawAsk,asked:mc=>Log.asked(mc),score:(id,g)=>Store.put('srs-'+id,grade(srs(id),g)),answered:i=>Log.add(X.x.q.rec,i)});
 const acts={
   ...X.actions,

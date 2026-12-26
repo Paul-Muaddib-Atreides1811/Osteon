@@ -8,8 +8,8 @@ const Results=(app)=>{ const {esc,RN,prog,ico,page}=app, KEEP=200, DAY=864e5;
   const get=id=>{ const r=Store.get('quiz-'+id); return r&&Array.isArray(r.items)?{...r,key:'quiz-'+id}:null; };
   const start=o=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),kind:'quiz',t0:Date.now(),items:[],...o});
   function add(rec,item){ rec.items.push(item); const {id,...r}=rec; Store.put('quiz-'+id,{...r,items:[...r.items]}); if(rec.items.length===1) all().slice(KEEP).forEach(o=>Store.drop(o.key)); }
-  // Weak spots: whatever was wrong the last time it was asked.
-  function weak(){ const last=new Map(); for(const r of all().reverse()) for(const i of r.items){ const k=(r.mode==='mc'?'c ':'s ')+i.k, o=last.get(k); last.set(k,{...i,mc:r.mode==='mc',miss:(o?.miss||0)+(i.ok?0:1)}); } return [...last.values()].filter(i=>!i.ok).sort((a,b)=>b.miss-a.miss); }
+  // Weak spots: whatever was wrong the last time it was asked, as long as it can still be asked.
+  function weak(){ const last=new Map(), asks=app.asks(); for(const r of all().reverse()) for(const i of r.items){ const k=(r.mode==='mc'?'c ':'s ')+i.k, o=last.get(k); last.set(k,{...i,mc:r.mode==='mc',miss:(o?.miss||0)+(i.ok?0:1)}); } return [...last.values()].filter(i=>!i.ok&&asks(i)).sort((a,b)=>b.miss-a.miss); }
   // When each thing was last asked, counted in questions, and whether it was right.
   function asked(mc){ const m=new Map(); let n=0; for(const r of all()) if((r.mode==='mc')===mc) for(const i of [...r.items].reverse()){ if(!m.has(i.k)) m.set(i.k,{ago:n,ok:i.ok}); n++; } return m; }
   const when=t=>{ const d=new Date(t), n=Math.round((new Date().setHours(0,0,0,0)-new Date(t).setHours(0,0,0,0))/DAY); return (n===0?'Today':n===1?'Yesterday':d.toLocaleDateString(undefined,{day:'numeric',month:'short',...(d.getFullYear()!==new Date().getFullYear()&&{year:'numeric'})}))+', '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}); };
