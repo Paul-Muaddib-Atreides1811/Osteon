@@ -99,6 +99,7 @@ const views={
     const at=new Map(), hit=[...E.values()].filter(e=>(!f.region||e.region===f.region)&&(cases?e.type==='approach':!f.type||e.type===f.type)&&(!f.sub||subsOf(e).includes(f.sub))&&(!q.length||(at.set(e.id,Relate.score(e,E,q)),at.get(e.id)>=0)));
     if(q.length) hit.sort((a,b)=>at.get(a.id)-at.get(b.id));
     const groups=(cases?REGIONS.map(([k,n])=>[n,hit.filter(e=>e.region===k)]):Object.entries(TYPES).map(([k,d])=>[d.plural,hit.filter(e=>e.type===k)])).filter(g=>g[1].length);
+    if(q.length) groups.sort((a,b)=>at.get(a[1][0].id)-at.get(b[1][0].id));
     return groups.map(([n,es])=>`<section><h2>${cases?'':dot(es[0].type)}${n} <small>${es.length}</small></h2><ul class="list">${es.map(e=>`<li><a href="#e-${e.id}"${e.id===arg?' aria-current="true"':''}><strong>${esc(e.name)}</strong><span>${at.get(e.id)>=4?'Related to your search':esc(cases?e.use:sub(e))}</span></a></li>`).join('')}</ul></section>`).join('')||empty('find','Nothing matches','Try a shorter word, clear the filters, or add the entry yourself.','<button data-act="clearf">Clear filters</button><a class="btn" href="#add">Add entry</a>')},
   split(){
     const f=ui.filter, cases=ui.mode==='cases';
@@ -111,7 +112,7 @@ const views={
     const T=TYPES[e.type], ap=e.type==='approach', chk=Store.get('chk-'+id), see=arr(e.see).map(i=>E.get(i)).filter(Boolean);
     const L=arr(e.layers), cols=['#d9ab8c','#e2c9a4','#c9836f','#b25a4c','#a8453b','#b98d7a','#d6c7ab','#e9dcc3'];
     const onPlates=[...P.values()].filter(p=>p.labels.some(l=>(l.t||'').toLowerCase().includes(e.name.toLowerCase())));
-    return `<article class="wrap narrow article"><div class="ahead col"><a class="back" href="#${ui.mode}">${ico(IC.back)}Library</a><div><p class="soft">${T.label}, <a href="#r-${e.region}">${RN[e.region].toLowerCase()}</a>${e.mine?', your version':''}</p><h1>${esc(e.name)}</h1><p class="subs">${subsOf(e).map(k=>`<a href="#s-${k}">${SUBS[k]}</a>`).join('')}</p></div>
+    return `<article class="wrap narrow article"><div class="ahead col"><a class="back" href="#${ui.mode}">${ico(IC.back)}Library</a><div><p class="soft">${T.label}, <a href="#r-${e.region}">${RN[e.region].toLowerCase()}</a>${e.mine?', your version':''}</p><h1>${esc(e.name)}</h1>${subsOf(e).length?`${subsOf(e).length?`<p class="subs">${subsOf(e).map(k=>`<a href="#s-${k}">${SUBS[k]}</a>`).join('')}</p>`:''}`:''}</div>
     <div class="row">${ap&&L.length?`<button class="go" data-act="xwalk" data-id="${id}">Walk through in 3D</button>`:`<button class="go" data-act="xentry" data-id="${id}">Show in 3D</button>`}<button data-act="drill" data-id="${id}">Drill ${ap?'this case':'these cards'}</button></div></div><div class="col">
     ${fieldsHtml(e,f=>ap&&(f==='layers'||f==='danger'))}
     ${ap&&L.length?`<section><h2>Skin to bone</h2><ol class="layers">${L.map((x,i)=>`<li style="--c:${cols[Math.round(i/Math.max(1,L.length-1)*(cols.length-1))]}"><span>${rich(x)}</span></li>`).join('')}</ol></section>`:''}
@@ -179,9 +180,10 @@ const ui={mode:'atlas',filter:{q:'',region:'',type:''},review:null,quiz:null,for
 function parse(){
   const h=location.hash.slice(1)||'explore';
   if(h==='explore') return ['explore','']; if(h.startsWith('x-')) return ['explore',h.slice(2)]; if(h.startsWith('w-')) return ['explore',h];
-  if(h.startsWith('r-')&&RN[h.slice(2)]){ ui.filter={q:'',region:h.slice(2),type:''}; if(route!=='split') ui.mode='atlas'; return ['split','']; }
-  if(h.startsWith('s-')&&SUBS[h.slice(2)]){ ui.filter={q:'',region:'',type:'',sub:h.slice(2)}; ui.mode='atlas'; return ['split','']; }
-  if(h==='atlas'||h==='cases'){ if(ui.mode!==h) ui.filter={q:'',region:'',type:''}; ui.mode=h; return ['split','']; }
+  // Coming back to the same list keeps the search; a tap on its link starts it afresh (see the click handler).
+  const k=h.slice(2), reg=h.startsWith('r-')&&RN[k], sub=h.startsWith('s-')&&SUBS[k];
+  if(reg||sub){ if(ui.list!==h) ui.filter={q:'',region:reg?k:'',type:'',sub:sub?k:''}; ui.list=h; if(sub||route!=='split') ui.mode='atlas'; return ['split','']; }
+  if(h==='atlas'||h==='cases'){ if(ui.mode!==h){ ui.filter={q:'',region:'',type:''}; ui.list=''; } ui.mode=h; return ['split','']; }
   if(h.startsWith('e-')){ if(route!=='split') ui.mode=E.get(h.slice(2))?.type==='approach'?'cases':'atlas'; return ['split',h.slice(2)]; }
   if(h.startsWith('pe-')) return ['plateEdit',h.slice(3)];
   if(h.startsWith('q-')) return ['result',h.slice(2)];
@@ -276,7 +278,7 @@ const acts={
   async usepage(b){ await work(b,()=>Plates.fromPdf(ui.page,$('#preg').value)); },
   async copy(b){ try{ await navigator.clipboard.writeText(Store.dump()); b.textContent='Copied'; }catch{ $('#paste').value=Store.dump(); $('#paste').select(); say('Copying was blocked. The backup is in the box: copy it from there.'); } }
 };
-document.addEventListener('click',ev=>{ const b=ev.target.closest('[data-act]'); if(b) acts[b.dataset.act](b); });
+document.addEventListener('click',ev=>{ if(ev.target.closest('a[href^="#r-"],a[href^="#s-"]')) ui.list=''; const b=ev.target.closest('[data-act]'); if(b) acts[b.dataset.act](b); });
 document.addEventListener('keydown',ev=>{
   const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName);
   if(ev.key==='/'&&!typing){ ev.preventDefault(); if(route!=='split'&&route!=='explore') to('explore'); setTimeout(()=>($('#xq')||$('#q'))?.focus(),60); return; }
