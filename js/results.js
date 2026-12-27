@@ -15,7 +15,7 @@ const Results=(app)=>{ const {esc,RN,prog,ico,page}=app, KEEP=200, DAY=864e5;
   // Weak spots: whatever was wrong, or a guess, the last time it was asked, as long as it can still be asked.
   // A question about one step of an approach has its own key, card>step.
   const ask=i=>i.st?i.k+'>'+i.st:i.k, key=(r,i)=>(r.mode==='mc'?'c ':'s ')+ask(i);
-  function weak(){ const last=new Map(), asks=app.asks(); for(const r of all().reverse()) for(const i of r.items){ const k=key(r,i), o=last.get(k); if(i.st) last.delete('c '+i.k); last.set(k,{...i,mc:r.mode==='mc',miss:(o?.miss||0)+(i.ok?0:1)}); } return [...last.values()].filter(i=>(!i.ok||i.g)&&asks(i)).sort((a,b)=>b.miss-a.miss); }
+  function weak(){ const last=new Map(), asks=app.asks(); for(const r of all().reverse()) for(const i of r.items){ const k=key(r,i), o=last.get(k); if(i.st&&i.st[0]!=='~') last.delete('c '+i.k); last.set(k,{...i,mc:r.mode==='mc',miss:(o?.miss||0)+(i.ok?0:1)}); } return [...last.values()].filter(i=>(!i.ok||i.g)&&asks(i)).sort((a,b)=>b.miss-a.miss); }
   // When each thing was last asked, counted in questions, and whether it was right.
   function asked(mc){ const m=new Map(); let n=0; for(const r of all()) if((r.mode==='mc')===mc) for(const i of [...r.items].reverse()){ const k=ask(i); if(!m.has(k)) m.set(k,{ago:n,ok:i.ok}); n++; } return m; }
   const when=t=>{ const d=new Date(t), n=Math.round((new Date().setHours(0,0,0,0)-new Date(t).setHours(0,0,0,0))/DAY); return (n===0?'Today':n===1?'Yesterday':d.toLocaleDateString(undefined,{day:'numeric',month:'short',...(d.getFullYear()!==new Date().getFullYear()&&{year:'numeric'})}))+', '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}); };
