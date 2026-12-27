@@ -20,6 +20,7 @@ Personal study app for surgical anatomy. Plain HTML, CSS and JavaScript, no fram
 | `data/db.js` | Other names, class, blood supply, variations, subspecialties and later entries, each with its source |
 | `data/practice.js` | Clinical anatomy: mechanism, assessment and imaging of injuries, purpose and limits of tests, what is lost with a nerve or vessel, the imaging entries, and the studies behind the figures |
 | `data/approach.js` | Surgical approaches: the learning fields, 13 later approaches, the structures on each side of the way in, sources |
+| `data/pictures.js`, `images/` | Films and scans from open-access papers, each with its caption, authors, DOI and licence |
 | `js/relate.js` | Works out relationships from the entries' own text, and ranks search |
 | `models/*` | 3D geometry, built by `tools/build-models.mjs` and packed by `tools/pack-models.mjs`. `js/mesh.js` reads it |
 | `tools/check-links.js` | Reports text that names no part of the model |
@@ -38,5 +39,7 @@ Personal study app for surgical anatomy. Plain HTML, CSS and JavaScript, no fram
 The text is written mainly from Netter's Concise Orthopaedic Anatomy, 2nd edition, with printed page numbers. Surgical approaches come mainly from Campbell's Operative Orthopaedics, 14th edition. Other sources are named in the entry and on the Sources page. No book pages are included.
 
 The files in `models/` derive from BodyParts3D (The Database Center for Life Science, CC BY-SA 2.1 Japan) and Z-Anatomy (CC BY-SA 4.0). They were cut down, mirrored, simplified, recoloured and partly renamed, and are shared under CC BY-SA 4.0.
+
+The pictures in `images/` come from articles in the PubMed Central open-access collection (US National Library of Medicine, which does not endorse this app). Each keeps the licence of its article, written in `data/pictures.js`; only licences that allow sharing changed copies are used, some for non-commercial use only.
 
 The live app is `dist/web`, made by `python3 tools/build-web.py` and copied to the `main` branch. Before a release, run `node tools/check.js`, `node tools/check-save.js`, `node tools/check-learn.js`, `node tools/check-approach.js`, `node tools/check-library.js` and `node tools/check-quiz.js`.

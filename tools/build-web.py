@@ -3,7 +3,7 @@ import hashlib, json, re, shutil
 from pathlib import Path
 R=Path(__file__).resolve().parent.parent; O=R/'dist/web'
 shutil.rmtree(O,ignore_errors=True); O.mkdir(parents=True)
-for d in ('css','js','data','models'): shutil.copytree(R/d,O/d)
+for d in ('css','js','data','images','models'): shutil.copytree(R/d,O/d)
 for d in ('vendor','fonts','icons'): shutil.copytree(R/'web'/d,O/d)
 shutil.copy(R/'index.html',O/'index.html'); shutil.copy(R/'web/README.md',O/'README.md')
 def sub(f,*pairs):

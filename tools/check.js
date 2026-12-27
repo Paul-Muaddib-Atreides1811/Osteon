@@ -1,6 +1,6 @@
 // node tools/check.js [report.md]  Validates the database, and writes the full report when given a file name.
 const fs=require('fs'),path=require('path'),root=path.join(__dirname,'..'),rd=f=>fs.readFileSync(path.join(root,f),'utf8');
-const {BASE,TYPES,REGIONS,SITES,siteOf,CORRIDOR,HEAD,TAIL,SUBS,subsOf,SCENES,SAME,Link,Groups,Relate,grade,slips,hard,today,Quest,TOPICS}=require('./load')('BASE,TYPES,REGIONS,SITES,siteOf,CORRIDOR,HEAD,TAIL,SUBS,subsOf,SCENES,SAME,Link,Groups,Relate,grade,slips,hard,today,Quest,TOPICS');
+const {BASE,TYPES,REGIONS,SITES,siteOf,CORRIDOR,HEAD,TAIL,SUBS,subsOf,SCENES,SAME,Link,Groups,Relate,grade,slips,hard,today,Quest,TOPICS,PICTURES}=require('./load')('BASE,TYPES,REGIONS,SITES,siteOf,CORRIDOR,HEAD,TAIL,SUBS,subsOf,SCENES,SAME,Link,Groups,Relate,grade,slips,hard,today,Quest,TOPICS,PICTURES');
 const bad={'Missing required fields':[],'Duplicate records':[],'Invalid records':[],'Invalid relationships':[],'Broken model references':[],'Invalid classifications':[],'Changed identifiers':[]}, say=(k,t)=>bad[k].push(t);
 const has=v=>Array.isArray(v)?v.length:v, E=new Map(), names=new Map(), R=new Set(REGIONS.map(r=>r[0]));
 for(const e of BASE){ const F=TYPES[e.type].fields;
@@ -59,6 +59,10 @@ for(const c of CC.values()){ const d=TYPES[c.e.type].fields[c.f]; if(!d.quiz) co
 const pairs=Q.pairs(E,CC); for(const p of pairs){ const q=Q.link(p,E); if(!q) continue; made.links=(made.links||0)+1; fair(q,'answers'); const tied=new Set([...G.get(p.e.id).values()].flatMap(m=>[...m.keys()])); if(q.opts[q.ans]!==p.r.name||q.from.some((i,k)=>k!==q.ans&&tied.has(i))) say('Invalid relationships',`question ${p.st} offers a second right answer`); }
 for(const [a,b] of [['space-greater-sciatic-foramen','nerve-pudendal-nerve'],['space-leg-compartments','muscle-flexor-digitorum-longus'],['space-quadrangular-space','vessel-axillary-artery']]) if(pairs.some(p=>p.e.id===a&&p.r.id===b)) say('Invalid relationships',`${a} must not ask for ${b}`);
 for(const k in TOPICS) if(!(made[k]>=40)) say('Missing required fields',`topic ${k} has ${made[k]||0} questions`);
+
+// Pictures: a real page, a file that is there and used, a named paper, and a licence that allows sharing changed copies.
+const used=new Set(); for(const [id,p] of Object.entries(PICTURES)){ used.add(p[0]); if(!/^(injury|imaging)-/.test(id)||!E.has(id)||!fs.existsSync(path.join(root,'images',p[0]))||!p[3]||!p[4]||!(p[5]>1950)||!/^10\.\d+\/[^\s"<>]+$/.test(p[6])||!/^CC(0| BY| BY-NC| BY-SA| BY-NC-SA) \d\.\d$/.test(p[7])) say('Invalid records','picture of '+id); }
+for(const f of fs.readdirSync(path.join(root,'images'))) if(!used.has(f)) say('Invalid records',`images/${f} is on no page`);
 
 const n={}; BASE.forEach(e=>n[e.type]=(n[e.type]||0)+1); const all=Object.values(bad).flat().length;
 console.log(`${BASE.length} entries, ${cards.size} cards, ${links} relationships, ${compared} compartments compared`,n,'questions',made);

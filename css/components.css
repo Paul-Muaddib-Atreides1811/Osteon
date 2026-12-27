@@ -45,6 +45,8 @@ dl{display:grid;gap:var(--s3)}dt{font-size:var(--t2);color:var(--low)}dd{line-he
 /* What is uncertain looks different from what is settled. */
 .facts>:is(.f-doubt,.f-limits){background:var(--sub)}.facts>dt:is(.f-doubt,.f-limits){color:inherit}
 .refs{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);align-items:center;font-size:var(--t2);color:var(--mid);margin-top:var(--s3)}.refs span{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.refs button{min-height:calc(var(--ctl) - 6px);min-width:var(--ctl);padding:0 var(--s2);font-size:var(--t2);border-radius:var(--r1)}@media(any-pointer:coarse){.refs button{min-height:44px;min-width:46px}}
+/* A real film or scan above the facts */
+.pic{margin:0}.pic img{display:block;max-width:100%;height:auto;max-height:64vh;width:auto;margin-inline:auto;border-radius:var(--r2)}.pic figcaption{margin-top:var(--s2);line-height:1.45}.pic small{display:block;margin-top:4px;font-size:var(--t2);color:var(--low)}
 /* A word in the text that opens a structure in 3D */
 .t3{display:inline;min-height:0;padding:0;border-radius:3px;background:none!important;box-shadow:none;font:inherit;text-align:left;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--acc) 55%,transparent);text-underline-offset:3px;text-decoration-thickness:1px}@media(hover:hover){.t3:hover{color:var(--acc);text-decoration-color:currentColor}}
 b.O,b.I,.O,.I{font-weight:500}.O{color:light-dark(#a82620,#ff938c)!important}.I{color:light-dark(#245a98,#92bff6)!important}b.O+b.I{margin-left:8px}
