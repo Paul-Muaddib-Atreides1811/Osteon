@@ -52,6 +52,6 @@ const Quest=({shuffle,low})=>{
     const far=f==='danger'||f==='risk', fair=x=>!tied.has(x.id)&&!UNFAIR.test(e.name+' '+x.name)&&LIMB(x.region)===LIMB(home.region)&&(!far||x.region!==e.region&&!shared(x.name,all))&&(far||f==='contents'?!names.some(n=>kin(n,x.name)):f==='nerve'?x.nerve&&!related(text(x,'nerve'),e.name)&&!shared(text(x,'nerve'),e.name):(l=>l.length&&l.every(n=>at.every(m=>Math.abs(n-m)>1)))(levels(x.roots)));
     const o=pickThree(r.name,near(E,{...r,region:f==='contents'?e.region:r.region},fair),x=>x.name,kin); if(!o) return null; o[0].e=r; return item(o,e,{cid:p.cid,st:p.st,q:p.q,src:p.src}); }
   // The topic of a saved answer, from its card and question.
-  const topic=(k,st,C)=>{ if(st) return st[0]==='~'?'links':'surgical'; const c=C.get(k); return c&&TYPES[c.e.type]?.fields[c.f]?.quiz||''; };
+  const topic=(k,st,C)=>{ if(st) return st[0]==='~'?{injury:'clinical',approach:'surgical',portal:'surgical'}[st.slice(1).split('-')[0]]||'links':'surgical'; const c=C.get(k); return c&&TYPES[c.e.type]?.fields[c.f]?.quiz||''; };
   return {card,steps,pairs,link,topic};
 };
