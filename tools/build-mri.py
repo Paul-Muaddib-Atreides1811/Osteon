@@ -13,7 +13,18 @@ LEG=('nii','raw/leg/p8.nii.gz')
 # Lumbar spines with checked outlines and a radiologist's gradings
 SP=lambda n:[(f'sag-{s}',q,'sag',('mha',f'raw/spider/{n}_{s}.mha'),{'lab':f'raw/spider/masks/masks_{n}_{s}.mha','own':1,**SPT[n,s]}) for s,q in (('t2','T2 FS' if n==237 else 'T2'),('t1','T1'))]
 SPT={(237,'t2'):{'t':1.5,'tr':2745.9,'te':80},(237,'t1'):{'t':1.5,'tr':575,'te':8},(174,'t2'):{'t':3,'tr':3804,'te':120},(174,'t1'):{'t':3,'tr':600,'te':13.8},(223,'t2'):{'t':3,'tr':3755.5,'te':120},(223,'t1'):{'t':3,'tr':600,'te':13.8}}
+# Healthy volunteers: knees (both echoes of a 3D DESS scan) and the spine from the skull down to about L2, cropped so that no face is left
+DESS=lambda n,x,echo2:[(f'{s}-dess','DESS',s,('nii',f'raw/qdess/{n}_echo0.nii.gz'),{'box':[*x,0,512,0,512],**o}) for s,o in (('sag',{'own':1}),('cor',{'step':3}),('ax',{'step':3}))]+[('sag-t2','DESS T2','sag',('nii',f'raw/qdess/{n}_echo1.nii.gz'),{'box':[*x,0,512,0,512],'own':1})]*echo2
+WST2,WST1=(('nii',f'raw/ws/unfErssm002-{s}w.nii.gz') for s in ('T2','T1'))
+# Clinical scans without a report that look normal on every slice. The numbers are those of the TotalSegmentator MRI set.
+TS=lambda n,sid,seq,plane,tr,te,t=3,**o:[(sid,seq,plane,('nii',f'raw/ok/{n}.nii.gz'),{'own':1,'tr':tr,'te':te,'t':t,**o})]
 STUDIES={
+ 'knee-3':DESS('S2_w1_SagDESS_bilat_RIGHT',[34,106],1),'knee-4':DESS('S5_w1_SagDESS_bilat_RIGHT',[42,120],0),'knee-5':TS('s0089','cor-t1','T1','cor',696,9.6),
+ 'shoulder-2':TS('s0119','cor-t2fs','T2 FS','cor',3738,71.8),'shoulder-3':TS('s0563','ax-t1fs','T1 FS','ax',630,9.8),'shoulder-4':TS('s0689','sag-t1','T1','sag',440,12,swap=1),
+ 'spine-12':[('sag-t2','T2','sag',WST2,{'own':1,'box':[0,51,85,225,0,520]}),('sag-t1','T1','sag',WST1,{'own':1,'box':[52,124,30,165,0,520]}),('ax-t2','T2','ax',WST2,{'step':2,'box':[0,51,85,225,0,520]}),('ax-t1','T1','ax',WST1,{'step':2,'box':[35,140,30,165,0,520]})],
+ 'spine-13':TS('s0566','sag-t2','T2','sag',3500,106,box=[0,15,30,290,0,384],lab='raw/ok/s0566'),'spine-14':TS('s0586','ax-t2','T2','ax',6590,88,1.5,lab='raw/ok/s0586'),'spine-15':TS('s0100','sag-t2','T2','sag',2800,98,lab='raw/ok/s0100',levels=1),
+ 'ankle-2':TS('s0136','ax-t2','T2','ax',7030,81),'ankle-3':TS('s0134','cor-t1','T1','cor',642,10.1,box=[0,512,3,44,0,512]),
+ 'foot-2':TS('s0098','sag-t1','T1','sag',615,16.1,box=[1,28,0,512,0,512]),
  'knee-1':[('ax','T1','ax',('nrrd','gh/spl/Data/I.nrrd'),{'lab':'gh/spl/Data/seg.nrrd','own':1}),('sag','T1','sag',('nrrd','gh/spl/Data/I.nrrd'),{'lab':'gh/spl/Data/seg.nrrd'}),('cor','T1','cor',('nrrd','gh/spl/Data/I.nrrd'),{'lab':'gh/spl/Data/seg.nrrd'})],
  'knee-2':[('ax-t1','T1','ax',D('raw/knee47/601_*'),{}),('ax-t2fs','T2 FS','ax',D('raw/knee47/501_*'),{})],
  'ankle-1':[(s,'T1',s,LEG,{'box':[156,264,50,232,30,197],**o}) for s,o in (('sag',{}),('cor',{}),('ax',{'own':1}))],
@@ -72,7 +83,12 @@ def from_volume(kind,path,plane,o):
     if kind=='nii':
         import nibabel as nib
         im=nib.as_closest_canonical(nib.load(path)); a=np.asarray(im.dataobj).astype('float32'); A=np.diag([-1,-1,1,1])@im.affine; side=path.replace('.nii.gz','.json'); meta=json.load(open(side)) if os.path.exists(side) else {}
-        ms=lambda k:round(meta[k]*1000,1) if meta.get(k) else None; tec={'tr':ms('RepetitionTime'),'te':ms('EchoTime'),'ti':ms('InversionTime'),'t':meta.get('MagneticFieldStrength')}
+        ms=lambda k:round(meta[k]*1000,1) if meta.get(k) else None; tec={'tr':ms('RepetitionTime'),'te':ms('EchoTime'),'ti':ms('InversionTime'),'t':meta.get('MagneticFieldStrength')} if meta else {k:o.get(k) for k in ('tr','te','t')}
+        if o.get('lab'): L=sum(k*(np.asarray(nib.as_closest_canonical(nib.load(os.path.join(SRC,o['lab']+f'-{s}.nii.gz'))).dataobj)>0).astype('uint8') for s,k in (('vertebrae',110),('intervertebral_discs',134),('spinal_cord',120))); assert L.shape==a.shape and L.max()==134   # their cord outline fills the canal
+        if o.get('levels'):   # number the lowest three discs up from the sacrum
+            from scipy.ndimage import label
+            c,n=label(L==134); up=sorted(range(1,n+1),key=lambda i:np.argwhere(c==i)[:,2].mean())
+            for i,j in enumerate(up): L[c==j]=131+i if i<3 else 134
     elif kind=='mha':
         a,A=mha(path); a=a.astype('float32'); tec={k:o[k] for k in ('tr','te','t')}; l,_=mha(os.path.join(SRC,o['lab'])); assert l.shape==a.shape
         L=np.select([l==100,(l>200)&(l<204),l>200,(l>0)&(l<100)],[120,l-70,130,110]).astype('uint8')   # canal, the three lowest discs by level, the other discs, vertebrae
@@ -81,9 +97,10 @@ def from_volume(kind,path,plane,o):
         a,h=nrrd.read(path); a=a.astype('float32'); A=np.eye(4); A[:3,:3]=np.array(h['space directions'],float).T; A[:3,3]=h['space origin']; tec={}
         if o.get('lab'): L,_=nrrd.read(os.path.join(SRC,o['lab'])); L=np.concatenate([L[:,::-1],np.zeros((*L.shape[:2],a.shape[2]-L.shape[2]),L.dtype)],2)   # the label grid is the scan's grid, turned round front to back (checked against bone edges)
     if o.get('low'): a=a[:,:,:o['low']]   # leaves the head out
-    if o.get('box'): b=o['box']; a=a[b[0]:b[1],b[2]:b[3],b[4]:b[5]]; A=A.copy(); A[:3,3]+=A[:3,:3]@b[::2]
+    if o.get('box'): b=o['box']; a=a[b[0]:b[1],b[2]:b[3],b[4]:b[5]]; L=None if L is None else L[b[0]:b[1],b[2]:b[3],b[4]:b[5]]; A=A.copy(); A[:3,3]+=A[:3,:3]@b[::2]
+    if o.get('swap'): a=a.swapaxes(0,1); A=A[:,[1,0,2,3]]   # a shoulder's own sagittal plane can lie nearer to the body's coronal one
     if o.get('tilt'): a,A=tilted(a,A,o['tilt'])
-    sp=np.linalg.norm(A[:3,:3],axis=0); dirs=(A[:3,:3]/sp).T; ax_of=lambda v:int(np.argmax(np.abs(dirs@v)))
+    sp=np.linalg.norm(A[:3,:3],axis=0); dirs=(A[:3,:3]/sp).T; ax_of=lambda v:int(np.argmax(np.abs(v if kind=='nii' else dirs@v)))   # nibabel has already put those axes in order, also for planes turned by 45 degrees
     k,(u,v)=ax_of(ORDER[plane]),map(ax_of,VIEW[plane]); org=A[:3,3].copy(); lps=[None]*3
     for i,w in ((k,ORDER[plane]),(u,VIEW[plane][0]),(v,VIEW[plane][1])):
         d=dirs[i]
@@ -94,6 +111,7 @@ def from_volume(kind,path,plane,o):
     if L is not None and not o.get('own'): st=max(1,round(1/sn)); q=np.where((L>0).any((1,2)))[0]; pick=np.arange(q[0],q[-1]+1,st); 
     if o.get('mid'): m=a.shape[0]//2; pick=pick[abs(pick-m)<=o['mid']//2]
     if o.get('from'): pick=pick[int(len(pick)*o['from']):]
+    if o.get('step'): pick=pick[::o['step']]
     a=a[pick]; P=org+np.outer(pick*sn,n); L=None if L is None else L[pick]; ps=min(su,sv)
     if abs(su-sv)>1e-3: f=(1,sv/ps,su/ps); a=zoom(a,f,order=1,grid_mode=False); L=None if L is None else zoom(L,f,order=0,grid_mode=False)
     return a,r,c,P,ps,{**{k:v for k,v in tec.items() if v},'th':round(float(sn if o.get('own') else (pick[1]-pick[0])*sn),1)},L
