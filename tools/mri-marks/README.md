@@ -14,3 +14,5 @@ To correct one edge of a knee, shoulder, ankle or foot outline:
 Spine: `dcm2seg.py` writes the scans to `seg/in/`. TotalSpineSeg gives bones, discs, canal and cord in `seg/out2/`, `mr850.py` (TotalSegmentator MRI, Apache 2.0) gives muscles and vessels, `ex.py <name>` adds the marks in `hand/spx.py`. `vg.py` shows a volume with a grid.
 
 Then give the series a new id in `tools/build-mri.py`, because published pictures keep their names, and look at the result with `lo.py`.
+
+Reference knee: its outlines come from the atlas authors. Only the lateral meniscus is ours: change `hand/kn1.py` and run `kn1.py`.

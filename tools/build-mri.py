@@ -25,7 +25,7 @@ STUDIES={
  'ankle-2':TS('s0136','ax-t2','T2','ax',7030,81,hand='anax'),'ankle-3':TS('s0134','cor-t1-named','T1','cor',642,10.1,box=[0,512,3,44,0,512],hand='ancorb'),
  'ankle-4':TS('s0458','sag-pdfs-names2','PD FS','sag',4000,38,hand='ansag'),'ankle-5':TS('s0374','cor-t2-named','T2','cor',3500,76,hand='ancor'),'foot-3':TS('s0513','ax-t1-named','T1','ax',786,17,hand='focor'),
  'foot-2':TS('s0098','sag-t1-named','T1','sag',615,16.1,box=[1,28,0,512,0,512],hand='fosag'),
- 'knee-1':[('ax','T1','ax',('nrrd','gh/spl/Data/I.nrrd'),{'lab':'gh/spl/Data/seg.nrrd','own':1}),('sag','T1','sag',('nrrd','gh/spl/Data/I.nrrd'),{'lab':'gh/spl/Data/seg.nrrd'}),('cor','T1','cor',('nrrd','gh/spl/Data/I.nrrd'),{'lab':'gh/spl/Data/seg.nrrd'})],
+ 'knee-1':[('ax-names2','T1','ax',('nrrd','gh/spl/Data/I.nrrd'),{'lab':'gh/spl/Data/seg.nrrd','redo':('knee-1',81),'own':1}),('sag-names2','T1','sag',('nrrd','gh/spl/Data/I.nrrd'),{'lab':'gh/spl/Data/seg.nrrd','redo':('knee-1',81)}),('cor-names2','T1','cor',('nrrd','gh/spl/Data/I.nrrd'),{'lab':'gh/spl/Data/seg.nrrd','redo':('knee-1',81)})],
  'knee-2':[('ax-t1','T1','ax',D('raw/knee47/601_*'),{}),('ax-t2fs','T2 FS','ax',D('raw/knee47/501_*'),{})],
  'shoulder-1':[('cor-pdfs','PD FS','cor',D('raw/shoulder1/5_*'),{}),('cor-pd','PD','cor',D('raw/shoulder1/6_*'),{}),('sag-t1','T1','sag',D('raw/shoulder1/9_*'),{}),('sag-pdfs','PD FS','sag',D('raw/shoulder1/8_*'),{}),('ax-pdfs','PD FS','ax',D('raw/shoulder1/4_*'),{}),('ax-t1fs','T1 FS','ax',D('raw/shoulder1/10_*'),{})],
  'spine-1':[('sag-t2-names2','T2','sag',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T2w.nii.gz'),{'lv':'spine-1_sag-t2','ex':'spine-1_sag-t1','own':1,'wl':[78,150]}),('sag-t1-names2','T1','sag',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T1w.nii.gz'),{'lv':'spine-1_sag-t2','ex':'spine-1_sag-t1','own':1,'low':190,'mid':90}),('cor-t1-names2','T1','cor',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T1w.nii.gz'),{'lv':'spine-1_sag-t2','ex':'spine-1_sag-t1','low':190,'from':.35}),('ax-t1-names2','T1','ax',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T1w.nii.gz'),{'lv':'spine-1_sag-t2','ex':'spine-1_sag-t1','low':190}),('ax-gre-names2','GRE','ax',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T2star.nii.gz'),{'lv':'spine-1_sag-t2','ex':'spine-1_sag-t1','no':117,'own':1})],
@@ -64,6 +64,21 @@ def mha(path):
     A=np.diag([*fl(H['ElementSpacing'].split()),1]); A[:3,3]=fl(H['Offset'].split())
     return np.frombuffer(zlib.decompress(b[i:]),'<i2').reshape([int(x) for x in H['DimSize'].split()],order='F'),A
 
+def fill(L,m,pick):
+    """Outlines drawn on slices along axis 1, read at m heights: halfway between two slices the edge is halfway too, instead of a step. A thin structure that would vanish on the way keeps the nearer slice."""
+    from scipy.ndimage import distance_transform_edt as edt
+    def maps(k): return {int(v):edt(q)-edt(~q) for v in np.unique(L[:,k]) for q in [L[:,k]==v] if not q.all()}
+    out=np.zeros((len(pick),m,L.shape[2]),L.dtype); D={}
+    for j in range(m):
+        z=j*(L.shape[1]-1)/(m-1); i=min(int(z),L.shape[1]-2); t=z-i; near=L[:,i+(t>=.5)]; D={k:D.get(k) or maps(k) for k in (i,i+1)}; A,B=D[i],D[i+1]
+        if not A or not B or t in (0,1): out[:,j]=near[pick]; continue
+        best=np.full(near.shape,-1e9); o=near.copy()
+        for v in A.keys()&B.keys(): d=(1-t)*A[v]+t*B[v]; q=d>best; o[q]=v; best[q]=d[q]
+        for v in np.unique(near):
+            if v and (o==v).sum()<.6*(near==v).sum(): o[near==v]=v
+        out[:,j]=o[pick]
+    return out
+
 def from_volume(kind,path,plane,o):
     """Cuts one plane out of a 3D volume by reading along its own axes: nothing is invented between the measured points except straight interpolation to square pixels."""
     from scipy.ndimage import zoom
@@ -95,8 +110,8 @@ def from_volume(kind,path,plane,o):
     if o.get('mid'): m=a.shape[0]//2; pick=pick[abs(pick-m)<=o['mid']//2]
     if o.get('from'): pick=pick[int(len(pick)*o['from']):]
     if o.get('step'): pick=pick[::o['step']]
-    a=a[pick]; P=org+np.outer(pick*sn,n); L=None if L is None else L[pick]; ps=min(su,sv)
-    if abs(su-sv)>1e-3: f=(1,sv/ps,su/ps); a=zoom(a,f,order=1,grid_mode=False); L=None if L is None else zoom(L,f,order=0,grid_mode=False)
+    between=L is not None and sv>su+1e-3; L=fill(L,round(a.shape[1]*sv/su),pick) if between else None if L is None else L[pick]; a=a[pick]; P=org+np.outer(pick*sn,n); ps=min(su,sv)
+    if abs(su-sv)>1e-3: f=(1,sv/ps,su/ps); a=zoom(a,f,order=1,grid_mode=False); L=L if L is None or between else zoom(L,f,order=0,grid_mode=False); assert L is None or L.shape==a.shape
     return a,r,c,P,ps,{**{k:v for k,v in tec.items() if v},'th':round(float(sn if o.get('own') else (pick[1]-pick[0])*sn),1)},L
 
 # TotalSpineSeg's numbers to the app's: C1 to T12, L1 to L5, sacrum = 210 to 234, discs from C2-C3 down to L2-L3 = 235 to 254, the three lowest discs, canal and cord as in the other spines.
@@ -131,6 +146,11 @@ def series(job):
     a,r,c,P,ps,tec,L=from_dicom(where,plane) if kind=='dcm' else from_volume(kind,where,plane,o)
     if o.get('hand') or o.get('lv'): L=outlines(o,a,r,c,P,ps)
     if o.get('ex'): X=inspace(f'seg/ex/{o["ex"]}.nii.gz',o,a,r,c,P,ps); L=np.where(L>0,L,X*(X!=o.get('no'))).astype('uint8')   # muscles and vessels, only where no bone, disc or canal is. no: a muscle cut off by the edge of the scan it was marked on
+    if o.get('redo'): X=inspace(f'seg/ex/{o["redo"][0]}.nii.gz',o,a,r,c,P,ps); L=np.where(X>0,X,L*(L!=o['redo'][1])).astype('uint8')   # one structure of the source drawn again
+    if kind=='nrrd':   # crumbs beside a much larger piece of the same structure
+        from scipy.ndimage import label
+        for q in L:
+            for v in np.unique(q)[1:]: t,_=label(q==v); z=np.bincount(t.ravel()); z[0]=0; q[np.isin(t,1+np.flatnonzero((z[1:]<120)&(z[1:]<z.max()*.05)))]=0
     lo,hi=np.percentile(a[::2,::2,::2],(.05,99.95)); g=(np.clip((a-lo)/(hi-lo),0,1)*255).round().astype('uint8')
     # The opening window comes from the middle of the picture, where the joint is.
     n,h,w=g.shape; m=g[n//4:max(n//4+1,n*3//4),h//4:h*3//4,w//4:w*3//4]; x=m[m>8]; wl=np.percentile(x,(1,99.3)); low=max(0,wl[0]*.6)
