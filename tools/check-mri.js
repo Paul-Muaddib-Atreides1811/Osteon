@@ -11,7 +11,10 @@ function data(){ const L=Object.values(MRI_SERIES).flat(), f=(s,x,n)=>path.join(
   ok('slices run right to left, front to back, top to bottom',L.every(x=>{ const d=x.at[x.n-1].map((v,i)=>v-x.at[0][i]), n=cr(x.r,x.c), k=dot(n,d)>0?1:-1, m=main[x.plane]; return n[m]*k*(m===2?-1:1)>0; }));
   ok('shown the usual way round',L.every(x=>x.plane==='sag'?x.r[1]>0&&x.c[2]<0:x.plane==='cor'?x.r[0]>0&&x.c[2]<0:x.r[0]>0&&x.c[1]>0));
   const links=[...MRI.parts.flatMap(p=>[p.entry,...p.cond]),...Object.values(MRI.signs).flat().flatMap(s=>s[2])]; ok('every link names an entry',links.every(i=>ids.has(i)),links.filter(i=>!ids.has(i)));
-  ok('outlined structures exist in the study',MRI.parts.filter(p=>p.lab).every(p=>L.some(x=>x.best?.[p.lab]!=null)));
+  ok('outlined structures exist in the study',MRI.parts.filter(p=>p.lab).every(p=>(MRI.groups[p.lab]||[p.lab]).some(l=>L.some(x=>x.best?.[l]!=null))));
+  { const named=l=>MRI.labels[l]||MRI.parts.some(p=>p.lab==l), sp=MRI.studies.filter(s=>s.kind==='normal'); const bad=L.flatMap(x=>Object.keys(x.best||{})).filter(l=>l>30&&!named(l)); ok('every outline has a name',!bad.length,[...new Set(bad)].join());
+    ok('no two rows of a region share an outline or an id',['knee','shoulder','spine','ankle','foot'].every(r=>{ const P=MRI.parts.filter(p=>p.region===r), l=P.map(p=>p.lab).filter(Boolean); return new Set(l).size===l.length&&new Set(P.map(p=>p.id)).size===P.length; }));
+    const bare=sp.flatMap(s=>MRI_SERIES[s.id].filter(x=>!x.best).map(x=>s.id+' '+x.id)); ok('every series of every normal study has outlines',!bare.length,bare.join()); }
   ok('every region has a normal study, and every part of the spine',['knee','shoulder','ankle','foot'].every(r=>MRI.studies.some(s=>s.region===r&&s.kind==='normal'))&&['c','t','l'].every(k=>MRI.studies.some(s=>s.region==='spine'&&s.kind==='normal'&&s.part?.includes(k))));
   ok('every study is complete',MRI.studies.every(s=>s.about&&s.src&&s.answer.length&&s.limits.length&&MRI.steps[s.region]&&/^OST-/.test(s.pid)&&s.series===undefined&&MRI_SERIES[s.id].every(x=>MRI.seqs[x.seq])));
   ok('all five regions have structures, signs and steps',['knee','shoulder','spine','ankle','foot'].every(r=>MRI.parts.some(p=>p.region===r)&&MRI.signs[r]&&MRI.steps[r])); }

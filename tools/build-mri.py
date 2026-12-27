@@ -8,32 +8,30 @@ from concurrent.futures import ProcessPoolExecutor
 SRC, OUT = sys.argv[1], sys.argv[2]
 # study: [(series id, sequence, plane, kind, where, options)]
 D=lambda p:('dcm',p)
-# One healthy leg from a whole-leg 3D scan. The box is the left ankle or foot in voxels, above it another scan block begins.
-LEG=('nii','raw/leg/p8.nii.gz')
 # Lumbar spines with checked outlines and a radiologist's gradings
 SP=lambda n:[(f'sag-{s}',q,'sag',('mha',f'raw/spider/{n}_{s}.mha'),{'lab':f'raw/spider/masks/masks_{n}_{s}.mha','own':1,**SPT[n,s]}) for s,q in (('t2','T2 FS' if n==237 else 'T2'),('t1','T1'))]
 SPT={(237,'t2'):{'t':1.5,'tr':2745.9,'te':80},(237,'t1'):{'t':1.5,'tr':575,'te':8},(174,'t2'):{'t':3,'tr':3804,'te':120},(174,'t1'):{'t':3,'tr':600,'te':13.8},(223,'t2'):{'t':3,'tr':3755.5,'te':120},(223,'t1'):{'t':3,'tr':600,'te':13.8}}
 # Healthy volunteers: knees (both echoes of a 3D DESS scan) and the spine from the skull down to about L2, cropped so that no face is left
-DESS=lambda n,x,echo2:[(f'{s}-dess','DESS',s,('nii',f'raw/qdess/{n}_echo0.nii.gz'),{'box':[*x,0,512,0,512],**o}) for s,o in (('sag',{'own':1}),('cor',{'step':3}),('ax',{'step':3}))]+[('sag-t2','DESS T2','sag',('nii',f'raw/qdess/{n}_echo1.nii.gz'),{'box':[*x,0,512,0,512],'own':1})]*echo2
+DESS=lambda n,x,echo2,h:[(f'{s}-dess','DESS',s,('nii',f'raw/qdess/{n}_echo0.nii.gz'),{'box':[*x,0,512,0,512],**o}) for s,o in (('sag',{'own':1,'hand':h}),('cor',{'step':3,'lv':h}),('ax',{'step':3,'lv':h}))]+[('sag-t2','DESS T2','sag',('nii',f'raw/qdess/{n}_echo1.nii.gz'),{'box':[*x,0,512,0,512],'own':1,'hand':h})]*echo2
 WST2,WST1=(('nii',f'raw/ws/unfErssm002-{s}w.nii.gz') for s in ('T2','T1'))
 # Clinical scans without a report that look normal on every slice. The numbers are those of the TotalSegmentator MRI set.
 TS=lambda n,sid,seq,plane,tr,te,t=3,**o:[(sid,seq,plane,('nii',f'raw/ok/{n}.nii.gz'),{'own':1,'tr':tr,'te':te,'t':t,**o})]
 STUDIES={
- 'knee-3':DESS('S2_w1_SagDESS_bilat_RIGHT',[34,106],1),'knee-4':DESS('S5_w1_SagDESS_bilat_RIGHT',[42,120],0),'knee-5':TS('s0089','cor-t1','T1','cor',696,9.6),
- 'shoulder-2':TS('s0119','cor-t2fs','T2 FS','cor',3738,71.8),'shoulder-3':TS('s0563','ax-t1fs','T1 FS','ax',630,9.8),'shoulder-4':TS('s0689','sag-t1','T1','sag',440,12,swap=1),
- 'spine-12':[('sag-t2','T2','sag',WST2,{'own':1,'box':[0,51,85,225,0,520]}),('sag-t1','T1','sag',WST1,{'own':1,'box':[52,124,30,165,0,520]}),('ax-t2','T2','ax',WST2,{'step':2,'box':[0,51,85,225,0,520]}),('ax-t1','T1','ax',WST1,{'step':2,'box':[35,140,30,165,0,520]})],
- 'spine-13':TS('s0566','sag-t2','T2','sag',3500,106,box=[0,15,30,290,0,384],lab='raw/ok/s0566'),'spine-14':TS('s0586','ax-t2','T2','ax',6590,88,1.5,lab='raw/ok/s0586'),'spine-15':TS('s0100','sag-t2','T2','sag',2800,98,lab='raw/ok/s0100',levels=1),
- 'ankle-2':TS('s0136','ax-t2','T2','ax',7030,81),'ankle-3':TS('s0134','cor-t1','T1','cor',642,10.1,box=[0,512,3,44,0,512]),
- 'foot-2':TS('s0098','sag-t1','T1','sag',615,16.1,box=[1,28,0,512,0,512]),
+ 'knee-3':DESS('S2_w1_SagDESS_bilat_RIGHT',[34,106],1,'knsag'),'knee-4':DESS('S5_w1_SagDESS_bilat_RIGHT',[42,120],0,'knsag4'),'knee-5':TS('s0089','cor-t1','T1','cor',696,9.6,hand='kncor'),
+ 'shoulder-2':TS('s0119','cor-t2fs','T2 FS','cor',3738,71.8,hand='shcor'),'shoulder-3':TS('s0563','ax-t1fs','T1 FS','ax',630,9.8,hand='shax'),'shoulder-4':TS('s0689','sag-t1','T1','sag',440,12,swap=1,hand='shsag'),
+ 'spine-12':[('sag-t2','T2','sag',WST2,{'own':1,'box':[0,51,85,225,0,520],'lv':'wsT2c'}),('sag-t1','T1','sag',WST1,{'own':1,'box':[52,124,30,165,0,520],'lv':'wsT2c'}),('ax-t2','T2','ax',WST2,{'step':2,'box':[0,51,85,225,0,520],'lv':'wsT2c'}),('ax-t1','T1','ax',WST1,{'step':2,'box':[35,140,30,165,0,520],'lv':'wsT2c'})],
+ 'spine-13':TS('s0566','sag-t2-named','T2','sag',3500,106,box=[0,15,30,290,0,384],lv='s0566'),'spine-14':TS('s0586','ax-t2','T2','ax',6590,88,1.5,lab='raw/ok/s0586'),'spine-15':TS('s0100','sag-t2-named','T2','sag',2800,98,lv='s0100'),
+ 'spine-16':TS('s0587','sag-t1','T1','sag',440,12,1.5,lv='s0587',max=1200),'spine-17':TS('s0484','sag-t2','T2','sag',2800,90,lv='s0484'),'spine-18':TS('s0385','sag-t1','T1','sag',400,11,1.5,lv='s0385'),
+ 'ankle-2':TS('s0136','ax-t2','T2','ax',7030,81,hand='anax'),'ankle-3':TS('s0134','cor-t1','T1','cor',642,10.1,box=[0,512,3,44,0,512],hand='ancorb'),
+ 'ankle-4':TS('s0458','sag-pdfs','PD FS','sag',4000,38,hand='ansag'),'ankle-5':TS('s0374','cor-t2','T2','cor',3500,76,hand='ancor'),'foot-3':TS('s0513','ax-t1','T1','ax',786,17,hand='focor'),
+ 'foot-2':TS('s0098','sag-t1','T1','sag',615,16.1,box=[1,28,0,512,0,512],hand='fosag'),
  'knee-1':[('ax','T1','ax',('nrrd','gh/spl/Data/I.nrrd'),{'lab':'gh/spl/Data/seg.nrrd','own':1}),('sag','T1','sag',('nrrd','gh/spl/Data/I.nrrd'),{'lab':'gh/spl/Data/seg.nrrd'}),('cor','T1','cor',('nrrd','gh/spl/Data/I.nrrd'),{'lab':'gh/spl/Data/seg.nrrd'})],
  'knee-2':[('ax-t1','T1','ax',D('raw/knee47/601_*'),{}),('ax-t2fs','T2 FS','ax',D('raw/knee47/501_*'),{})],
- 'ankle-1':[(s,'T1',s,LEG,{'box':[156,264,50,232,30,197],**o}) for s,o in (('sag',{}),('cor',{}),('ax',{'own':1}))],
- 'foot-1':[(s,'T1',s,LEG,{'box':[156,290,50,350,0,150],'tilt':42}) for s in ('sag','ax','cor')],
  'shoulder-1':[('cor-pdfs','PD FS','cor',D('raw/shoulder1/5_*'),{}),('cor-pd','PD','cor',D('raw/shoulder1/6_*'),{}),('sag-t1','T1','sag',D('raw/shoulder1/9_*'),{}),('sag-pdfs','PD FS','sag',D('raw/shoulder1/8_*'),{}),('ax-pdfs','PD FS','ax',D('raw/shoulder1/4_*'),{}),('ax-t1fs','T1 FS','ax',D('raw/shoulder1/10_*'),{})],
- 'spine-1':[('sag-t2','T2','sag',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T2w.nii.gz'),{'own':1,'wl':[78,150]}),('sag-t1','T1','sag',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T1w.nii.gz'),{'own':1,'low':190,'mid':90}),('cor-t1','T1','cor',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T1w.nii.gz'),{'low':190,'from':.35}),('ax-t1','T1','ax',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T1w.nii.gz'),{'low':190}),('ax-gre','GRE','ax',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T2star.nii.gz'),{'own':1})],
+ 'spine-1':[('sag-t2','T2','sag',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T2w.nii.gz'),{'lv':'spine-1_sag-t2','own':1,'wl':[78,150]}),('sag-t1','T1','sag',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T1w.nii.gz'),{'lv':'spine-1_sag-t2','own':1,'low':190,'mid':90}),('cor-t1','T1','cor',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T1w.nii.gz'),{'lv':'spine-1_sag-t2','low':190,'from':.35}),('ax-t1','T1','ax',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T1w.nii.gz'),{'lv':'spine-1_sag-t2','low':190}),('ax-gre','GRE','ax',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T2star.nii.gz'),{'lv':'spine-1_sag-t2','own':1})],
  'spine-2':[('sag-t2','T2','sag',D('raw/cerv1/201_*'),{}),('sag-t1','T1','sag',D('raw/cerv1/301_*'),{}),('sag-stir','STIR','sag',D('raw/cerv1/401_*'),{}),('ax-t2','T2','ax',D('raw/cerv1/601_*'),{}),('ax-gre','GRE','ax',D('raw/cerv1/501_*'),{})],
  'spine-3':[('sag-t2','T2','sag',D('raw/tcord/17_*'),{}),('sag-t1','T1','sag',D('raw/tcord/18_*'),{}),('sag-stir','STIR','sag',D('raw/tcord/19_*'),{}),('ax-t2','T2','ax',D('raw/tcord/20_*'),{}),('ax-t1','T1','ax',D('raw/tcord/21_*'),{})],
- 'spine-4':[('sag-t2','T2','sag',D('raw/lx/5001_*'),{}),('sag-t1','T1','sag',D('raw/lx/4001_*'),{}),('sag-t2fs','T2 FS','sag',D('raw/lx/8001_*'),{}),('ax-t2','T2','ax',D('raw/lx/6001_*'),{})],
+ 'spine-4':[('sag-t2','T2','sag',D('raw/lx/5001_*'),{'lv':'spine-4_sag-t2'}),('sag-t1','T1','sag',D('raw/lx/4001_*'),{'lv':'spine-4_sag-t2'}),('sag-t2fs','T2 FS','sag',D('raw/lx/8001_*'),{'lv':'spine-4_sag-t2'}),('ax-t2','T2','ax',D('raw/lx/6001_*'),{'lv':'spine-4_ax-t2'})],
  'spine-5':[('sag-t2','T2','sag',D('raw/lslip/2_*'),{}),('sag-t1','T1','sag',D('raw/lslip/3_*'),{}),('sag-stir','STIR','sag',D('raw/lslip/4_*'),{}),('ax-t2','T2','ax',D('raw/lslip/7_*'),{}),('ax-t1','T1','ax',D('raw/lslip/8_*'),{})],
  'spine-6':[('sag-t2','T2','sag',D('raw/l3973/401_*'),{}),('sag-t1','T1','sag',D('raw/l3973/501_*'),{}),('sag-t2fs','T2 FS','sag',D('raw/l3973/801_*'),{}),('ax-t2','T2','ax',D('raw/l3973/601_*'),{})],
  'spine-7':[('sag-t2','T2','sag',D('raw/l6699/601_*'),{}),('sag-t1','T1','sag',D('raw/l6699/201_*'),{}),('sag-t2fs','T2 FS','sag',D('raw/l6699/302_*'),{}),('cor-t2','T2','cor',D('raw/l6699/701_*'),{}),('ax-t2','T2','ax',D('raw/l6699/801_*'),{}),('ax-t1','T1','ax',D('raw/l6699/501_*'),{})],
@@ -66,16 +64,6 @@ def mha(path):
     A=np.diag([*fl(H['ElementSpacing'].split()),1]); A[:3,3]=fl(H['Offset'].split())
     return np.frombuffer(zlib.decompress(b[i:]),'<i2').reshape([int(x) for x in H['DimSize'].split()],order='F'),A
 
-def tilted(a,A,deg):
-    """Turns the volume about the left-right axis so its axes run along and across the metatarsals. A is LPS."""
-    from scipy.ndimage import affine_transform
-    t=np.radians(deg); ps=A[0,0]*np.sign(A[0,0]); B=np.eye(4); B[:3,0]=A[:3,0]; B[:3,1]=[0,-np.cos(t)*ps,-np.sin(t)*ps]; B[:3,2]=[0,-np.sin(t)*ps,np.cos(t)*ps]
-    c=np.array([[A@[0,y,z,1] for y in (0,a.shape[1]-1)] for z in (0,a.shape[2]-1)]).reshape(-1,4); q=(np.linalg.inv(B)@c.T)[:3].T; lo=q.min(0); n=np.ceil(q.max(0)-lo).astype(int)+1; n[0]=a.shape[0]; B[:3,3]=B[:3,:3]@lo
-    M=np.linalg.inv(A)@B; a=affine_transform(a,M[:3,:3],M[:3,3],output_shape=tuple(n),order=1)
-    on=a>a.max()*.15; s=[]   # planes that hold only air are left out
-    for i in range(3): q=np.where(on.sum(tuple(j for j in range(3) if j!=i))>150)[0]; s.append(slice(max(0,q[0]-4),q[-1]+5))
-    B[:3,3]+=B[:3,:3]@[x.start for x in s]; return a[tuple(s)],B
-
 def from_volume(kind,path,plane,o):
     """Cuts one plane out of a 3D volume by reading along its own axes: nothing is invented between the measured points except straight interpolation to square pixels."""
     from scipy.ndimage import zoom
@@ -85,10 +73,6 @@ def from_volume(kind,path,plane,o):
         im=nib.as_closest_canonical(nib.load(path)); a=np.asarray(im.dataobj).astype('float32'); A=np.diag([-1,-1,1,1])@im.affine; side=path.replace('.nii.gz','.json'); meta=json.load(open(side)) if os.path.exists(side) else {}
         ms=lambda k:round(meta[k]*1000,1) if meta.get(k) else None; tec={'tr':ms('RepetitionTime'),'te':ms('EchoTime'),'ti':ms('InversionTime'),'t':meta.get('MagneticFieldStrength')} if meta else {k:o.get(k) for k in ('tr','te','t')}
         if o.get('lab'): L=sum(k*(np.asarray(nib.as_closest_canonical(nib.load(os.path.join(SRC,o['lab']+f'-{s}.nii.gz'))).dataobj)>0).astype('uint8') for s,k in (('vertebrae',110),('intervertebral_discs',134),('spinal_cord',120))); assert L.shape==a.shape and L.max()==134   # their cord outline fills the canal
-        if o.get('levels'):   # number the lowest three discs up from the sacrum
-            from scipy.ndimage import label
-            c,n=label(L==134); up=sorted(range(1,n+1),key=lambda i:np.argwhere(c==i)[:,2].mean())
-            for i,j in enumerate(up): L[c==j]=131+i if i<3 else 134
     elif kind=='mha':
         a,A=mha(path); a=a.astype('float32'); tec={k:o[k] for k in ('tr','te','t')}; l,_=mha(os.path.join(SRC,o['lab'])); assert l.shape==a.shape
         L=np.select([l==100,(l>200)&(l<204),l>200,(l>0)&(l<100)],[120,l-70,130,110]).astype('uint8')   # canal, the three lowest discs by level, the other discs, vertebrae
@@ -99,7 +83,6 @@ def from_volume(kind,path,plane,o):
     if o.get('low'): a=a[:,:,:o['low']]   # leaves the head out
     if o.get('box'): b=o['box']; a=a[b[0]:b[1],b[2]:b[3],b[4]:b[5]]; L=None if L is None else L[b[0]:b[1],b[2]:b[3],b[4]:b[5]]; A=A.copy(); A[:3,3]+=A[:3,:3]@b[::2]
     if o.get('swap'): a=a.swapaxes(0,1); A=A[:,[1,0,2,3]]   # a shoulder's own sagittal plane can lie nearer to the body's coronal one
-    if o.get('tilt'): a,A=tilted(a,A,o['tilt'])
     sp=np.linalg.norm(A[:3,:3],axis=0); dirs=(A[:3,:3]/sp).T; ax_of=lambda v:int(np.argmax(np.abs(v if kind=='nii' else dirs@v)))   # nibabel has already put those axes in order, also for planes turned by 45 degrees
     k,(u,v)=ax_of(ORDER[plane]),map(ax_of,VIEW[plane]); org=A[:3,3].copy(); lps=[None]*3
     for i,w in ((k,ORDER[plane]),(u,VIEW[plane][0]),(v,VIEW[plane][1])):
@@ -116,13 +99,33 @@ def from_volume(kind,path,plane,o):
     if abs(su-sv)>1e-3: f=(1,sv/ps,su/ps); a=zoom(a,f,order=1,grid_mode=False); L=None if L is None else zoom(L,f,order=0,grid_mode=False)
     return a,r,c,P,ps,{**{k:v for k,v in tec.items() if v},'th':round(float(sn if o.get('own') else (pick[1]-pick[0])*sn),1)},L
 
+# TotalSpineSeg's numbers to the app's: C1 to T12, L1 to L5, sacrum = 210 to 234, discs from C2-C3 down to L2-L3 = 235 to 254, the three lowest discs, canal and cord as in the other spines.
+LEVEL=np.zeros(256,'uint8'); LEVEL[[*range(11,18),*range(21,33),*range(41,46),50]]=range(210,235); LEVEL[[*range(63,68),*range(71,83),91,92,93,94,95,100,2,1]]=[*range(235,255),133,132,131,120,121]
+def outlines(o,a,r,c,P,ps):
+    """Outlines made outside this script, on the pixels of this series. hand: one map per slice, traced on the same slices. lv: a spine volume, read at the place in space of every pixel."""
+    from scipy.ndimage import label
+    n,h,w=a.shape
+    if o.get('hand'):
+        fit=lambda x,f:np.stack([np.array(Image.fromarray(v).resize((w,h),f)) for v in x]); g,L=(np.load(os.path.join(SRC,f'hand/{o["hand"]}{e}.npy')) for e in ('','_seg')); assert len(L)==n and np.corrcoef(fit(g,Image.BILINEAR)[:,::4,::4].ravel(),np.minimum(a[:,::4,::4],np.percentile(a,99.5)).ravel())[0,1]>.8,('traced on other slices',o['hand'])
+        L=fit(L,Image.NEAREST)
+        for k in range(n):   # crumbs too small to see or to tap
+            for v in np.unique(L[k])[1:]:
+                t,m=label(L[k]==v); L[k][np.isin(t,1+np.flatnonzero(np.bincount(t.ravel())[1:]<16))]=0
+        return np.where(L>0,L+(0 if o['hand'].startswith('kn') else 140),0).astype('uint8')
+    import nibabel as nib
+    im=nib.load(os.path.join(SRC,f'seg/out2/{o["lv"]}/step2_output/{o["lv"]}.nii.gz')); V=np.asarray(im.dataobj).astype('uint8'); V=V if o['lv'].startswith('kn') else LEVEL[V]; M=np.linalg.inv(np.diag([-1,-1,1,1])@im.affine); L=np.zeros(a.shape,'uint8'); y,x=np.mgrid[:h,:w]
+    for i in range(n):
+        q=np.rint((P[i]+x[...,None]*ps*r+y[...,None]*ps*c)@M[:3,:3].T+M[:3,3]).astype(int); on=((q>=0)&(q<V.shape)).all(-1); L[i][on]=V[tuple(q[on].T)]
+    return L
+
 def series(job):
     st,(sid,seq,plane,(kind,where),o)=job
     a,r,c,P,ps,tec,L=from_dicom(where,plane) if kind=='dcm' else from_volume(kind,where,plane,o)
+    if o.get('hand') or o.get('lv'): L=outlines(o,a,r,c,P,ps)
     lo,hi=np.percentile(a[::2,::2,::2],(.05,99.95)); g=(np.clip((a-lo)/(hi-lo),0,1)*255).round().astype('uint8')
     # The opening window comes from the middle of the picture, where the joint is.
     n,h,w=g.shape; m=g[n//4:max(n//4+1,n*3//4),h//4:h*3//4,w//4:w*3//4]; x=m[m>8]; wl=np.percentile(x,(1,99.3)); low=max(0,wl[0]*.6)
-    f=min(1,MAXPX/max(h,w)); d=os.path.join(OUT,'mri',st,sid); os.makedirs(d,exist_ok=True); size=0; best={}
+    f=min(1,o.get('max',MAXPX)/max(h,w)); d=os.path.join(OUT,'mri',st,sid); os.makedirs(d,exist_ok=True); size=0; best={}
     for i in range(n):
         im=Image.fromarray(g[i]); im=im.resize((round(w*f),round(h*f)),Image.LANCZOS) if f<1 else im; p=f'{d}/{i}.webp'; im.save(p,quality=84,method=4); size+=os.path.getsize(p)
         if L is not None:
