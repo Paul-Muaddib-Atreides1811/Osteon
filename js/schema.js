@@ -1,5 +1,6 @@
 // Content model. Add a type or field here and the atlas, editor, cards and quiz all pick it up.
 //   opt: may be left empty in built-in content
+//   own: filled in by you it makes a flashcard, built in it does not
 //   list: one item per line in the editor     card: flashcard prompt ({n} = entry name)     quiz: also used for multiple choice
 const REGIONS = [
   ['spine','Spine'],['shoulder','Shoulder'],['arm','Arm'],['elbow','Elbow'],['forearm','Forearm'],['hand','Wrist and hand'],
@@ -13,7 +14,7 @@ const TYPES = {
     roots:{label:'Roots'},
     action:{label:'Action', card:'Main action of {n}?'},
     relations:{label:'Relations', card:'Key relations of {n}?', opt:true},
-    blood:{label:'Blood supply', card:'Blood supply of {n}?', opt:true},
+    blood:{label:'Blood supply', card:'Blood supply of {n}?', opt:true, own:true},
     pearl:{label:'Clinical point'} }},
   nerve: { label:'Nerve', plural:'Nerves', fields:{
     roots:{label:'Roots', card:'Root values of the {n}?', quiz:true},
@@ -77,7 +78,9 @@ const TYPES = {
     answer:{label:'Answer', card:'{prompt}'},
     pearl:{label:'Why it matters'} }}
 };
-for(const d of Object.values(TYPES)) Object.assign(d.fields,{netter:{label:'Netter page'},sobotta:{label:'Sobotta page'},yokochi:{label:'Yokochi page'}});
+// Every type can also carry these. All are optional, and none makes a flashcard. data/db.js fills them.
+const HEAD={formal:{label:'Anatomical name'},aka:{label:'Also called',list:true},cls:{label:'Classification'}}, TAIL={parts:{label:'Includes',list:true},vary:{label:'Variations'},src:{label:'Other sources'}};
+for(const d of Object.values(TYPES)) d.fields={...HEAD,...d.fields,...TAIL,netter:{label:'Netter page'},sobotta:{label:'Sobotta page'},yokochi:{label:'Yokochi page'}};
 // Quiz options from the same family are never offered together, as both could be argued correct.
 const FAMILIES = [/radial|interosseous nerve \(PIN/i,/median|AIN/,/ulnar/i,/tibial|plantar|sciatic/i,/peroneal|sciatic/i,/^none/i,/subscapular n/i,/femoral/i,/scapholunate|carpal instab/i,/superior labr|biceps/i,/impingement|supraspinatus/i,/ACL|anterior cruciate/i,/PCL|posterior cruciate|posterolateral corner/i,/sacroiliac|hip joint/i,/root|cervical/i,/myelopathy|upper motor/i,/carpal tunnel|median/i,/syndesmo|deltoid/i,/subscapularis/i,/infraspinatus/i,/anterior.*instability/i];
 // Nor are two where one only adds words to the other: "S1, S2" and "S1, S2 (from the tibial nerve)".
