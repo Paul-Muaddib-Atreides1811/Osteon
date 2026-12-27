@@ -1,12 +1,13 @@
 # Osteon
 
-Personal study app for surgical anatomy. Plain HTML, CSS and JavaScript with no build step: serve the folder over HTTP and open `index.html`.
+Personal study app for surgical anatomy. Plain HTML, CSS and JavaScript, no framework. `tools/build-web.py` makes the app that is published.
 
 | Path | What it holds |
 |---|---|
 | `js/schema.js` | Regions and entry types. Field flags (`card`, `quiz`, `list`) drive the atlas, editor, flashcards and quiz |
 | `data/*.js` | Anatomy content only |
-| `js/store.js` | Saves locally, and syncs privately when hosted as a Claude artifact |
+| `js/store.js` | Saves on the device |
+| `js/web.js` | Offline copy, plate pictures, and sync through a private GitHub repository |
 | `js/srs.js` | Spaced repetition scheduling |
 | `js/viewer.js` | The 3D body: camera, layers, picking, labels |
 | `js/explore.js` | Explorer screen, walk-throughs and 3D quiz |
@@ -27,4 +28,4 @@ The text is written from Netter's Concise Orthopaedic Anatomy, 2nd edition, with
 
 The files in `models/` derive from BodyParts3D (The Database Center for Life Science, CC BY-SA 2.1 Japan) and Z-Anatomy (CC BY-SA 4.0). They were cut down, mirrored, simplified, recoloured and partly renamed, and are shared under CC BY-SA 4.0.
 
-The live app is `dist/web`, made by `python3 tools/build-web.py` and copied to the `main` branch. Before a release, run `node tools/check.js` and `node tools/check-quiz.js`.
+The live app is `dist/web`, made by `python3 tools/build-web.py` and copied to the `main` branch. Before a release, run `node tools/check.js`, `node tools/check-save.js` and `node tools/check-quiz.js`.

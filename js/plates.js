@@ -45,8 +45,7 @@ const Plates = (() => {
   }
   const blob=c=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('That picture could not be read.')),'image/jpeg',.88));
   async function save(c,rec){
-    const a=Store.files(); if(!a) throw Error('Pictures can only be saved when the app is open on claude.ai and you are signed in.');
-    const up=await a.upload(await blob(c)), id=uid();
+    const up=await Store.files.upload(await blob(c)), id=uid();
     Store.put('plate-'+id,{kind:'plate',asset:up.id,w:c.width,h:c.height,ref:'',labels:[],...rec}); return id;
   }
   async function fromPdf(n,region){
@@ -60,5 +59,5 @@ const Plates = (() => {
     c.getContext('2d').drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(url);
     return save(c,{title:file.name.replace(/\.\w+$/,'').slice(0,80),region});
   }
-  return {addBook,bookPage,fromBook,openPdf,preview,fromPdf,fromImage,uid,pages:()=>doc?.numPages||0,name:()=>name};
+  return {addBook,bookPage,last:k=>books[k]?books[k].numPages-OFFSET[k]:1e9,fromBook,openPdf,preview,fromPdf,fromImage,uid,pages:()=>doc?.numPages||0,name:()=>name};
 })();

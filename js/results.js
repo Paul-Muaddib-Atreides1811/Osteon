@@ -4,8 +4,10 @@
 const Results=(app)=>{ const {esc,RN,prog,ico,page}=app, KEEP=200, DAY=864e5;
   const MODE={find:'Find it in 3D',name:'Name it in 3D',mc:'Multiple choice'}, KIND={muscle:'Muscles',nerve:'Nerves',vessel:'Vessels',ligament:'Ligaments and joints',bone:'Bones',fascia:'Fascia, bursae, sheaths',landmark:'Bony landmarks'};
   const kind=t=>KIND[t]||TYPES[t]?.plural||'Other', pc=(a,b)=>b?Math.round(a/b*100):0, right=r=>r.items.filter(i=>i.ok).length;
-  const all=()=>Store.all('quiz').filter(r=>Array.isArray(r.items)&&r.items.length).sort((a,b)=>b.t0-a.t0);
-  const get=id=>{ const r=Store.get('quiz-'+id); return r&&Array.isArray(r.items)?{...r,key:'quiz-'+id}:null; };
+  // A record can come from a pasted backup: keep only what can go on the page as it is.
+  const clean=r=>({...r,items:r.items.map(i=>({...i,s:+i.s||0,r:RN[i.r]?i.r:''}))});
+  const all=()=>Store.all('quiz').filter(r=>Array.isArray(r.items)&&r.items.length).map(clean).sort((a,b)=>b.t0-a.t0);
+  const get=id=>{ const r=Store.get('quiz-'+id); return r&&Array.isArray(r.items)?{...clean(r),key:'quiz-'+id}:null; };
   const start=o=>({id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),kind:'quiz',t0:Date.now(),items:[],...o});
   function add(rec,item){ rec.items.push(item); const {id,...r}=rec; Store.put('quiz-'+id,{...r,items:[...r.items]}); if(rec.items.length===1) all().slice(KEEP).forEach(o=>Store.drop(o.key)); }
   // Weak spots: whatever was wrong the last time it was asked, as long as it can still be asked.

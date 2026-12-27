@@ -2,7 +2,7 @@
 // in a private GitHub repository the owner chooses (the same way OrthoLens does it).
 const Web = self.Web = (() => {
   const CFG='ortho-anatomy-cloud', FILE='ortho-anatomy-sync.json', IMG='ortho-anatomy-img/', PICS='orthoanatomy-plates';
-  let cfg={repo:'',token:'',last:0,up:[]}, api=null, running=null, timer=0, changed=false, err='';
+  let cfg={repo:'',token:'',last:0,up:[],del:[]}, api=null, running=null, timer=0, changed=false, err='';
   try{ cfg={...cfg,...JSON.parse(localStorage.getItem(CFG)||'{}')}; }catch{}
   const keep=()=>{ try{ localStorage.setItem(CFG,JSON.stringify(cfg)); }catch{} }, on=()=>!!(cfg.repo&&cfg.token);
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -17,7 +17,10 @@ const Web = self.Web = (() => {
     const r=await gh('/contents/'+FILE); if(r.status===404){ await mustBePrivate(); return {sha:null,data:{}}; } if(!r.ok) fail(r);
     const {sha}=await r.json(), raw=await gh('/contents/'+FILE,{raw:true}); if(!raw.ok) fail(raw); return {sha,data:await raw.json()};
   }
+  // Pictures of deleted plates wait in cfg.del until GitHub has removed them.
+  async function sweep(){ for(const id of [...cfg.del]){ const p='/contents/'+IMG+id+'.jpg'; let r=await gh(p); if(r.ok) r=await gh(p,{method:'DELETE',body:{message:'Plate picture deleted',sha:(await r.json()).sha}}); if(!r.ok&&r.status!==404) fail(r); cfg.del=cfg.del.filter(x=>x!==id); keep(); } }
   async function pictures(all){
+    await sweep();
     const live=Object.entries(all).filter(([k,v])=>k.startsWith('plate-')&&!v.gone&&/^[\w-]+$/.test(v.asset||'')).map(([,v])=>v.asset), c=await pics(); let got=0;
     for(const id of live){
       const hit=await c.match(url(id));
@@ -49,13 +52,13 @@ const Web = self.Web = (() => {
   document.addEventListener('click',e=>{ const b=e.target.closest?.('[data-cloud]'); if(!b) return;
     if(b.dataset.cloud==='now') sync();
     else if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='Tap again to stop'; }
-    else { clearTimeout(timer); cfg={repo:'',token:'',last:0,up:[]}; err=''; keep(); redraw(); tell(); } });
+    else { clearTimeout(timer); cfg={repo:'',token:'',last:0,up:[],del:[]}; err=''; keep(); redraw(); tell(); } });
   document.addEventListener('submit',async e=>{ if(e.target.id!=='cloudform') return; e.preventDefault(); e.stopPropagation();
     const m=document.getElementById('cloudmsg'), repo=document.getElementById('cloudrepo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$|\/+$/g,''), token=document.getElementById('cloudtoken').value.trim();
     if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){ m.textContent='Write the repository as owner/name.'; return; }
-    m.textContent='Connecting'; cfg={repo,token,last:0,up:[]};
+    m.textContent='Connecting'; cfg={repo,token,last:0,up:[],del:[]};
     try{ await mustBePrivate(); keep(); await sync(); redraw(); }
-    catch(x){ cfg={repo:'',token:'',last:0,up:[]}; m.textContent=x instanceof TypeError?'GitHub could not be reached. Check your connection.':x.message; }
+    catch(x){ cfg={repo:'',token:'',last:0,up:[],del:[]}; m.textContent=x instanceof TypeError?'GitHub could not be reached. Check your connection.':x.message; }
   },true);
 
   // Offline copy. A new version downloads whole in the background. It takes over when Update is pressed, or the next time the app opens.
@@ -74,6 +77,6 @@ const Web = self.Web = (() => {
       addEventListener('online',()=>sync()); },
     files:{
       async upload(blob){ const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8); await (await pics()).put(url(id),new Response(blob,{headers:{'content-type':'image/jpeg'}})); return {id}; },
-      async delete(id){ await (await pics()).delete(url(id)); if(!on()||!cfg.up.includes(id)) return; const p='/contents/'+IMG+id+'.jpg', r=await gh(p); if(r.ok) await gh(p,{method:'DELETE',body:{message:'Plate picture deleted',sha:(await r.json()).sha}}); cfg.up=cfg.up.filter(x=>x!==id); keep(); }
+      async delete(id){ await (await pics()).delete(url(id)); if(!on()||!cfg.up.includes(id)) return; cfg.up=cfg.up.filter(x=>x!==id); cfg.del.push(id); keep(); }
     } };
 })();
