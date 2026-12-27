@@ -24,6 +24,7 @@ Personal study app for surgical anatomy. Plain HTML, CSS and JavaScript, no fram
 | `models/*` | 3D geometry, built by `tools/build-models.mjs` and packed by `tools/pack-models.mjs`. `js/mesh.js` reads it |
 | `tools/check-links.js` | Reports text that names no part of the model |
 | `js/app.js` | Views and actions |
+| `tools/load.js` | Loads the data files for the checks, in the order `index.html` lists them |
 | `tools/check.js` | Content validator: run `node tools/check.js` after editing data, or `node tools/check.js osteon-report.md` to write the full report. `tools/ids.txt` holds the ids that must never change |
 | `tools/serve.js` | The local web server the browser checks share |
 | `tools/check-library.js` | Folding and Back in the Library, in a browser |

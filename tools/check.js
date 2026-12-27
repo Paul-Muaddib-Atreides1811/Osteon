@@ -1,7 +1,6 @@
 // node tools/check.js [report.md]  Validates the database, and writes the full report when given a file name.
 const fs=require('fs'),path=require('path'),root=path.join(__dirname,'..'),rd=f=>fs.readFileSync(path.join(root,f),'utf8');
-const src=['js/schema.js','data/upper.js','data/lower.js','data/spine.js','data/more.js','data/netter.js','data/clinical.js','data/refs.js','data/db.js','data/approach.js','data/practice.js','models/index.js','data/links.js','js/link.js','data/groups.js','js/relate.js','js/srs.js','js/questions.js'].map(rd).join('\n');
-const {BASE,TYPES,REGIONS,SITES,siteOf,CORRIDOR,HEAD,TAIL,SUBS,subsOf,SCENES,SAME,Link,Groups,Relate,grade,slips,hard,today,Quest,TOPICS}=new Function('const Viewer={RGN:'+rd('js/viewer.js').match(/const RGN=(\{[\s\S]*?\});/)[1]+'};'+src+';return {BASE,TYPES,REGIONS,SITES,siteOf,CORRIDOR,HEAD,TAIL,SUBS,subsOf,SCENES,SAME,Link,Groups,Relate,grade,slips,hard,today,Quest,TOPICS}')();
+const {BASE,TYPES,REGIONS,SITES,siteOf,CORRIDOR,HEAD,TAIL,SUBS,subsOf,SCENES,SAME,Link,Groups,Relate,grade,slips,hard,today,Quest,TOPICS}=require('./load')('BASE,TYPES,REGIONS,SITES,siteOf,CORRIDOR,HEAD,TAIL,SUBS,subsOf,SCENES,SAME,Link,Groups,Relate,grade,slips,hard,today,Quest,TOPICS');
 const bad={'Missing required fields':[],'Duplicate records':[],'Invalid records':[],'Invalid relationships':[],'Broken model references':[],'Invalid classifications':[],'Changed identifiers':[]}, say=(k,t)=>bad[k].push(t);
 const has=v=>Array.isArray(v)?v.length:v, E=new Map(), names=new Map(), R=new Set(REGIONS.map(r=>r[0]));
 for(const e of BASE){ const F=TYPES[e.type].fields;
@@ -34,7 +33,9 @@ for(const [t,fs,hs] of [['injury',['mech','exam','imaging'],['Imaging']],['test'
 // Model references: scene words, and anatomical names that the 3D model must know.
 // A word shared by arm and leg must open the structure of the limb the entry is about.
 for(const [limb,words] of Object.entries(SAME)) for(const [w,say_] of Object.entries(words)) if(say_&&!Link.find(say_).length) say('Broken model references',limb+' word '+w);
-for(const e of BASE) if(/hip|thigh|knee|leg|foot/.test(e.region)){ const m=Link.scene(e).main.find(m=>/deltoid muscle|of (hand|wrist|humerus|arm|forearm)$/i.test(m.n)); if(m) say('Broken model references',e.id+' opens '+m.n); }
+// Compartment syndrome is filed under the forearm and speaks of the leg too.
+const ARM=/humer|radius|ulna|carp|palm|pollicis|biceps brachii|deltoid muscle|scapul|clavic|of (hand|wrist|arm|forearm)/i, LEG=/femor|femur|tibia|fibul|tars|plantar|hallucis|patell|talus|calcan|gluteal|crural|malleol|sesamoid|of (foot|leg)/i;
+for(const e of BASE){ const wrong=/hip|thigh|knee|leg|foot/.test(e.region)?ARM:/shoulder|arm|elbow|hand/.test(e.region)&&e.id!=='injury-compartment-syndrome'?LEG:null; if(wrong) for(const f of ['name',...Object.keys(TYPES[e.type].fields)]) if(!['src','aka'].includes(f)) for(const s of Link.spans([].concat(e[f]||[]).join('; '),e.region)){ const m=s.models.find(m=>wrong.test(m.n)); if(m) say('Broken model references',`${e.id} ${f}: "${s.text}" opens ${m.n}`); } }
 for(const [id,s] of Object.entries(SCENES)){ if(!E.has(id)) say('Broken model references','scene for '+id); for(const w of s.s.split(';')) if(!Link.find(w).length) say('Broken model references',`${id}: ${w.trim()}`); }
 const flat3=BASE.filter(e=>!Link.scene(e).main.length);
 // Compartments in db.js against the ones the 3D model is grouped by, which were written separately.

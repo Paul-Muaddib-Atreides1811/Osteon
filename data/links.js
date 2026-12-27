@@ -3,7 +3,7 @@
 // Words that arm and leg share. In an entry about that limb the word means the phrase beside it, or nothing in the model.
 const SAME={leg:{'medial epicondyle':'medial epicondyle of the femur','lateral epicondyle':'lateral epicondyle of the femur',trochlea:'patellar surface','interosseous membrane':'interosseous membrane of the leg',
   'extensor retinaculum':'extensor retinaculum of the ankle','flexor retinaculum':'laciniate ligament','lateral intermuscular septum':'lateral intermuscular septum of the thigh','medial intermuscular septum':'medial intermuscular septum of the thigh',
-  deltoid:'deltoid ligament',lumbrical:'lumbricals of the foot',lumbricals:'lumbricals of the foot',interossei:'plantar interossei; dorsal interossei of the foot','dorsal interossei':'dorsal interossei of the foot','abductor digiti minimi':'abductor digiti minimi of the foot','digital nerve':'digital nerves of the foot','digital nerves':'digital nerves of the foot'},
+  biceps:'biceps femoris','short head of biceps':'short head of biceps femoris','long head of biceps':'long head of biceps femoris',deltoid:'deltoid ligament',lumbrical:'lumbricals of the foot',lumbricals:'lumbricals of the foot',interossei:'plantar interossei; dorsal interossei of the foot','dorsal interossei':'dorsal interossei of the foot','abductor digiti minimi':'abductor digiti minimi of the foot','digital nerve':'digital nerves of the foot','digital nerves':'digital nerves of the foot'},
  arm:{mcl:'UCL of the elbow',lcl:'LUCL',fovea:'',sesamoid:'',sesamoids:'',cord:'','extensor mechanism':'triceps'}};
 const LEX = `
 m|supraspinatus|^Supraspinatus
@@ -84,6 +84,8 @@ m|semitendinosus|^Semitendinosus
 m|semimembranosus|^Semimembranosus
 m|hamstrings?|^(Semi(tend|membr)|Long head of biceps femoris)
 m|biceps femoris|biceps femoris
+m|short head of biceps femoris|^Short head of biceps femoris
+m|long head of biceps femoris|^Long head of biceps femoris
 m|pes anserinus|^(Sartorius|Gracilis|Semitendinosus)
 m|popliteus|^Popliteus
 m|gastrocnemius|gastrocnemius

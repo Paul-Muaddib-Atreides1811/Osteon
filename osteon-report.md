@@ -26,13 +26,13 @@ Shared fields: anatomical name 39, also called 248, classification 155, includes
 
 | Subspecialty | Entries |
 |---|---|
-| Orthopaedic trauma | 238 |
+| Orthopaedic trauma | 232 |
 | Spine surgery | 82 |
-| Sports medicine | 157 |
-| Arthroplasty | 66 |
+| Sports medicine | 173 |
+| Arthroplasty | 61 |
 | Hand and upper extremity | 277 |
 | Foot and ankle | 110 |
-| Paediatric orthopaedics | 34 |
+| Paediatric orthopaedics | 44 |
 | Musculoskeletal oncology | 11 |
 | Orthopaedic rehabilitation | 146 |
 
