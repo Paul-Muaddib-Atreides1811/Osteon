@@ -18,7 +18,7 @@ const regionOpts=(sel,all='All regions')=>opt([...(all?[['',all]]:[]),...REGIONS
 let E=new Map(), C=new Map(), P=new Map();
 function rebuild(){
   E=new Map(BASE.map(e=>[e.id,e]));
-  for(const r of Store.all('entry')) if(r.entry&&TYPES[r.entry.type]&&RN[r.entry.region]&&r.entry.name) E.set(r.entry.id,{...r.entry,mine:true});
+  for(const r of Store.all('entry')) if(r.entry&&r.key==='entry-'+r.entry.id&&TYPES[r.entry.type]&&RN[r.entry.region]&&r.entry.name) E.set(r.entry.id,{...r.entry,mine:true});
   C=new Map();
   for(const e of E.values()) for(const [f,d] of Object.entries(TYPES[e.type].fields)) if(d.card&&arr(e[f]).length)
     C.set(e.id+'-'+f,{id:e.id+'-'+f,e,f,q:d.card.replace('{n}',low(e.name)).replace('{prompt}',e.prompt||e.name)});
@@ -29,7 +29,7 @@ function rebuild(){
 // An entry about one structure that the 3D model has.
 const isOwn=e=>['muscle','nerve','vessel','ligament','bone'].includes(e.type)&&!SCENES[e.id]&&Link.scene(e).main.some(m=>!m.mark&&(e.type!=='bone'||m.l==='bone'));
 const srs=id=>Store.get('srs-'+id), cardsOf=e=>[...C.values()].filter(c=>c.e.id===e.id);
-const settings=()=>({focus:'',perDay:15,...Store.get('set-main')});
+const settings=()=>{ const s={focus:'',perDay:15,...Store.get('set-main')}; return {...s,focus:RN[s.focus]?s.focus:'',perDay:+s.perDay||0}; };
 const learned=c=>(srs(c.id)?.ivl||0)>=7;
 function plan(){
   const t=today(), {focus,perDay}=settings(), due=[], fresh=[]; let done=0;
@@ -133,10 +133,10 @@ const views={
     <div class="opts">${q.opts.map((o,i)=>`<button data-act="pick" data-i="${i}" class="${q.pick==null?'':i===q.ans?'yes':i===q.pick?'no':''}"${q.pick!=null?' aria-disabled="true"':''}>${esc(o)}${q.pick!=null&&i===q.ans?' (correct)':q.pick===i&&i!==q.ans?' (your answer)':''}</button>`).join('')}</div>
     ${q.pick!=null?`<div class="row"><button class="go" data-act="next">${Q.i+1<Q.items.length?'Next question':'See your result'}</button><a class="btn" href="#e-${q.eid}">Open entry</a></div>`:''}</div>`},
   plates(){
-    const ok=Store.files(), groups=REGIONS.map(([k,n])=>[n,[...P.values()].filter(p=>p.region===k)]).filter(g=>g[1].length), pg=Plates.pages();
+    const groups=REGIONS.map(([k,n])=>[n,[...P.values()].filter(p=>p.region===k)]).filter(g=>g[1].length), pg=Plates.pages();
     return `<div class="wrap">${page('Plates','Open your Netter or Sobotta PDF, pick a page, and its printed labels are covered so you can test yourself.')}
     <section class="panel"><div class="two"><label class="file">Open a PDF book<input id="pdf" type="file" accept="application/pdf,.pdf"></label><label class="file">Add photos or screenshots<input id="pics" type="file" accept="image/*" multiple></label><label>File under<select id="preg">${regionOpts(ui.preg||settings().focus||'shoulder','')}</select></label></div>
-    <p class="small">The book stays on this device. Only the pages you add are saved, privately, to this app.${ok?'':' One moment while the app finishes opening.'}</p>
+    <p class="small">The book stays on this device. Only the pages you add are saved, privately, to this app.</p>
     ${pg?`<div class="picker"><div class="row"><button data-act="turn" data-d="-1">Previous</button><label class="inline">Page<input id="pgno" type="number" inputmode="numeric" min="1" max="${pg}" value="${ui.page}"></label><span>of ${pg}</span><button data-act="turn" data-d="1">Next</button><button class="go" data-act="usepage">Add this page</button></div><div id="pv" class="pv"></div></div>`:''}<p id="msg" role="alert"></p></section>
     ${groups.map(([n,ps])=>`<section><h2>${n}</h2><div class="thumbs">${ps.map(p=>`<a href="#p-${p.id}"><img loading="lazy" src="_blob/${encodeURIComponent(p.asset)}" alt=""><strong>${esc(p.title)}</strong><span>${p.labels.length} labels${p.ref?', '+esc(p.ref):''}</span></a>`).join('')}</div></section>`).join('')||empty('plate','No plates yet','Start with the page for your next case.')}</div>`},
   plate(id){
@@ -161,7 +161,7 @@ const views={
     const keys=[['/','Search'],['D','Go one layer deeper'],['U','Go back up'],['H','Hide the structure'],['I','Isolate it'],['A','Show all'],['F','Fit to screen'],['0','Whole body'],['L','List of structures'],['Shift + arrows','Move the model'],['Esc','Step back'],['Space','Show the answer'],['1 to 4','Grade, or pick an answer'],['1 to 6','In 3D: front, back, side, inner, top, under']];
     return `<div class="wrap narrow"><a class="back gear" href="#home">${ico(IC.back)}Today</a>${page('Settings')}
     <section class="panel"><h2>Study</h2><label class="setrow"><span>New cards per day</span><input id="perday" type="number" inputmode="numeric" min="0" max="100" value="${settings().perDay}"></label></section>
-    ${self.Web?Web.panel():''}
+    ${Web.panel()}
     <section class="panel"><h2>Backup</h2><p class="soft">Copies your progress, notes, entries and edits as text. Keep it in a file or note.</p><div class="row"><button data-act="copy">Copy backup</button></div>
     <form id="restore"><label>Restore from a backup<textarea id="paste" placeholder="Paste backup text"></textarea></label><p class="soft small">Merges with what is here. The newer version of each item is kept.</p><p id="msg" role="alert"></p><div><button>Restore</button></div></form></section>
     <section class="panel shortcuts-panel"><h2>Keyboard</h2><ul class="shortcuts">${keys.map(([k,t])=>`<li>${t}<kbd>${k}</kbd></li>`).join('')}</ul></section>
@@ -194,7 +194,7 @@ function draw(){
 let seenCard='';
 const dot=t=>['muscle','nerve','vessel','ligament','bone'].includes(t)?`<i class="sw ${t}"></i>`:'';
 const badge=()=>{ const b=$('#badge'), t=today(); let n=0; for(const c of C.values()) if(srs(c.id)?.due<=t) n++; b.textContent=n?n>99?'99+':n:''; b.setAttribute('aria-label',n?n+' to review':''); };
-const status=()=>{ badge(); const s=$('#status'); if(s) s.textContent=Store.status(); };
+const status=()=>{ badge(); $('#unsaved').hidden=Store.saved(); const s=$('#status'); if(s) s.textContent=Store.status(); };
 function go(){
   const was=route, mode=ui.mode, fil=JSON.stringify(ui.filter); [route,arg]=parse(); document.body.dataset.route=route; if(route==='split'&&E.has(arg)) seen(arg); document.title=({split:E.get(arg)?.name||'Library',home:'Today',quiz:'Quiz',result:'Quiz result',stats:'Quiz stats',plates:'Plates',plate:'Plate',plateEdit:'Edit plate',review:'Review',data:'Settings',about:'Sources',form:'Entry'}[route]||'Explore')+' | Osteon'; if(route!=='quiz') park();
   if($('#book').open) $('#book').close();
@@ -221,7 +221,7 @@ function makeQuiz(region,type,n,ids){
   }
   return items;
 }
-const say=t=>{const m=$('#msg'); if(m) m.textContent=t};
+const say=t=>{const m=$('#book[open] #bmsg')||$('#msg'); if(m) m.textContent=t};
 
 const redrawAsk=()=>{ if(!$('.q3 .ask')) return draw(); const t=document.createElement('div'), had=document.activeElement?.closest?.('.qbar'); t.innerHTML=quiz3View(); for(const k of ['.ask','.qbar']) $('.q3 '+k).replaceWith(t.querySelector(k)); if(had) $('.qbar .go')?.focus({preventScroll:true}); };
 // Leaving a 3D quiz half way keeps it, so it can be continued from the Quiz page.
@@ -230,7 +230,7 @@ const finish=rec=>{ ui.quiz=ui.hold=null; X.leave(); rec?.items.length?to('q-'+r
 const begin3=(region,type,mode,n,keys)=>{ if(!X.quiz(region,type,mode,n,keys)) return false; ui.quiz=ui.hold=null; const Q=X.x.q; Q.rec=Log.start({mode,region,type,total:Q.items.length,...(keys&&{redo:1})}); route==='quiz'&&location.hash==='#quiz'?draw():to('quiz'); return true; };
 const beginMc=(region,type,n,ids)=>{ const items=makeQuiz(region,type,n,ids); if(!items.length) return false; X.leave(); ui.hold=null; ui.quiz={i:0,items,t0:Date.now(),rec:Log.start({mode:'mc',region,type,total:items.length,...(ids&&{redo:1})})}; route==='quiz'?draw():to('quiz'); main.scrollTop=0; return true; };
 const Log=Results({esc,RN,prog,ico,IC,page,empty,has:id=>E.has(id),asks:()=>{ const k=X.keys(); return i=>i.mc?C.has(i.k):k.has(i.k); }}), Marks=Stats({esc,RN,ico,IC,page,empty,has:id=>E.has(id)},Log);
-const X=Explore({$,esc,E:()=>E,RN,rich,fields:e=>fieldsHtml(e),isOwn,srs,shuffle,seen,recent,to:h=>to(h),route:()=>route,quiz3:r=>acts.quiz3({dataset:{r}}),redrawQuiz:redrawAsk,asked:mc=>Log.asked(mc),score:(id,g)=>Store.put('srs-'+id,grade(srs(id),g)),answered:i=>Log.add(X.x.q.rec,i)});
+const X=Explore({$,esc,E:()=>E,RN,rich,fields:e=>fieldsHtml(e),isOwn,srs,shuffle,seen,recent,to:h=>to(h),route:()=>route,quiz3:r=>acts.quiz3({dataset:{r}}),redrawQuiz:redrawAsk,asked:mc=>Log.asked(mc),score:(id,g)=>{ const s=srs(id); if(!g||s&&s.due<=today()) Store.put('srs-'+id,grade(s,g)); },answered:i=>Log.add(X.x.q.rec,i)});
 const acts={
   ...X.actions,
   quiz3(b){ begin3(b.dataset.r||'',b.dataset.t||'','find',10); }, span(b){ ui.span=+b.dataset.d; draw(); $(`[data-act=span][data-d="${ui.span}"]`)?.focus({preventScroll:true}); },
@@ -263,7 +263,7 @@ const acts={
   none(){ document.querySelectorAll('.cov').forEach(c=>c.classList.remove('up')); },
   plateDrill(b){ const id=b.dataset.id; startReview(shuffle([...C.values()].filter(c=>c.plate?.id===id).map(c=>c.id)),'#p-'+id); to('review'); },
   delLabel(b){ const p=P.get(arg); savePlate({labels:p.labels.filter((_,i)=>i!==+b.dataset.i)}); draw(); },
-  async delPlate(b){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='Tap again to delete this plate'; return; } const p=P.get(b.dataset.id); Store.drop('plate-'+p.id); rebuild(); to('plates'); try{ await Store.files()?.delete(p.asset); }catch{} },
+  async delPlate(b){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='Tap again to delete this plate'; return; } const p=P.get(b.dataset.id); Store.drop('plate-'+p.id); rebuild(); to('plates'); try{ await Store.files.delete(p.asset); }catch{} },
   turn(b){ turnTo(ui.page+ +b.dataset.d); },
   async usepage(b){ await work(b,()=>Plates.fromPdf(ui.page,$('#preg').value)); },
   async copy(b){ try{ await navigator.clipboard.writeText(Store.dump()); b.textContent='Copied'; }catch{ $('#paste').value=Store.dump(); $('#paste').select(); say('Copying was blocked. The backup is in the box: copy it from there.'); } }
@@ -286,7 +286,7 @@ function turnTo(n){ ui.page=Math.min(Plates.pages(),Math.max(1,parseInt(n)||1));
 async function preview(){ try{ const c=await Plates.preview(ui.page); if(c&&$('#pv')) $('#pv').replaceChildren(c); }catch{ say('That page could not be drawn.'); } }
 // Draw covers with finger, Pencil or mouse. A tap drops a pin.
 async function openBook(k,p){
-  const d=$('#book'); ui.book={k,p}; const n=BOOKS[k]; if(!d.open) d.showModal();
+  const d=$('#book'); p=Math.max(1,Math.min(p,Plates.last(k))); ui.book={k,p}; const n=BOOKS[k]; if(!d.open) d.showModal();
   const head=`<header><h1>${n}, page ${p}</h1><div class="row"><button data-act="bturn" data-d="-1">Previous</button><button data-act="bturn" data-d="1">Next</button><button data-act="bplate">Make a plate</button><button data-act="bclose">Close</button></div></header>`;
   d.innerHTML=head+'<p id="bmsg" role="status">Opening</p><div id="bpage" data-act="bzoom"></div>'; let c; try{ c=await Plates.bookPage(k,p); }catch{ c=null; }
   if(ui.book.k!==k||ui.book.p!==p) return; if(c){ $('#bmsg').textContent=''; $('#bpage').replaceChildren(c); }
@@ -333,9 +333,7 @@ document.addEventListener('submit',ev=>{ ev.preventDefault(); const id=ev.target
     Store.put('entry-'+e.id,{kind:'entry',entry:e}); ui.form=null; rebuild(); to('e-'+e.id); }
 });
 addEventListener('hashchange',()=>{ if(!/^#(review|e-)/.test(location.hash)) ui.review=null; if(!/^#(add|edit-)/.test(location.hash)) ui.form=null; go(); });
-Store.onChange(k=>{ if(k==='data'){ rebuild(); if(route==='home'||route==='plate') draw(); else if(route==='split'&&!/^(note|q)$/.test(document.activeElement?.id)){ $('#hits').innerHTML=views.hits(); $('#detail').innerHTML=views.detail(); } } status(); if(k==='assets'&&route==='plates'&&!Plates.pages()) draw(); });
+Store.onChange(k=>{ if(k==='data'){ rebuild(); if(route==='home'||route==='plate') draw(); else if(route==='split'&&!/^(note|q)$/.test(document.activeElement?.id)){ $('#hits').innerHTML=views.hits(); $('#detail').innerHTML=views.detail(); } } status(); });
 
-const start=d=>{ if(d?.ui) Object.assign(ui,d.ui); rebuild(); if(document.documentElement.dataset.side==='rail') $('#side span').textContent='Expand'; go(); Store.connect(); };
-const hot=self.claude?.hot; hot?.snapshot?.(()=>({ui:JSON.parse(JSON.stringify(ui))}));
-hot?.ready?hot.ready(start):start(hot?.data);
+rebuild(); if(document.documentElement.dataset.side==='rail') $('#side span').textContent='Expand'; go(); Store.connect();
 }

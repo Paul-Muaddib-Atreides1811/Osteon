@@ -80,7 +80,10 @@ const TYPES = {
 for(const d of Object.values(TYPES)) Object.assign(d.fields,{netter:{label:'Netter page'},sobotta:{label:'Sobotta page'},yokochi:{label:'Yokochi page'}});
 // Quiz options from the same family are never offered together, as both could be argued correct.
 const FAMILIES = [/radial|interosseous nerve \(PIN/i,/median|AIN/,/ulnar/i,/tibial|plantar|sciatic/i,/peroneal|sciatic/i,/^none/i,/subscapular n/i,/femoral/i,/scapholunate|carpal instab/i,/superior labr|biceps/i,/impingement|supraspinatus/i,/ACL|anterior cruciate/i,/PCL|posterior cruciate|posterolateral corner/i,/sacroiliac|hip joint/i,/root|cervical/i,/myelopathy|upper motor/i,/carpal tunnel|median/i,/syndesmo|deltoid/i,/subscapularis/i,/infraspinatus/i,/anterior.*instability/i];
-const related = (a,b) => a===b || FAMILIES.some(r => r.test(a) && r.test(b));
+// Nor are two where one only adds words to the other: "S1, S2" and "S1, S2 (from the tibial nerve)".
+const words = s => new Set(s.toLowerCase().match(/[a-z0-9]+/g)?.filter(w=>!/^(a|and|by|from|in|of|on|or|the|to|with)$/.test(w)));
+const within = (a,b) => { const A=words(a), B=words(b); return [...A].every(w=>B.has(w)) || [...B].every(w=>A.has(w)); };
+const related = (a,b) => within(a,b) || FAMILIES.some(r => r.test(a) && r.test(b));
 
 const BASE = [];
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);
