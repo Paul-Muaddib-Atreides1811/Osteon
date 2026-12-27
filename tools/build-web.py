@@ -3,7 +3,7 @@ import hashlib, json, re, shutil
 from pathlib import Path
 R=Path(__file__).resolve().parent.parent; O=R/'dist/web'
 shutil.rmtree(O,ignore_errors=True); O.mkdir(parents=True)
-for d in ('css','js','data','images','models'): shutil.copytree(R/d,O/d)
+for d in ('css','js','data','images','models','mri'): shutil.copytree(R/d,O/d)
 for d in ('vendor','fonts','icons'): shutil.copytree(R/'web'/d,O/d)
 shutil.copy(R/'index.html',O/'index.html'); shutil.copy(R/'web/README.md',O/'README.md')
 def sub(f,*pairs):
@@ -30,11 +30,11 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area
 ''')
 (O/'manifest.webmanifest').write_text(json.dumps({'name':'Osteon','short_name':'Osteon','start_url':'./index.html','scope':'./','display':'standalone','background_color':'#121417','theme_color':'#121417',
  'icons':[{'src':'icons/icon192.png','sizes':'192x192','type':'image/png'},{'src':'icons/icon512.png','sizes':'512x512','type':'image/png'},{'src':'icons/maskable512.png','sizes':'512x512','type':'image/png','purpose':'maskable'}]},indent=1))
-files=sorted(str(f.relative_to(O)) for f in O.rglob('*') if f.is_file() and f.name!='README.md')
+files=sorted(str(f.relative_to(O)) for f in O.rglob('*') if f.is_file() and f.name!='README.md' and f.relative_to(O).parts[0]!='mri')   # MRI slices are fetched when a study is opened
 h=hashlib.sha256(); [h.update(f.encode()+(O/f).read_bytes()) for f in files]
 (O/'sw.js').write_text((R/'web/sw.template.js').read_text().replace('__VERSION__',h.hexdigest()[:10]).replace('__FILES__',json.dumps(['./']+files)))
 (O/'.nojekyll').touch()
-live=R.parent/'osteon'; same=[f.name for f in (O/'images').iterdir() if (live/'images'/f.name).exists() and (live/'images'/f.name).read_bytes()!=f.read_bytes()]; assert not same,('changed pictures need a new file name',same); v=lambda p:re.search(r"\['([\d.]+)'",p.read_text())[1] if p.exists() else ''
+live=R.parent/'osteon'; same=[str(k) for d in ('images','mri') for f in (O/d).rglob('*') if f.is_file() for k in [f.relative_to(O)] if (live/k).exists() and (live/k).read_bytes()!=f.read_bytes()]; assert not same,('changed pictures need a new file name',same); v=lambda p:re.search(r"\['([\d.]+)'",p.read_text())[1] if p.exists() else ''
 if live.exists() and v(live/'js/about.js')==v(O/'js/about.js') and (live/'sw.js').read_text()!=(O/'sw.js').read_text(): print('NOTE: files changed but the version did not. Add a release to js/about.js.')
 left=[(f,m) for f in files if f.endswith(('.js','.html','.css')) and not f.startswith('vendor') for m in re.findall(r'https://(?:cdn|fonts)[^\s"\']*',(O/f).read_text(),re.I)]
 print(len(files),'files',sum((O/f).stat().st_size for f in files)>>10,'KB; CDN links left:',left)

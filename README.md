@@ -23,6 +23,10 @@ Personal study app for surgical anatomy. Plain HTML, CSS and JavaScript, no fram
 | `data/pictures.js`, `images/` | Films and scans from open-access papers, each with its caption, authors, DOI and licence |
 | `js/relate.js` | Works out relationships from the entries' own text, and ranks search |
 | `models/*` | 3D geometry, built by `tools/build-models.mjs` and packed by `tools/pack-models.mjs`. `js/mesh.js` reads it |
+| `js/mri.js`, `css/mri.css` | The MRI workstation: viewer, study list, reading panel, own DICOM files |
+| `data/mri.js` | MRI studies, structures, signs, checklists and sequences, written by hand |
+| `data/mri-series.js`, `mri/` | Slices and their geometry, made by `tools/build-mri.py` from the open archives |
+| `tools/check-mri.js` | The MRI workstation in a browser: scrolling, tools, planes, outlines, files, offline. Run after `tools/build-web.py` |
 | `tools/check-links.js` | Reports text that names no part of the model |
 | `js/app.js` | Views and actions |
 | `tools/load.js` | Loads the data files for the checks, in the order `index.html` lists them |
@@ -42,4 +46,4 @@ The files in `models/` derive from BodyParts3D (The Database Center for Life Sci
 
 The pictures in `images/` come from articles in the PubMed Central open-access collection (US National Library of Medicine, which does not endorse this app). Each keeps the licence of its article, written in `data/pictures.js`; only licences that allow sharing changed copies are used, some for non-commercial use only.
 
-The live app is `dist/web`, made by `python3 tools/build-web.py` and copied to the `main` branch. Before a release, run `node tools/check.js`, `node tools/check-save.js`, `node tools/check-learn.js`, `node tools/check-approach.js`, `node tools/check-library.js` and `node tools/check-quiz.js`.
+The live app is `dist/web`, made by `python3 tools/build-web.py` and copied to the `main` branch. Before a release, run `node tools/check.js`, `node tools/check-save.js`, `node tools/check-learn.js`, `node tools/check-approach.js`, `node tools/check-library.js`, `node tools/check-mri.js` and `node tools/check-quiz.js`.

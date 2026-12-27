@@ -10,6 +10,8 @@
 
 3D models: Z-Anatomy (CC BY-SA 4.0), derived from BodyParts3D, © The Database Center for Life Science (CC BY-SA 2.1 Japan). They were cut down, mirrored, simplified, recoloured and partly renamed. The files in `models/` are shared under CC BY-SA 4.0. X-rays and scans in `images/` come from open-access articles in PubMed Central; authors, DOI, licence and changes are listed in `data/pictures.js` and under each picture. Some allow non-commercial use only. three.js (MIT), pdf.js (Apache 2.0) and Geist (OFL) keep their own licences, included beside the files.
 
+MRI slices in `mri/` come from the SPL Knee Atlas (3D Slicer licence, `mri/SPL-LICENSE.txt`), The Cancer Imaging Archive through NCI Imaging Data Commons (CC BY 3.0 and 4.0) and OpenNeuro (CC0). They were converted to 8-bit pictures; sources per study are in `data/mri.js`. dicomParser (MIT) reads files you open yourself.
+
 For study only. It does not replace clinical judgement or local protocols.
 
 The source, build script and checks are on the `source` branch. This branch is the built app.
