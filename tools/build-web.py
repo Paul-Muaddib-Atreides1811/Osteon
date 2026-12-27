@@ -31,8 +31,8 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area
 (O/'manifest.webmanifest').write_text(json.dumps({'name':'Osteon','short_name':'Osteon','start_url':'./index.html','scope':'./','display':'standalone','background_color':'#121417','theme_color':'#121417',
  'icons':[{'src':'icons/icon192.png','sizes':'192x192','type':'image/png'},{'src':'icons/icon512.png','sizes':'512x512','type':'image/png'},{'src':'icons/maskable512.png','sizes':'512x512','type':'image/png','purpose':'maskable'}]},indent=1))
 files=sorted(str(f.relative_to(O)) for f in O.rglob('*') if f.is_file() and f.name!='README.md' and f.relative_to(O).parts[0]!='mri')   # MRI slices are fetched when a study is opened
-h=hashlib.sha256(); [h.update(f.encode()+(O/f).read_bytes()) for f in files]
-(O/'sw.js').write_text((R/'web/sw.template.js').read_text().replace('__VERSION__',h.hexdigest()[:10]).replace('__FILES__',json.dumps(['./']+files)))
+h=hashlib.sha256(); [h.update(f.encode()+(O/f).read_bytes()) for f in files]; sha=lambda f:hashlib.sha256((O/f).read_bytes()).hexdigest()[:16]
+(O/'sw.js').write_text((R/'web/sw.template.js').read_text().replace('__VERSION__',h.hexdigest()[:10]).replace('__FILES__',json.dumps({'./':sha('index.html'),**{f:sha(f) for f in files}})))
 (O/'.nojekyll').touch()
 live=R.parent/'osteon'; same=[str(k) for d in ('images','mri') for f in (O/d).rglob('*') if f.is_file() for k in [f.relative_to(O)] if (live/k).exists() and (live/k).read_bytes()!=f.read_bytes()]; assert not same,('changed pictures need a new file name',same); v=lambda p:re.search(r"\['([\d.]+)'",p.read_text())[1] if p.exists() else ''
 if live.exists() and v(live/'js/about.js')==v(O/'js/about.js') and (live/'sw.js').read_text()!=(O/'sw.js').read_text(): print('NOTE: files changed but the version did not. Add a release to js/about.js.')

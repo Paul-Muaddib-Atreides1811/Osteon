@@ -28,6 +28,7 @@ Personal study app for surgical anatomy. Plain HTML, CSS and JavaScript, no fram
 | `data/mri-series.js`, `mri/` | Slices and their geometry, made by `tools/build-mri.py` from the open archives |
 | `tools/mri-marks/` | The hand marks behind the MRI outlines, with the steps to correct one |
 | `tools/check-mri.js` | The MRI workstation in a browser: scrolling, tools, planes, outlines, files, offline. Run after `tools/build-web.py` |
+| `tools/check-update.js` | An update downloads only the changed files. Run after `tools/build-web.py` |
 | `tools/check-links.js` | Reports text that names no part of the model |
 | `js/app.js` | Views and actions |
 | `tools/load.js` | Loads the data files for the checks, in the order `index.html` lists them |
@@ -47,4 +48,4 @@ The files in `models/` derive from BodyParts3D (The Database Center for Life Sci
 
 The pictures in `images/` come from articles in the PubMed Central open-access collection (US National Library of Medicine, which does not endorse this app). Each keeps the licence of its article, written in `data/pictures.js`; only licences that allow sharing changed copies are used, some for non-commercial use only.
 
-The live app is `dist/web`, made by `python3 tools/build-web.py` and copied to the `main` branch. Before a release, run `node tools/check.js`, `node tools/check-save.js`, `node tools/check-learn.js`, `node tools/check-approach.js`, `node tools/check-library.js`, `node tools/check-mri.js` and `node tools/check-quiz.js`.
+The live app is `dist/web`, made by `python3 tools/build-web.py` and copied to the `main` branch. Before a release, run `node tools/check.js`, `node tools/check-save.js`, `node tools/check-learn.js`, `node tools/check-approach.js`, `node tools/check-library.js`, `node tools/check-mri.js`, `node tools/check-update.js` and `node tools/check-quiz.js`.
