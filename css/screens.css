@@ -53,6 +53,10 @@ main{grid-row:1;overflow:auto;overscroll-behavior:contain;position:relative}
 @media(min-width:1500px){.article{max-width:1160px;grid-template-columns:minmax(0,1fr) 340px;align-items:start;column-gap:var(--s7)}.article>.ahead{grid-column:1/-1}}
 .article .col{display:grid;gap:var(--s5);align-content:start}
 
+/* An approach, read in ten steps */
+.jump{display:flex;flex-wrap:wrap;gap:6px}.jump button{min-height:44px;padding:0 var(--s3);gap:7px;font-size:var(--t2);font-weight:500}.jump b,.apsec h2 b{color:var(--acc);font-weight:600;font-variant-numeric:tabular-nums}
+.apsec{display:grid;gap:var(--s3);scroll-margin-top:var(--s4);outline:0}.apsec+.apsec{padding-top:var(--s5);border-top:1px solid var(--line)}.apsec h2{display:flex;gap:10px}.apsec .layers{margin-top:0}.apsec .facts>dt.f-pearl{margin-top:0}.apsec p{line-height:1.5}.apsec .refs{margin-top:0}
+
 /* Cards and quiz */
 .study{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto}.bar{padding:var(--s2) var(--s4)}.bar .prog{flex:1 1 80px;max-width:320px}.bar .count{font-size:var(--t2);color:var(--mid);margin-right:auto}
 .stage{overflow:auto;display:grid;place-items:center;padding:var(--s1) var(--s4)}.card{width:min(660px,100%);display:grid;gap:var(--s3);padding:20px;border-radius:var(--r3);background:var(--card);box-shadow:var(--e1)}.card[data-act]{cursor:pointer}.card>p{color:var(--mid);font-size:var(--t3)}.card h1{font-size:var(--t6);line-height:1.25}.card .a{font-size:var(--t5);line-height:1.5;padding-top:14px;border-top:1px solid var(--line);animation:in .3s}.card .a li{padding:3px 0}.card ol{padding-left:22px}.card>p>a{display:inline-flex;align-items:center;min-height:44px;margin:-8px 0}

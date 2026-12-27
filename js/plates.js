@@ -18,11 +18,13 @@ const Plates = (() => {
   }
   // The three atlases: chosen once per device, kept in this browser's own storage. Printed page + offset = PDF page.
   const OFFSET={netter:11,sobotta:14,yokochi:14}, books={};
+  // Campbell leaves many pages unnumbered, so the distance grows: from this printed page on, add this much (14th edition).
+  const CAMP=[[4,25],[142,29],[179,32],[335,48],[349,50],[357,52],[404,59],[486,71],[494,73],[564,74],[601,76],[657,84],[700,88],[721,90],[734,91],[743,92],[760,93],[793,92],[818,96],[843,102],[869,104],[891,105],[956,114],[985,117],[1008,120],[1048,127],[1078,130],[1185,141],[1230,146],[1245,149],[1317,161],[1370,171],[1460,181],[1493,185],[1643,206],[1683,208],[1718,213],[1801,222],[1831,223],[1956,230],[1997,235],[2199,262],[2375,280],[2428,288],[2480,296],[2541,302],[2553,304],[2577,306],[2664,314],[2759,322],[2813,330],[2908,347],[2957,358],[3032,364],[3126,373],[3193,379],[3227,388],[3247,392],[3273,393],[3325,397],[3390,402],[3416,405],[3443,407],[3498,415],[3561,417],[3578,419],[3669,430],[3689,434],[3730,437],[3820,443],[3833,445],[3851,446],[3858,447],[3886,451],[3921,453],[3942,457],[4028,462],[4042,463],[4153,470],[4228,480],[4283,483],[4315,486],[4346,490],[4381,493],[4408,495]], off=(k,p)=>k==='campbell'?CAMP.findLast(c=>c[0]<=p)?.[1]??25:OFFSET[k];
   const idb=(mode,f)=>new Promise((ok,no)=>{ const r=indexedDB.open('ortho-books',1); r.onupgradeneeded=()=>r.result.createObjectStore('f'); r.onerror=()=>no(r.error); r.onsuccess=()=>{ const t=r.result.transaction('f',mode), q=f(t.objectStore('f')); t.oncomplete=()=>{ r.result.close(); ok(q.result); }; t.onerror=t.onabort=()=>no(t.error); }; });
   async function book(k){ if(books[k]) return books[k]; let f; try{ f=await idb('readonly',s=>s.get(k)); }catch{} return f?books[k]=await open(f):null; }
   async function addBook(k,file){ books[k]=await open(file); try{ await idb('readwrite',s=>s.put(file,k)); }catch{} }
-  async function bookPage(k,p){ const d=await book(k); if(!d) return null; const t=++task, r=await draw(Math.max(1,Math.min(d.numPages,p+OFFSET[k])),2000,d); return t===task?r.c:null; }
-  async function fromBook(k,p,region){ const d=await book(k), n=p+OFFSET[k], {c,page,vp}=await draw(n,2200,d), g=group((await page.getTextContent()).items,vp), B=k[0].toUpperCase()+k.slice(1); return save(c,{title:g.title?`${g.title}, ${B} page ${p}`:`${B}, page ${p}`,region,ref:`${B} page ${p}`,labels:g.labels}); }
+  async function bookPage(k,p){ const d=await book(k); if(!d) return null; const t=++task, r=await draw(Math.max(1,Math.min(d.numPages,p+off(k,p))),2000,d); return t===task?r.c:null; }
+  async function fromBook(k,p,region){ const d=await book(k), n=p+off(k,p), {c,page,vp}=await draw(n,2200,d), g=group((await page.getTextContent()).items,vp), B=k[0].toUpperCase()+k.slice(1); return save(c,{title:g.title?`${g.title}, ${B} page ${p}`:`${B}, page ${p}`,region,ref:`${B} page ${p}`,labels:g.labels}); }
   async function draw(n,side,from=doc){
     const page=await from.getPage(n), one=page.getViewport({scale:1}), vp=page.getViewport({scale:side/Math.max(one.width,one.height)});
     const c=document.createElement('canvas'); c.width=Math.round(vp.width); c.height=Math.round(vp.height);
@@ -59,5 +61,5 @@ const Plates = (() => {
     c.getContext('2d').drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(url);
     return save(c,{title:file.name.replace(/\.\w+$/,'').slice(0,80),region});
   }
-  return {addBook,bookPage,last:k=>books[k]?books[k].numPages-OFFSET[k]:1e9,fromBook,openPdf,preview,fromPdf,fromImage,uid,pages:()=>doc?.numPages||0,name:()=>name};
+  return {addBook,bookPage,last:k=>books[k]?books[k].numPages-off(k,1e9):1e9,fromBook,openPdf,preview,fromPdf,fromImage,uid,pages:()=>doc?.numPages||0,name:()=>name};
 })();

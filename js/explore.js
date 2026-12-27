@@ -122,22 +122,35 @@ const Explore = app => {
   function veil(ms,on,side){ x.last=on?null:[...S.hide]; for(const m of ms){ const ks=side!=null&&m.s?[V.key(m,side)]:keysOf(m); if(on){ ks.forEach(k=>S.hide.delete(k)); if(S.only) S.only.add(m); else if(!V.shown(m,m.s?'r':'')) S.show.add(m); } else { ks.forEach(k=>S.hide.add(k)); if(side==null) S.show.delete(m); } } }
 
   // Operative walk-through: skin to bone, one named layer at a time.
-  function walk(id){ const e=E().get(id); if(!e) return; const sc=Link.scene(e), L=[].concat(e.layers||[]), steps=L.map(t=>({t,m:[...Link.find(t).filter(m=>!m.mark),...(/capsul/i.test(t)?capsule(e.region):[])]})), risk=Link.find([].concat(e.danger||[]).join('; ')).filter(m=>m.l==='nerve'||m.l==='vessel'); x.walk={id,e,i:0,steps,risk,main:sc.main.filter(m=>!m.mark),view:sc.view,blind:x.walk?.blind||false}; step(0,true); }
+  // at: a step number, c for the way in, r for what is at risk, b to recite.
+  function walk(id,at){ const e=E().get(id); if(!e) return; const sc=Link.scene(e), L=[].concat(e.layers||[]), steps=L.map(t=>({t,m:[...Link.find(t).filter(m=>!m.mark),...(/capsul/i.test(t)?capsule(e.region):[])]})), risk=Link.find([].concat(e.danger||[]).join('; ')).filter(m=>m.l==='nerve'||m.l==='vessel'); x.walk={id,e,i:0,steps,risk,main:sc.main.filter(m=>!m.mark),view:sc.view,blind:at==='b'||x.walk?.blind||false,off:new Set(),mode:{c:'way',r:'risk'}[at]||'layers',one:-1,
+    way:(CORRIDOR[id]||[]).map(c=>({n:c.n,sides:c.sides.map(t=>({t,m:Link.find(t).filter(m=>!m.mark)}))})), perils:[].concat(e.danger||[]).map(t=>({t,m:Link.find(t).filter(m=>!m.mark&&m.l!=='bone')}))}; step(+at||0,true); }
   const capsule=r=>{ const g=V.RGN[r]; return MODELS.filter(m=>m.l==='joint'&&/capsule/i.test(m.n)&&({shoulder:/glenohumeral/,hip:/hip/,knee:/of knee/,elbow:/elbow|humeroulnar/,foot:/ankle|talocrural/}[r]||/./).test(m.n)&&Math.hypot((m.b[0]+m.b[3])/2-g[0],(m.b[1]+m.b[4])/2-g[1],(m.b[2]+m.b[5])/2-g[2])<g[3]*.45); };
   function step(i,fly){
     const w=x.walk, n=w.steps.length; x.scene=true; w.i=Math.max(0,Math.min(n-1,i)); w.shown=!w.blind; const cur=new Set(w.steps[w.i].m.filter(m=>m.l!=='bone'||w.i>=n-2)), later=new Set(w.steps.slice(w.i).flatMap(s=>s.m)), past=w.steps.slice(0,w.i).flatMap(s=>s.m).filter(m=>!later.has(m)&&['muscle','fascia'].includes(m.l));
     const only=new Set([...w.main,...w.risk,...w.steps.flatMap(s=>s.m)]); for(const m of [...only]) if(w.main.length&&!w.main.includes(m)&&['bone','joint'].includes(m.l)&&!cur.has(m)) only.delete(m);
     // Past the plane, the muscles that bound it are retracted: show them faintly.
     if(w.i>=Math.ceil(n*.4)) for(const m of w.main) if(['muscle','fascia'].includes(m.l)&&!cur.has(m)) past.push(m);
-    set({...clear(),plain:true,only,ghost:new Set(past),hot:cur,risk:new Set(w.risk.filter(m=>!cur.has(m))),oneSide:true,aside:w.e.region}); sheet(); if(fly){ const tgt=w.main.filter(m=>['muscle','fascia'].includes(m.l)), all=tgt.length?tgt:w.main; V.frame(focus(all,w.e.region),w.view,{pad:!narrow()&&$('#x').clientWidth-$('#sheet').offsetWidth<520?1.7:1.15}); }
+    let hot=cur, ghost=new Set(past), soft=m=>['muscle','fascia'].includes(m.l);
+    if(w.mode==='way'){ hot=new Set((w.one<0?w.way:[w.way[w.one]]).flatMap(c=>c.sides.flatMap(s=>s.m))); ghost=new Set([...only].filter(m=>soft(m)&&!hot.has(m))); }
+    if(w.mode==='risk'){ hot=new Set(w.one<0?[]:w.perils[w.one].m); w.perils.forEach(p=>p.m.forEach(m=>only.add(m))); ghost=new Set([...only].filter(m=>soft(m)&&!hot.has(m))); }
+    hot.forEach(m=>only.add(m)); const kept=s=>new Set([...s].filter(m=>!w.off.has(sortOf(m))));
+    set({...clear(),plain:true,only:kept(only),ghost:kept(ghost),hot:kept(hot),risk:kept(new Set(w.risk.filter(m=>!hot.has(m)))),oneSide:true,aside:w.e.region}); sheet(); if(fly){ const tgt=w.main.filter(m=>['muscle','fascia'].includes(m.l)), all=tgt.length?tgt:w.main; V.frame(focus(all,w.e.region),w.view,{pad:!narrow()&&$('#x').clientWidth-$('#sheet').offsetWidth<520?1.7:1.15}); }
   }
   // Long structures would pull the view away from the wound, so frame the part inside the region.
   const focus=(ms,r)=>{ const g=V.RGN[r]; if(!g) return ms; const h=g[3]/2; return [{b:[g[0]-h*.45,g[1]-h,g[2]-h*.4,g[0]+h*.45,g[1]+h,g[2]+h*.4]}]; };
-  function walkHtml(){ const w=x.walk, n=w.steps.length;
-    return `<header><div><p>Skin to bone, step ${w.i+1} of ${n}</p><h1>${esc(w.e.name)}</h1></div><button class="ib fold" data-act="xfold" aria-label="${x.closed?'Open details':'Fold details'}" aria-expanded="${!x.closed}">${icon(x.closed===narrow()?I.up:I.down)}</button><button class="ib" data-act="xclose" aria-label="Close">${icon(I.close)}</button></header>
+  const sortOf=m=>({joint:'bone',fascia:'muscle'})[m.l]||m.l;
+  const names=ms=>[...new Set(ms.map(m=>NM(m)))].slice(0,6).join(', ');
+  function walkHtml(){ const w=x.walk, n=w.steps.length, tab=(m,t)=>`<button data-act="xmode" data-m="${m}" aria-pressed="${w.mode===m}">${t}</button>`;
+    const pickRow=(i,t,ms)=>`<li><button class="st" data-act="xone" data-i="${i}" aria-pressed="${w.one===i}"${ms.length?'':' disabled'}>${esc(t)}<small>${ms.length?esc(names(ms)):'Not in the 3D model'}</small></button></li>`;
+    const about='<p class="soft small">The colours mark whole structures on one model, not a cut or a safe distance. Courses differ between people.</p>';
+    const body=w.mode==='way'?`<ul class="picks">${w.way.map((c,i)=>pickRow(i,`${c.n}: ${c.sides.map(s=>s.t.replace(/;/g,',')).join(' and ')}`,c.sides.flatMap(s=>s.m))).join('')}</ul>${about}`:w.mode==='risk'?`<ul class="picks">${w.perils.map((p,i)=>pickRow(i,p.t,p.m)).join('')}</ul>${about}`:'';
+    const show=`<div class="shows" role="group" aria-label="Show in the model">${[['muscle','Muscles'],['nerve','Nerves'],['vessel','Vessels'],['bone','Bones']].map(([k,t])=>`<button data-act="xshow" data-k="${k}" aria-pressed="${!w.off.has(k)}">${t}</button>`).join('')}</div>`;
+    return `<header><div><p>${w.mode==='way'?'The way in':w.mode==='risk'?'Structures at risk':`Skin to bone, step ${w.i+1} of ${n}`}<a href="#e-${w.id}">Full page</a></p><h1>${esc(w.e.name)}</h1></div><button class="ib fold" data-act="xfold" aria-label="${x.closed?'Open details':'Fold details'}" aria-expanded="${!x.closed}">${icon(x.closed===narrow()?I.up:I.down)}</button><button class="ib" data-act="xclose" aria-label="Close">${icon(I.close)}</button></header>
+    <div class="seg wide" role="group" aria-label="What to look at">${tab('layers','Layers')}${w.way.length?tab('way','Way in'):''}${w.perils.length?tab('risk','At risk'):''}</div>${show}${body||`
     <ol class="steps">${w.steps.map((s,i)=>`<li class="${i<w.i?'past':i===w.i?'now':'next'}">${i===w.i&&w.shown?`<div class="st" aria-current="step">${app.rich(s.t)}</div>`:`<button class="st" data-act="xstep" data-i="${i}">${w.blind&&i>=w.i?`<span class="blank">${i===w.i?'Say this layer, then tap to check':'Hidden'}</span>`:esc(s.t)}</button>`}</li>`).join('')}</ol>
     ${w.e.danger?`<div class="riskbox"><h2>At risk</h2><ul>${[].concat(w.e.danger).map(d=>`<li>${app.rich(d)}</li>`).join('')}</ul></div>`:''}
-    <div class="row foot walkbar"><button data-act="xstep" data-i="${w.i-1}"${w.i?'':' disabled'}>Back</button><button class="go" data-act="xstep" data-i="${w.i+1}"${w.i<n-1?'':' disabled'}>Next layer</button><label class="chk"><input type="checkbox" id="blind"${w.blind?' checked':''}>Recite first</label></div>`; }
+    <div class="row foot walkbar"><button data-act="xstep" data-i="${w.i-1}"${w.i?'':' disabled'}>Back</button><button class="go" data-act="xstep" data-i="${w.i+1}"${w.i<n-1?'':' disabled'}>Next layer</button><label class="chk"><input type="checkbox" id="blind"${w.blind?' checked':''}>Recite first</label></div>`}`; }
 
   // Moving between things.
   const push=()=>{ const s={sel:x.sel,entry:x.entry,region:x.region,group:x.group,tree:x.tree,at:$('#sheet')?.scrollTop||0}; if(s.sel||s.entry||s.region||s.group||s.tree) x.stack.push(s); if(x.stack.length>12) x.stack.shift(); };
@@ -146,7 +159,7 @@ const Explore = app => {
     if(x.q) return choose(h);
     if(!h){ if(x.walk) return; if(narrow()&&(x.sel||x.entry||x.region||x.group||x.tree)){ x.closed=!x.closed; x.tall=false; $('#x').classList.toggle('closed',x.closed); sheet(); } else if(x.sel||x.group){ const g=x.group; reset(); x.stack=[]; S.sel=null; if(g) browse(); else V.apply(); sheet(); } return; }
     if(h.region){ if(app.route()!=='explore'){ app.to('x-r-'+h.region); return; } push(); reset(); x.region=h.region; browse(); sheet(); V.region(h.region); return; }
-    if(x.walk){ if(h.m){ bar(V.name(h.m,h.side)); setTimeout(()=>bar(''),1800); } return; }
+    if(x.walk){ if(h.m){ bar(V.name(h.m,h.side)+(x.walk.risk.includes(h.m)?', at risk here':'')); setTimeout(()=>bar(''),1800); } return; }
     if(!keep) push(); reset();
     if(h.mark){ x.sel=h; S.sel=null; V.apply(); sheet(); return; }
     try{ localStorage.setItem('osteon-hint','1'); }catch{} $('#hint3')?.remove(); dig(h); x.sel=h; if(narrow()&&h.point&&x.core?.L.length>1){ x.closed=true; $('#x')?.classList.add('closed'); } const pr=S.extra; S.sel={m:h.m,side:h.side}; if(!S.only) set({hot:new Set(),ghost:S.ghost,extra:pr}); else V.apply(); sheet();
@@ -293,7 +306,8 @@ const Explore = app => {
     xpick(b){ shut(); const m=MODELS[+b.dataset.k]; if(!m) return; const s=m.s?(x.sel?.side||'r'):''; if(!S.on[m.l]&&!S.only) S.on={...S.on,[m.l]:true}, S.peel=m.d&&S.peel>m.d?Math.max(.001,m.d-.01):S.peel; if(S.only&&!S.only.has(m)) S.only=null; pick({m,side:s}); set({}); dock(); flyTo(); },
     xmark(b){ shut(); const m=Link.marks[+b.dataset.i]; if(!S.on.bone) S.on.bone=true; x.peel=100; base(); pick({mark:m,side:m.s?'r':''}); const g=V.RGN[regionAt(m.p)]; V.frame([m],m.p[2]<g[2]-1.5?'back':'front',{min:11}); dock(); },
     xregion(b){ shut(); pick({region:b.dataset.r}); },
-    xwalk(b){ if(app.route()!=='explore'){ app.to('w-'+b.dataset.id); return; } push(); reset(); walk(b.dataset.id); },
+    xwalk(b){ if(app.route()!=='explore'){ app.to('w-'+b.dataset.id+(b.dataset.at?'.'+b.dataset.at:'')); return; } push(); reset(); walk(b.dataset.id); },
+    xmode(b){ x.walk.mode=b.dataset.m; x.walk.one=-1; step(x.walk.i); }, xone(b){ const w=x.walk, i=+b.dataset.i; w.one=w.one===i?-1:i; step(w.i); }, xshow(b){ const o=x.walk.off, k=b.dataset.k; o.has(k)?o.delete(k):o.add(k); step(x.walk.i); },
     xstep(b){ const i=+b.dataset.i, w=x.walk; if(w.blind&&i===w.i&&!w.shown){ w.shown=true; sheet(); $('#sheet')?.querySelector('.now')?.scrollIntoView({block:'nearest'}); return; } step(i); $('#sheet')?.querySelector('.now')?.scrollIntoView({block:'nearest'}); },
     xquiz(b){ app.quiz3(b.dataset.r); },
     // words in entry text that name a structure
@@ -308,7 +322,7 @@ const Explore = app => {
     if($('#stage')!==el) return; x.q=null; S.quiz=false; dock(); sheet();
     const first=!x.seen; x.seen=true; const early=!arg&&!x.pending&&first&&(x.entry||x.sel||x.region||x.walk);
     if(early){ V.home(1); if(x.walk) step(x.walk.i,true); else if(x.entry) entry(x.entry,true); else { base(); if(x.sel?.m) S.sel={m:x.sel.m,side:x.sel.side}; set({}); sheet(); flyTo(); } return; }
-    if(arg.startsWith('w-')) walk(arg.slice(2)); else if(arg.startsWith('r-')&&RN[arg.slice(2)]){ reset(); x.region=arg.slice(2); base(); sheet(); if(first) V.home(1); V.region(x.region); } else if(arg){ if(first) V.home(1); entry(arg); }
+    if(arg.startsWith('w-')) walk(...arg.slice(2).split('.')); else if(arg.startsWith('r-')&&RN[arg.slice(2)]){ reset(); x.region=arg.slice(2); base(); sheet(); if(first) V.home(1); V.region(x.region); } else if(arg){ if(first) V.home(1); entry(arg); }
     else if(x.pending){ const t=x.pending; x.pending=''; reset(); base(); sheet(); light(Link.find(t)); }
     else if(first||x.was3){ x.was3=false; reset(); base(); V.home(first?1:700); } else if(x.walk) step(x.walk.i); else if(x.entry) entry(x.entry,true); else base();
   }

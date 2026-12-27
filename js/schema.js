@@ -14,7 +14,7 @@ const TYPES = {
     roots:{label:'Roots'},
     action:{label:'Action', card:'Main action of {n}?'},
     relations:{label:'Relations', card:'Key relations of {n}?', opt:true},
-    blood:{label:'Blood supply', card:'Blood supply of {n}?', opt:true, own:true},
+    blood:{v:3, label:'Blood supply', card:'Blood supply of {n}?', opt:true, own:true},
     pearl:{label:'Clinical point'} }},
   nerve: { label:'Nerve', plural:'Nerves', fields:{
     roots:{label:'Roots', card:'Root values of the {n}?', quiz:true},
@@ -24,11 +24,19 @@ const TYPES = {
     risk:{label:'Where it is at risk', card:'Where is the {n} at risk?'},
     test:{label:'Bedside test', card:'How do you test the {n}?'} }},
   approach: { label:'Approach', plural:'Surgical approaches', fields:{
-    use:{label:'Used for'},
-    position:{label:'Position'},
+    site:{label:'Site', pick:'By region', opt:true, v:4},
+    use:{label:'Indications'},
+    position:{label:'Positioning'},
+    surface:{label:'Surface landmarks', list:true, card:'Surface landmarks of the {n} approach?', opt:true, v:4},
+    incision:{label:'Incision', v:4},
     plane:{label:'Internervous plane', card:'Internervous plane of the {n} approach?', quiz:true},
     layers:{label:'Layer by layer', list:true, card:'Talk through the layers of the {n} approach.'},
+    deep:{label:'Number of the first deep layer', v:4},
+    bounds:{label:'Boundaries', list:true, v:4},
     danger:{label:'Structures at risk', list:true, card:'Structures at risk in the {n} approach?'},
+    protect:{label:'How to protect them', list:true, card:'How are the structures at risk protected in the {n} approach?', opt:true, v:4},
+    compl:{label:'Complications', list:true, card:'Complications of the {n} approach?', opt:true, v:4},
+    pearl:{label:'Clinical point', v:4},
     extend:{label:'Extension'} }},
   space: { label:'Space', plural:'Spaces and compartments', fields:{
     bounds:{label:'Boundaries', list:true, card:'Boundaries of the {n}?'},
@@ -37,7 +45,7 @@ const TYPES = {
   bone: { label:'Bone', plural:'Bones', fields:{
     landmarks:{label:'Landmarks', list:true, card:'Main landmarks of the {n}?'},
     attach:{label:'Attachments', list:true, card:'What attaches where on the {n}?'},
-    blood:{label:'Blood supply', card:'Blood supply of the {n}?', opt:true},
+    blood:{v:3, label:'Blood supply', card:'Blood supply of the {n}?', opt:true},
     pearl:{label:'Clinical point'} }},
   joint: { label:'Joint', plural:'Joints and ligaments', fields:{
     kind:{label:'Type'},
@@ -78,15 +86,21 @@ const TYPES = {
     answer:{label:'Answer', card:'{prompt}'},
     pearl:{label:'Why it matters'} }}
 };
+// v: the release a field came with. An entry edited before that borrows it from the built-in one.
 // Every type can also carry these. All are optional, and none makes a flashcard. data/db.js fills them.
-const HEAD={formal:{label:'Anatomical name'},aka:{label:'Also called',list:true},cls:{label:'Classification'}}, TAIL={parts:{label:'Includes',list:true},vary:{label:'Variations'},src:{label:'Other sources'}};
+const HEAD={formal:{v:3,label:'Anatomical name'},aka:{v:3,label:'Also called',list:true},cls:{v:3,label:'Classification'}}, TAIL={parts:{v:3,label:'Includes',list:true},vary:{v:3,label:'Variations'},src:{v:3,label:'Other sources'}};
 for(const d of Object.values(TYPES)) d.fields={...HEAD,...d.fields,...TAIL,netter:{label:'Netter page'},sobotta:{label:'Sobotta page'},yokochi:{label:'Yokochi page'}};
+TYPES.approach.fields.campbell={label:'Campbell page', v:4};
 // Quiz options from the same family are never offered together, as both could be argued correct.
 const FAMILIES = [/radial|interosseous nerve \(PIN/i,/median|AIN/,/ulnar/i,/tibial|plantar|sciatic/i,/peroneal|sciatic/i,/^none/i,/subscapular n/i,/femoral/i,/scapholunate|carpal instab/i,/superior labr|biceps/i,/impingement|supraspinatus/i,/ACL|anterior cruciate/i,/PCL|posterior cruciate|posterolateral corner/i,/sacroiliac|hip joint/i,/root|cervical/i,/myelopathy|upper motor/i,/carpal tunnel|median/i,/syndesmo|deltoid/i,/subscapularis/i,/infraspinatus/i,/anterior.*instability/i];
 // Nor are two where one only adds words to the other: "S1, S2" and "S1, S2 (from the tibial nerve)".
 const words = s => new Set(s.toLowerCase().match(/[a-z0-9]+/g)?.filter(w=>!/^(a|and|by|from|in|of|on|or|the|to|with)$/.test(w)));
 const within = (a,b) => { const A=words(a), B=words(b); return [...A].every(w=>B.has(w)) || [...B].every(w=>A.has(w)); };
 const related = (a,b) => within(a,b) || FAMILIES.some(r => r.test(a) && r.test(b));
+
+// Where an approach belongs. Set by its site, or else by its region; a spine approach without a site has no level.
+const SITES=[['shoulder','Shoulder'],['humerus','Humerus'],['elbow','Elbow'],['forearm','Forearm'],['wrist','Wrist and hand'],['pelvis','Pelvis and acetabulum'],['hip','Hip'],['femur','Femur'],['knee','Knee'],['tibia','Tibia'],['ankle','Ankle'],['foot','Foot'],['cervical','Cervical spine'],['thoracic','Thoracic spine'],['lumbar','Lumbar spine']], NOSITE=['spine','Spine, no level set'];
+const siteOf=e=>SITES.some(s=>s[0]===e.site)?e.site:{arm:'humerus',hand:'wrist',thigh:'femur',leg:'tibia',foot:'ankle'}[e.region]||e.region;
 
 const BASE = [];
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);

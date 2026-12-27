@@ -16,18 +16,21 @@ Personal study app for surgical anatomy. Plain HTML, CSS and JavaScript, no fram
 | `js/skeleton.js` | Flat region map, used only where 3D is unavailable |
 | `data/refs.js` | Sobotta and Yokochi page numbers |
 | `data/db.js` | Other names, class, blood supply, variations, subspecialties and later entries, each with its source |
+| `data/approach.js` | Surgical approaches: the learning fields, 13 later approaches, the structures on each side of the way in, sources |
 | `js/relate.js` | Works out relationships from the entries' own text, and ranks search |
 | `models/*` | 3D geometry, built by `tools/build-models.mjs` and packed by `tools/pack-models.mjs`. `js/mesh.js` reads it |
 | `tools/check-links.js` | Reports text that names no part of the model |
 | `js/app.js` | Views and actions |
-| `tools/check.js` | Content validator: run `node tools/check.js` after editing data, or `node tools/check.js osteon-3.0-report.md` to write the full report. `tools/ids.txt` holds the ids that must never change |
+| `tools/check.js` | Content validator: run `node tools/check.js` after editing data, or `node tools/check.js osteon-report.md` to write the full report. `tools/ids.txt` holds the ids that must never change |
+| `tools/check-approach.js` | Opens every surgical approach in a browser: the ten parts, its quiz, its 3D views. Run after `tools/build-web.py` |
 
 **Add content:** use "Add an entry" in the app, or add a line to a data file.
 **Add a type** (for example, fracture classifications): add one object to `TYPES`; no other code changes.
 **Keep ids stable:** an entry's id comes from its type and name, and review history hangs on it. Renaming a built-in entry in a data file resets its cards.
 
-The text is written mainly from Netter's Concise Orthopaedic Anatomy, 2nd edition, with printed page numbers. Other sources are named in the entry and on the Sources page. No book pages are included.
+The text is written mainly from Netter's Concise Orthopaedic Anatomy, 2nd edition, with printed page numbers. Surgical approaches come mainly from Campbell's Operative Orthopaedics, 14th edition. Other sources are named in the entry and on the Sources page. No book pages are included.
 
 The files in `models/` derive from BodyParts3D (The Database Center for Life Science, CC BY-SA 2.1 Japan) and Z-Anatomy (CC BY-SA 4.0). They were cut down, mirrored, simplified, recoloured and partly renamed, and are shared under CC BY-SA 4.0.
 
-The live app is `dist/web`, made by `python3 tools/build-web.py` and copied to the `main` branch. Before a release, run `node tools/check.js`, `node tools/check-save.js` and `node tools/check-quiz.js`.
+The live app is `dist/web`, made by `python3 tools/build-web.py` and copied to the `main` branch. Before a release, run `node tools/check.js`, `node tools/check-save.js`, `node tools/check-approach.js` and `node tools/check-quiz.js`.
+| `tools/check-approach.js` | Opens every surgical approach in a browser: the ten parts, its quiz, its 3D views. Run after `tools/build-web.py` |
