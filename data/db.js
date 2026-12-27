@@ -145,7 +145,7 @@ Irregular bones|Typical vertebrae`);
 muscle|Pectoralis major||Pec major|clavicular head;sternal head;sternocostal head
 muscle|Latissimus dorsi||Lats;latissimus
 muscle|Biceps brachii||Biceps|long head of biceps;short head of biceps
-muscle|Triceps brachii||Triceps|long head of triceps;lateral head;medial head of triceps
+muscle|Triceps brachii||Triceps|long head of triceps;lateral head of triceps;medial head of triceps
 muscle|Flexor carpi radialis||FCR
 muscle|Flexor carpi ulnaris||FCU
 muscle|Flexor digitorum superficialis||FDS;Flexor digitorum sublimis
@@ -417,7 +417,7 @@ const TENDONS=[
   ['Achilles tendon',['achilles tendon','achilles','calcaneal tendon','tendo calcaneus'],['Gastrocnemius','Soleus'],'318'],
   ['Conjoined tendon of the coracoid',['conjoint tendon','conjoined tendon'],['Biceps brachii','Coracobrachialis'],'128'],
   ['Quadriceps tendon',['quadriceps tendon','quadriceps','quads'],['Rectus femoris','Vastus lateralis','Vastus medialis','Vastus intermedius'],'304'],
-  ['Pes anserinus',['pes anserinus','pes'],['Sartorius','Gracilis','Semitendinosus'],'286'],
+  ['Pes anserinus',['pes anserinus','the pes'],['Sartorius','Gracilis','Semitendinosus'],'286'],
   ['Common flexor tendon',['common flexor tendon','common flexor origin','common flexors'],['Pronator teres','Flexor carpi radialis','Palmaris longus','Flexor carpi ulnaris','Flexor digitorum superficialis'],'163'],
   ['Common extensor tendon',['common extensor tendon','common extensor origin','common extensors'],['Extensor carpi radialis brevis','Extensor digitorum communis','Extensor digiti minimi','Extensor carpi ulnaris'],'166'],
   ['Iliotibial band',['iliotibial band','iliotibial tract','IT band','ITB'],['Tensor fasciae latae','Gluteus maximus'],'250'],
@@ -425,7 +425,7 @@ const TENDONS=[
 // Words that stand for several muscles at once.
 const TEAMS=[['rotator cuff|cuff',['Supraspinatus','Infraspinatus','Teres minor','Subscapularis']],['hamstrings|hamstring',['Semitendinosus','Semimembranosus','Biceps femoris']],['peroneals|peroneal tendons',['Peroneus longus','Peroneus brevis']],['adductors',['Adductor longus','Adductor brevis','Adductor magnus']],['vasti',['Vastus lateralis','Vastus medialis','Vastus intermedius']],['thenar muscles',['Abductor pollicis brevis','Flexor pollicis brevis','Opponens pollicis']],['hypothenar muscles',['Abductor digiti minimi','Flexor digiti minimi brevis','Opponens digiti minimi']],['short external rotators',['Piriformis','Obturator internus','Superior and inferior gemelli','Quadratus femoris']],['triceps surae',['Gastrocnemius','Soleus']]];
 
-// Subspecialties. An entry belongs to every one whose rule it meets, so older entries and your own are placed without being edited.
+// Subspecialties. An entry belongs to every one whose rule it meets, so older entries and your own are placed without being edited. One that meets none has no subspecialty.
 const SUBS={trauma:'Orthopaedic trauma',spine:'Spine surgery',sports:'Sports medicine',arthro:'Arthroplasty',hand:'Hand and upper extremity',foot:'Foot and ankle',paeds:'Paediatric orthopaedics',onc:'Musculoskeletal oncology',rehab:'Orthopaedic rehabilitation'};
 const subsOf=e=>{ const is=(t,re)=>e.type===t&&(!re||re.test(e.id)), use=String(e.use||''), up=/shoulder|arm|elbow|hand/.test(e.region), out=[];
   const put=(k,yes)=>yes&&out.push(k);
@@ -436,4 +436,4 @@ const subsOf=e=>{ const is=(t,re)=>e.type===t&&(!re||re.test(e.id)), use=String(
   put('paeds',is('injury',/scoliosis|torticollis|sprengel|synostosis|panner|madelung|club|syndactyly|duplication|developmental|perthes|transient|slipped|blount|osgood|bowing|cavus|adductus|flatfoot|coalition|vertical-talus|supracondylar|subluxation/)||is('test',/barlow|ortolani|galeazzi|coleman/)||is('fact',/childhood|ossification/)||is('approach',/ludloff/));
   put('onc',is('approach',/smith-robinson|anterolateral-humerus|volar-henry|smith-petersen|lateral-femur/)||is('space',/m-compartments|thigh-comp|leg-comp/)||is('fact',/sarcoma|tumour/));
   put('rehab',is('muscle')||is('joint')||is('root')||is('fact',/movement|range|rhythm|tracking|locking/)||is('test',/heel-rise|trendelenburg|thomas|ober|ely|coleman/));
-  return out.length?out:['trauma']; };
+  return out; };

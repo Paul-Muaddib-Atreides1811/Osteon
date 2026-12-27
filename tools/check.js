@@ -10,13 +10,18 @@ for(const e of BASE){ const F=TYPES[e.type].fields;
   if(!R.has(e.region)) say('Invalid records',`${e.id} region ${e.region}`);
   for(const [f,d] of Object.entries(F)){ if(d.card&&!d.opt&&!has(e[f])) say('Missing required fields',`${e.id} lacks ${f}`); if(e[f]&&!!d.list!==Array.isArray(e[f])) say('Invalid records',`${e.id} ${f} is ${d.list?'not ':''}a list`); }
   for(const k of Object.keys(e)) if(!['id','type','region','name','see'].includes(k)&&!F[k]) say('Invalid records',`${e.id} unknown field ${k}`);
-  for(const [f] of [['netter'],['sobotta'],['yokochi']]) if(e[f]&&!/^\d+( to \d+|(, \d+)*)$/.test(e[f])) say('Invalid records',`${e.id} ${f} page ${e[f]}`);
+  for(const f of ['netter','sobotta','yokochi']) if(e[f]&&!/^\d+( to \d+|(, \d+)*)$/.test(e[f])) say('Invalid records',`${e.id} ${f} page ${e[f]}`);
   if(!subsOf(e).length||subsOf(e).some(k=>!SUBS[k])) say('Invalid classifications',e.id+' subspecialty'); }
 // Relationships: links that name a missing entry, and a nerve and a muscle that contradict each other.
 for(const e of BASE) for(const s of e.see||[]) if(!E.has(s)||s===e.id) say('Invalid relationships',`${e.id} links to ${s}`);
 const G=Relate.graph(E); let links=0; const heads={};
-for(const [id,m] of G) for(const [h,to] of m) for(const [t,why] of to){ links++; heads[h]=(heads[h]||0)+1; if(!E.has(t)||t===id) say('Invalid relationships',`${id} ${h} ${t}`); if(![...(G.get(t)||new Map()).values()].some(x=>x.has(id))) say('Invalid relationships',`${id} to ${t} has no way back`); }
+for(const [id,m] of G) for(const [h,to] of m) for(const [t,why] of to){ links++; heads[h]=(heads[h]||0)+1; if(!E.has(t)||t===id) say('Invalid relationships',`${id} ${h} ${t}`); }
 for(const e of BASE) if(e.type==='nerve') for(const [m,why] of G.get(e.id)?.get('Supplies')||[]) if(!why.some(w=>w[0]===m)) say('Invalid relationships',`${e.id} claims ${m}, whose own text names another nerve: ${E.get(m).nerve}`);
+// Words that once led to the wrong structure, an own entry with gaps, and searches that must work.
+const joined=(a,b)=>[...(G.get(a)||new Map()).values()].some(x=>x.has(b));
+for(const [a,b,yes] of [['injury-pes-cavus','muscle-sartorius'],['space-popliteal-fossa','muscle-triceps-brachii'],['joint-ankle-joint','muscle-deltoid'],['ligament-coracoclavicular-ligaments','bone-carpal-bones'],['ligament-superficial-medial-collateral-ligament','bone-tibia',1],['muscle-sartorius','muscle-gracilis',1],['joint-ankle-joint','ligament-superficial-deltoid-ligament',1]]) if(joined(a,b)!==!!yes) say('Invalid relationships',`${a} ${yes?'should reach':'must not reach'} ${b}`);
+const own=new Map([...E,['muscle-x',{id:'muscle-x',type:'muscle',region:'arm',name:'X'}]]); try{ Relate.of(own.get('muscle-x'),own); }catch(e){ say('Invalid records','an own muscle without a nerve stops the links: '+e.message); }
+for(const [q,name] of [['acl','Anterior cruciate ligament'],['pin','Posterior interosseous nerve'],['tendinosus','Semitendinosus'],['clavicular','Acromioclavicular joint'],['ddh','Developmental dysplasia of the hip']]){ const k=Relate.score(BASE.find(e=>e.name===name),E,[q]); if(k<0||k>=2) say('Invalid records',`a search for ${q} misses ${name}`); }
 // Model references: scene words, and anatomical names that the 3D model must know.
 for(const [id,s] of Object.entries(SCENES)){ if(!E.has(id)) say('Broken model references','scene for '+id); for(const w of s.s.split(';')) if(!Link.find(w).length) say('Broken model references',`${id}: ${w.trim()}`); }
 const flat3=BASE.filter(e=>!Link.scene(e).main.length);

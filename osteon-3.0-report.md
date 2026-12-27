@@ -1,6 +1,6 @@
 # Osteon database report
 
-564 entries, 25 of them new. 1551 flashcards. 1550 relationships, each readable from both sides.
+564 entries, 25 of them new. 1551 flashcards. 1546 relationships, each readable from both sides.
 
 ## Coverage
 
@@ -38,12 +38,12 @@ Shared fields: anatomical name 39, also called 212, classification 155, includes
 | Relationship | Links |
 |---|---|
 | Spinal roots | 321 |
-| Injuries and conditions | 252 |
+| Injuries and conditions | 249 |
 | Attaches to | 244 |
-| Structures involved | 236 |
+| Structures involved | 233 |
 | Muscles it reaches | 230 |
-| Spaces and compartments | 184 |
-| Borders and contents | 184 |
+| Spaces and compartments | 183 |
+| Borders and contents | 183 |
 | Neighbours | 162 |
 | Muscles attached | 155 |
 | Nerve supply | 101 |

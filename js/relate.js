@@ -44,7 +44,7 @@ const Relate=(()=>{
     // The entries a text names. A word shared by two entries (the MCL of elbow and knee) goes to the one in the same limb, then the same region.
     const named=(text,e,body)=>{ const out=new Set(), dict=body?words:signs; for(const [m] of String(text).matchAll(body?reB:reS)){ let c=dict.get(m)||(abbr(m)?null:dict.get(low(m))); if(!c||c.has(e.id)) continue; c=[...c].filter(i=>E.get(i).type!=='ligament'||LIMB[E.get(i).region]===LIMB[e.region]||low(E.get(i).name)===low(m)); if(c.length>1){ const a=c.filter(i=>LIMB[E.get(i).region]===LIMB[e.region]); c=a.length?a:[]; const b=c.filter(i=>E.get(i).region===e.region); if(b.length&&c.some(i=>E.get(i).name.startsWith(E.get(b[0]).name)||low(E.get(i).name)===low(m)||arr(E.get(i).aka).some(x=>low(x)===low(m)))) c=b; } c.forEach(i=>out.add(i)); } return out; };
     const g=new Map(), link=(a,h,b,why)=>{ if(!g.has(a)) g.set(a,new Map()); const m=g.get(a); if(!m.has(h)) m.set(h,new Map()); if(!m.get(h).has(b)) m.get(h).set(b,[]); m.get(h).get(b).push(why); };
-    for(const e of E.values()) for(const [t,fs,to,here,there] of RULES) if(e.type===t) for(const f of fs) for(const i of named(t==='muscle'&&f==='nerve'?e[f].replace(/\b(median|ulnar|radial|medial plantar|lateral plantar|common peroneal)\b(?! nerve)/gi,'$& nerve'):f==='roots'?levels(e[f]):arr(e[f]).join('; '),e,BODY.includes(to[0]))) if(to.includes(E.get(i).type)){ const h=here==='Injuries and conditions'&&E.get(i).type==='test'?'Examination':here; link(e.id,h,i,[e.id,f]); link(i,there==='Structures involved'&&E.get(i).type==='test'?'Structures tested':there,e.id,[e.id,f]); }
+    for(const e of E.values()) for(const [t,fs,to,here,there] of RULES) if(e.type===t) for(const f of fs) for(const i of named(t==='muscle'&&f==='nerve'?String(e[f]||'').replace(/\b(median|ulnar|radial|medial plantar|lateral plantar|common peroneal)\b(?! nerve)/gi,'$& nerve'):f==='roots'?levels(e[f]):arr(e[f]).join('; '),e,BODY.includes(to[0]))) if(to.includes(E.get(i).type)){ const h=here==='Injuries and conditions'&&E.get(i).type==='test'?'Examination':here; link(e.id,h,i,[e.id,f]); link(i,there==='Structures involved'&&E.get(i).type==='test'?'Structures tested':there,e.id,[e.id,f]); }
     for(const [n,,ns,p] of TENDONS){ const m=ids(ns); for(const a of m) for(const b of m) if(a!==b) link(a,n,b,['Netter',p]); }
     return g;
   }
@@ -56,7 +56,9 @@ const Relate=(()=>{
   function score(e,E,q){
     at(E); hay??=new Map();
     let h=hay.get(e.id); if(!h) hay.set(e.id,h=[e.name,[e.formal,...arr(e.aka),...arr(e.parts),...[...TENDONS.map(t=>[t[1].join(' ; '),t[2]]),...TEAMS].filter(t=>e.type==='muscle'&&t[1].includes(e.name)).map(t=>t[0])].join(' ; '),[REGIONS.find(r=>r[0]===e.region)?.[1],TYPES[e.type].label,TYPES[e.type].plural,...subsOf(e).map(k=>SUBS[k])].join(' ; '),flat(e),of(e,E).flatMap(([h,es])=>[h,...es.map(x=>x.name)]).join(' ; ')].map(low));
-    let worst=0; for(const w of q){ const re=new RegExp('(?<![a-z0-9])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+(w.length<4?'(?![a-z0-9])':'')), re2=new RegExp('(?<![a-z0-9])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')); let k=h.findIndex(t=>re.test(t)); if(k<0){ k=h.findIndex(t=>re2.test(t)); if(k>=0) k+=.5; } if(k<0) return -1; worst=Math.max(worst,k); } return worst;
+    let worst=0; for(const w of q){ const t=w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), start='(?<![a-z0-9])';
+      // A whole word beats the start of a word, and that beats the middle of one.
+      const k=Math.min(...[[start+t+(w.length<4?'(?![a-z0-9])':''),0],[start+t,.5],...(w.length>3?[[t,.7]]:[])].map(([r,extra])=>{ const re=new RegExp(r), i=h.findIndex(x=>re.test(x)); return i<0?9:i+extra; })); if(k===9) return -1; worst=Math.max(worst,k); } return worst;
   }
-  return {of,score,graph:at,RULES};
+  return {of,score,graph:at};
 })();
