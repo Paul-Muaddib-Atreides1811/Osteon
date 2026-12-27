@@ -12,7 +12,7 @@ D=lambda p:('dcm',p)
 SP=lambda n:[(f'sag-{s}',q,'sag',('mha',f'raw/spider/{n}_{s}.mha'),{'lab':f'raw/spider/masks/masks_{n}_{s}.mha','own':1,**SPT[n,s]}) for s,q in (('t2','T2 FS' if n==237 else 'T2'),('t1','T1'))]
 SPT={(237,'t2'):{'t':1.5,'tr':2745.9,'te':80},(237,'t1'):{'t':1.5,'tr':575,'te':8},(174,'t2'):{'t':3,'tr':3804,'te':120},(174,'t1'):{'t':3,'tr':600,'te':13.8},(223,'t2'):{'t':3,'tr':3755.5,'te':120},(223,'t1'):{'t':3,'tr':600,'te':13.8}}
 # Healthy volunteers: knees (both echoes of a 3D DESS scan) and the spine from the skull down to about L2, cropped so that no face is left
-DESS=lambda n,x,echo2,h:[(f'{s}-dess','DESS',s,('nii',f'raw/qdess/{n}_echo0.nii.gz'),{'box':[*x,0,512,0,512],**o}) for s,o in (('sag',{'own':1,'hand':h}),('cor',{'step':3,'lv':h}),('ax',{'step':3,'lv':h}))]+[('sag-t2','DESS T2','sag',('nii',f'raw/qdess/{n}_echo1.nii.gz'),{'box':[*x,0,512,0,512],'own':1,'hand':h})]*echo2
+DESS=lambda n,x,echo2,h:[(f'{s}-dess-named','DESS',s,('nii',f'raw/qdess/{n}_echo0.nii.gz'),{'box':[*x,0,512,0,512],**o}) for s,o in (('sag',{'own':1,'hand':h}),('cor',{'step':3,'lv':h}),('ax',{'step':3,'lv':h}))]+[('sag-t2-named','DESS T2','sag',('nii',f'raw/qdess/{n}_echo1.nii.gz'),{'box':[*x,0,512,0,512],'own':1,'hand':h})]*echo2
 WST2,WST1=(('nii',f'raw/ws/unfErssm002-{s}w.nii.gz') for s in ('T2','T1'))
 # Clinical scans without a report that look normal on every slice. The numbers are those of the TotalSegmentator MRI set.
 TS=lambda n,sid,seq,plane,tr,te,t=3,**o:[(sid,seq,plane,('nii',f'raw/ok/{n}.nii.gz'),{'own':1,'tr':tr,'te':te,'t':t,**o})]

@@ -40,7 +40,7 @@ Personal study app for surgical anatomy. Plain HTML, CSS and JavaScript, no fram
 **Add a type** (for example, fracture classifications): add one object to `TYPES`; no other code changes.
 **Keep ids stable:** an entry's id comes from its type and name, and review history hangs on it. Renaming a built-in entry in a data file resets its cards.
 
-The text is written mainly from Netter's Concise Orthopaedic Anatomy, 2nd edition, with printed page numbers. Surgical approaches come mainly from Campbell's Operative Orthopaedics, 14th edition. Other sources are named in the entry and on the Sources page. No book pages are included.
+The text is written mainly from Netter's Concise Orthopaedic Anatomy, 2nd edition, with printed page numbers. Surgical approaches come mainly from Campbell's Operative Orthopaedics, 14th edition. MRI texts were checked against five imaging books, named on the Sources page. Other sources are named in the entry and on the Sources page. No book pages are included.
 
 The files in `models/` derive from BodyParts3D (The Database Center for Life Science, CC BY-SA 2.1 Japan) and Z-Anatomy (CC BY-SA 4.0). They were cut down, mirrored, simplified, recoloured and partly renamed, and are shared under CC BY-SA 4.0.
 
