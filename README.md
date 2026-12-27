@@ -18,6 +18,7 @@ Personal study app for surgical anatomy. Plain HTML, CSS and JavaScript, no fram
 | `js/skeleton.js` | Flat region map, used only where 3D is unavailable |
 | `data/refs.js` | Sobotta and Yokochi page numbers |
 | `data/db.js` | Other names, class, blood supply, variations, subspecialties and later entries, each with its source |
+| `data/practice.js` | Clinical anatomy: mechanism, assessment and imaging of injuries, purpose and limits of tests, what is lost with a nerve or vessel, the imaging entries, and the studies behind the figures |
 | `data/approach.js` | Surgical approaches: the learning fields, 13 later approaches, the structures on each side of the way in, sources |
 | `js/relate.js` | Works out relationships from the entries' own text, and ranks search |
 | `models/*` | 3D geometry, built by `tools/build-models.mjs` and packed by `tools/pack-models.mjs`. `js/mesh.js` reads it |

@@ -1,7 +1,7 @@
 // node tools/check.js [report.md]  Validates the database, and writes the full report when given a file name.
 const fs=require('fs'),path=require('path'),root=path.join(__dirname,'..'),rd=f=>fs.readFileSync(path.join(root,f),'utf8');
-const src=['js/schema.js','data/upper.js','data/lower.js','data/spine.js','data/more.js','data/netter.js','data/clinical.js','data/refs.js','data/db.js','data/approach.js','models/index.js','data/links.js','js/link.js','data/groups.js','js/relate.js','js/srs.js','js/questions.js'].map(rd).join('\n');
-const {BASE,TYPES,REGIONS,SITES,siteOf,CORRIDOR,HEAD,TAIL,SUBS,subsOf,SCENES,Link,Groups,Relate,grade,slips,hard,today,Quest,TOPICS}=new Function('const Viewer={RGN:'+rd('js/viewer.js').match(/const RGN=(\{[\s\S]*?\});/)[1]+'};'+src+';return {BASE,TYPES,REGIONS,SITES,siteOf,CORRIDOR,HEAD,TAIL,SUBS,subsOf,SCENES,Link,Groups,Relate,grade,slips,hard,today,Quest,TOPICS}')();
+const src=['js/schema.js','data/upper.js','data/lower.js','data/spine.js','data/more.js','data/netter.js','data/clinical.js','data/refs.js','data/db.js','data/approach.js','data/practice.js','models/index.js','data/links.js','js/link.js','data/groups.js','js/relate.js','js/srs.js','js/questions.js'].map(rd).join('\n');
+const {BASE,TYPES,REGIONS,SITES,siteOf,CORRIDOR,HEAD,TAIL,SUBS,subsOf,SCENES,SAME,Link,Groups,Relate,grade,slips,hard,today,Quest,TOPICS}=new Function('const Viewer={RGN:'+rd('js/viewer.js').match(/const RGN=(\{[\s\S]*?\});/)[1]+'};'+src+';return {BASE,TYPES,REGIONS,SITES,siteOf,CORRIDOR,HEAD,TAIL,SUBS,subsOf,SCENES,SAME,Link,Groups,Relate,grade,slips,hard,today,Quest,TOPICS}')();
 const bad={'Missing required fields':[],'Duplicate records':[],'Invalid records':[],'Invalid relationships':[],'Broken model references':[],'Invalid classifications':[],'Changed identifiers':[]}, say=(k,t)=>bad[k].push(t);
 const has=v=>Array.isArray(v)?v.length:v, E=new Map(), names=new Map(), R=new Set(REGIONS.map(r=>r[0]));
 for(const e of BASE){ const F=TYPES[e.type].fields;
@@ -26,9 +26,15 @@ for(const [q,name] of [['acl','Anterior cruciate ligament'],['pin','Posterior in
 for(const e of BASE) if(e.type==='approach'){ const n=e.layers.length, text=[e.plane,...e.layers,...e.bounds||[]].join('; ');
   if(!e.netter&&!e.campbell) say('Missing required fields',e.id+' lacks a page'); if(!SITES.some(s=>s[0]===siteOf(e))) say('Invalid classifications',`${e.id} site ${e.site}`);
   if(!(+e.deep>1&&+e.deep<=n)) say('Invalid records',`${e.id} deep ${e.deep} of ${n} layers`); for(const f of ['surface','incision','bounds','protect']) if(!has(e[f])) say('Missing required fields',`${e.id} lacks ${f}`); if(!SCENES[e.id]) say('Broken model references',e.id+' has no scene');
-  for(const c of CORRIDOR[e.id]||[]) for(const w of c.sides.join('; ').split('; ')){ const m=Link.find(w); if(!m.length||m.some(q=>q.mark)) say('Broken model references',`${e.id} corridor ${w}`); else if(!Link.find(text).some(q=>m.includes(q))) say('Invalid relationships',`${e.id} corridor ${w} is not in its text`); } }
+  for(const c of CORRIDOR[e.id]||[]) for(const w of c.sides.join('; ').split('; ')){ const m=Link.find(w,e.region); if(!m.length||m.some(q=>q.mark)) say('Broken model references',`${e.id} corridor ${w}`); else if(!Link.find(text).some(q=>m.includes(q))) say('Invalid relationships',`${e.id} corridor ${w} is not in its text`); } }
 for(const id in CORRIDOR) if(!E.has(id)) say('Invalid relationships','corridor for '+id);
+// Clinical pages: the parts each kind must have, and links that reach a structure, a test or a view.
+const headsOf=e=>Object.keys(Object.fromEntries(G.get(e.id)||[]));
+for(const [t,fs,hs] of [['injury',['mech','exam','imaging'],['Imaging']],['test',['purpose','read','limits'],['Structures tested']],['nerve',['lost'],[]],['vessel',['lost'],[]],['imaging',['netter'],['Landmarks','Injuries and conditions']]]) for(const e of BASE) if(e.type===t){ for(const f of fs) if(!has(e[f])) say('Missing required fields',`${e.id} lacks ${f}`); for(const h of hs) if(!headsOf(e).includes(h)) say('Invalid relationships',`${e.id} has no link under ${h}`); if(t==='injury'&&!headsOf(e).includes('Structures involved')&&!Link.scene(e).main.length) say('Invalid relationships',e.id+' reaches no structure'); if(t==='imaging') for(const x of e.used.split('; ')) if(!BASE.some(b=>b.type==='injury'&&b.name===x)) say('Invalid relationships',`${e.id} names no injury ${x}`); }
 // Model references: scene words, and anatomical names that the 3D model must know.
+// A word shared by arm and leg must open the structure of the limb the entry is about.
+for(const [limb,words] of Object.entries(SAME)) for(const [w,say_] of Object.entries(words)) if(say_&&!Link.find(say_).length) say('Broken model references',limb+' word '+w);
+for(const e of BASE) if(/hip|thigh|knee|leg|foot/.test(e.region)){ const m=Link.scene(e).main.find(m=>/deltoid muscle|of (hand|wrist|humerus|arm|forearm)$/i.test(m.n)); if(m) say('Broken model references',e.id+' opens '+m.n); }
 for(const [id,s] of Object.entries(SCENES)){ if(!E.has(id)) say('Broken model references','scene for '+id); for(const w of s.s.split(';')) if(!Link.find(w).length) say('Broken model references',`${id}: ${w.trim()}`); }
 const flat3=BASE.filter(e=>!Link.scene(e).main.length);
 // Compartments in db.js against the ones the 3D model is grouped by, which were written separately.
