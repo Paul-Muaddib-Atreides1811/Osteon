@@ -17,10 +17,12 @@ const regionOpts=(sel,all='All regions')=>opt([...(all?[['',all]]:[]),...REGIONS
 // Entries: built-in content with your own additions and edits laid over it.
 // An entry you edited in an older release cannot know the newer fields, so it borrows them from the built-in one.
 const late=e=>{ const b=BASE.find(b=>b.id===e.id); return b?Object.fromEntries(Object.entries(TYPES[e.type].fields).filter(([k,d])=>(d.v||0)>(e.v||0)&&b[k]&&(k!=='deep'||arr(e.layers).length===b.layers.length)).map(([k])=>[k,b[k]])):{}; };
+// The borrowed parts come with their sources, added to the ones the older edit already names.
+const cited=e=>{ const b=BASE.find(b=>b.id===e.id); return (e.v||0)<7&&b?.src?{src:[...new Set([e.src,b.src].flatMap(s=>String(s||'').split('; ')).filter(Boolean))].join('; ')}:{}; };
 let E=new Map(), C=new Map(), P=new Map();
 function rebuild(){
   E=new Map(BASE.map(e=>[e.id,e]));
-  for(const r of Store.all('entry')) if(r.entry&&r.key==='entry-'+r.entry.id&&TYPES[r.entry.type]&&RN[r.entry.region]&&r.entry.name) E.set(r.entry.id,{...late(r.entry),...r.entry,mine:true});
+  for(const r of Store.all('entry')) if(r.entry&&r.key==='entry-'+r.entry.id&&TYPES[r.entry.type]&&RN[r.entry.region]&&r.entry.name) E.set(r.entry.id,{...late(r.entry),...r.entry,...cited(r.entry),mine:true});
   C=new Map();
   for(const e of E.values()) for(const [f,d] of Object.entries(TYPES[e.type].fields)) if(d.card&&arr(e[f]).length&&!(d.own&&String(e[f])===String(BASE.find(b=>b.id===e.id)?.[f])))
     C.set(e.id+'-'+f,{id:e.id+'-'+f,e,f,q:d.card.replace('{n}',low(e.name)).replace('{prompt}',e.prompt||e.name)});
@@ -399,7 +401,7 @@ document.addEventListener('submit',ev=>{ ev.preventDefault(); const id=ev.target
     if(!e.name) return say('Give the entry a name.');
     if(!ui.form.id&&E.has(e.id)) return say('An entry with this name exists. Edit that one, or change the name.');
     for(const [f,d] of Object.entries(T.fields)){ const x=d.list?arr(v[f]).map(s=>s.trim()).filter(Boolean):String(v[f]||'').trim(); if(x.length) e[f]=x; }
-    if(v.see) e.see=v.see; e.v=6;
+    if(v.see) e.see=v.see; e.v=7;
     Store.put('entry-'+e.id,{kind:'entry',entry:e}); rebuild(); leave('#e-'+e.id); }
 });
 addEventListener('hashchange',()=>{ if(!/^#(review|e-)/.test(location.hash)) ui.review=null; if(!/^#(add|edit-)/.test(location.hash)) ui.form=null; go(); });
