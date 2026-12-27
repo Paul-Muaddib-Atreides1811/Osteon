@@ -61,7 +61,7 @@ const Explore = app => {
   const acts3=(a)=>`<div class="acts" role="group" aria-label="Actions">${a.map(([k,t,on])=>`<button data-act="${k}"${on==null?'':` aria-pressed="${!!on}"`}>${icon(I[ACT[k]],20)}${t}</button>`).join('')}</div>`;
   function sheet(){
     const el=$('#sheet'); if(!el) return; let h='';
-    if(x.walk) h=walkHtml(); else if(x.entry){ const e=E().get(x.entry); if(e) h=`${top(TYPES[e.type].label,e.name)}${tools(Link.scene(e))}${app.fields(e)}${more(e)}`; }
+    if(x.walk) h=walkHtml(); else if(x.entry){ const e=E().get(x.entry); if(e) h=`${top(TYPES[e.type].label,e.name)}${tools(Link.scene(e))}${app.fields(e)}${app.links(e,null,1)}${more(e)}`; }
     else if(x.sel) h=selHtml(x.sel); else if(x.group) h=groupHtml(x.group); else if(x.region) h=regionHtml(x.region); else if(x.tree) h=treeHtml();
     if(!h) x.tall=false; el.innerHTML=h; $('#x').classList.toggle('has',!!h); el.scrollTop=0; deck(); eyes(); fit();
   }
@@ -82,10 +82,11 @@ const Explore = app => {
     const m=s.m, es=m.l==='print'?muscleOf(m).flatMap(q=>Link.entries(q,E())):Link.entries(m,E()), own=es[0]&&app.isOwn(es[0])?es[0]:null, rest=es.filter(e=>e!==own).slice(0,12), sc={main:[m]}, ms=m.l==='bone'?boneMuscles(m):null;
     return `${top(KIND[m.l],V.name(m,s.side))}${acts3([['xalone','Isolate',!!S.only],V.shown(m,s.side)?['xhide','Hide']:['xkeep','Show'],['xghost','See through',(S.alpha.get(m)??100)<50],...(m.l==='muscle'?[['xprints','Attachments',x.pr]]:[]),...(m.l==='nerve'?[['xsupply','Supplies',x.su]]:[])])}${fader()}${stackHtml()}
     ${own?app.fields(own):m.l==='print'&&muscleOf(m)[0]?'':es.length?'':'<p class="soft">No entry covers this structure yet. Search the library, or add your own.</p>'}
-    ${related(m,s.side)}
+    ${related(m,s.side)}${own?app.links(own,CLIN,1):''}
     ${ms?.length?`<section><h2>Attached to this bone</h2><ul class="list tight">${ms.map(([n,o,i,mm])=>`<li><button data-act="xpick" data-k="${mm}"><strong>${esc(n)}</strong><span>${o?'<b class="O">Origin</b>':''}${i?'<b class="I">Insertion</b>':''}</span></button></li>`).join('')}</ul></section>`:''}
     ${rest.length?`<section><h2>${own?'Also in':'Found in'}</h2>${list(rest)}</section>`:''}${own?more(own):''}`;
   }
+  const CLIN=/tendon|anserinus|band|risk|approaches|Injuries|Examination|Stabilis|Injections/;
   const list=es=>`<ul class="list tight">${es.map(e=>`<li><button data-act="xentry" data-id="${e.id}"><strong>${esc(e.name)}</strong><span>${TYPES[e.type].label}</span></button></li>`).join('')}</ul>`;
   const texts=new WeakMap(), text=e=>{ let t=texts.get(e); if(!t) texts.set(e,t=JSON.stringify(e).toLowerCase()); return t; };
   function boneMuscles(b){ const r=new Map(); for(const p of MODELS) if(p.l==='print'&&p.on===b.n){ const n=V.plain(p.n), q=r.get(n)||[n,0,0,MODELS.indexOf(muscleOf(p)[0]||p)]; q[p.k==='O'?1:2]=1; r.set(n,q); } return [...r.values()].sort((a,b)=>a[0]<b[0]?-1:1); }
@@ -239,12 +240,12 @@ const Explore = app => {
   // Search over everything at once.
   const NAMES=(()=>{ const seen=new Map(); MODELS.forEach((m,i)=>{ if(m.l==='print') return; const n=V.plain(m.n); if(!seen.has(n+m.l)) seen.set(n+m.l,{n,k:KIND[m.l],i,alt:m.n}); }); Link.marks.forEach((m,i)=>seen.set('k'+i,{n:V.plain(m.n),k:'Landmark',mk:i,alt:m.n})); return [...seen.values()]; })();
   function results(q){ const w=q.toLowerCase().split(/\s+/).filter(Boolean); if(!w.length) return []; const t=q.toLowerCase(), sc=(n,b)=>(n.toLowerCase()===t?0:n.toLowerCase().startsWith(t)?1:3)+b+n.length/200;
-    const a=[...E().values()].filter(e=>w.every(v=>(e.name+' '+TYPES[e.type].label).toLowerCase().includes(v))).map(e=>({s:sc(e.name,0),n:e.name,k:TYPES[e.type].label+', '+RN[e.region].toLowerCase(),d:`data-act="xentry" data-id="${e.id}"`}));
+    const a=[...E().values()].filter(e=>w.every(v=>(e.name+' '+TYPES[e.type].label).toLowerCase().includes(v))||(t.length>1&&w.every(v=>v.length>1)&&(p=>p>=0&&p<2)(Relate.score(e,E(),w)))).map(e=>({s:sc(e.name,e.name.toLowerCase().includes(w[0])?0:.2),n:e.name,k:TYPES[e.type].label+', '+RN[e.region].toLowerCase(),d:`data-act="xentry" data-id="${e.id}"`}));
     const b=NAMES.filter(o=>w.every(v=>(o.n+' '+o.alt).toLowerCase().includes(v))).map(o=>({s:sc(o.n,o.mk!=null?.5:.3),n:o.n,k:o.k,d:o.mk!=null?`data-act="xmark" data-i="${o.mk}"`:`data-act="xpick" data-k="${o.i}"`}));
     const r=REGIONS.filter(([,n])=>n.toLowerCase().includes(t)).map(([k,n])=>({s:n.toLowerCase().startsWith(t)?-1:3.2,n,k:'Region',d:`data-act="xregion" data-r="${k}"`}));
     // Abbreviations and everyday names: ACL, PIN, FDS.
     const said=t.length>1?Link.find(q):[], al=said.length&&said.length<25?[...new Set(said.filter(m=>!m.mark).flatMap(m=>Link.entries(m,E()).filter(e=>app.isOwn(e)).slice(0,1)))].map((e,i)=>({s:.4+i/100+(Link.scene(e).main.every(m=>m.mark||said.includes(m))?0:.5),n:e.name,k:TYPES[e.type].label+', '+RN[e.region].toLowerCase(),d:`data-act="xentry" data-id="${e.id}"`})):[];
-    const body=a.length+b.length+al.length<4&&t.length>1?[...E().values()].filter(e=>!w.every(v=>e.name.toLowerCase().includes(v))&&w.every(v=>text(e).includes(v))).slice(0,6).map(e=>({s:6,n:e.name,k:'Mentions it',d:`data-act="xentry" data-id="${e.id}"`})):[];
+    const body=a.length+b.length+al.length<4&&t.length>1?[...E().values()].filter(e=>!w.every(v=>e.name.toLowerCase().includes(v))&&Relate.score(e,E(),w)>=1).sort((p,q)=>Relate.score(p,E(),w)-Relate.score(q,E(),w)).slice(0,6).map(e=>({s:6,n:e.name,k:'Mentions it',d:`data-act="xentry" data-id="${e.id}"`})):[];
     const seen=new Set(); return [...r,...al,...a,...b,...body].sort((p,q)=>p.s-q.s).filter(o=>{ const k=o.n.toLowerCase(); if(seen.has(k)) return false; seen.add(k); return true; }).slice(0,14); }
   // One wrong, missing or extra letter still finds the word.
   const near1=(a,b)=>{ if(Math.abs(a.length-b.length)>1) return false; let i=0; while(i<a.length&&a[i]===b[i]) i++; return a.slice(i+1)===b.slice(i+1)||a.slice(i)===b.slice(i+1)||a.slice(i+1)===b.slice(i); };

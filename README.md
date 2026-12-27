@@ -15,16 +15,18 @@ Personal study app for surgical anatomy. Plain HTML, CSS and JavaScript, no fram
 | `js/plates.js` | Atlas pages and cover-the-label plates |
 | `js/skeleton.js` | Flat region map, used only where 3D is unavailable |
 | `data/refs.js` | Sobotta and Yokochi page numbers |
+| `data/db.js` | Other names, class, blood supply, variations, subspecialties and later entries, each with its source |
+| `js/relate.js` | Works out relationships from the entries' own text, and ranks search |
 | `models/*` | 3D geometry, built by `tools/build-models.mjs` and packed by `tools/pack-models.mjs`. `js/mesh.js` reads it |
 | `tools/check-links.js` | Reports text that names no part of the model |
 | `js/app.js` | Views and actions |
-| `tools/check.js` | Content validator: run `node tools/check.js` after editing data |
+| `tools/check.js` | Content validator: run `node tools/check.js` after editing data, or `node tools/check.js osteon-3.0-report.md` to write the full report. `tools/ids.txt` holds the ids that must never change |
 
 **Add content:** use "Add an entry" in the app, or add a line to a data file.
 **Add a type** (for example, fracture classifications): add one object to `TYPES`; no other code changes.
 **Keep ids stable:** an entry's id comes from its type and name, and review history hangs on it. Renaming a built-in entry in a data file resets its cards.
 
-The text is written from Netter's Concise Orthopaedic Anatomy, 2nd edition, with printed page numbers. No book pages are included.
+The text is written mainly from Netter's Concise Orthopaedic Anatomy, 2nd edition, with printed page numbers. Other sources are named in the entry and on the Sources page. No book pages are included.
 
 The files in `models/` derive from BodyParts3D (The Database Center for Life Science, CC BY-SA 2.1 Japan) and Z-Anatomy (CC BY-SA 4.0). They were cut down, mirrored, simplified, recoloured and partly renamed, and are shared under CC BY-SA 4.0.
 

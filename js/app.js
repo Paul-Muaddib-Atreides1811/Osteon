@@ -15,12 +15,14 @@ const opt=(list,sel)=>list.map(([v,t])=>`<option value="${esc(v)}"${v===sel?' se
 const regionOpts=(sel,all='All regions')=>opt([...(all?[['',all]]:[]),...REGIONS],sel);
 
 // Entries: built-in content with your own additions and edits laid over it.
+// An entry you edited before 3.0 cannot know the newer fields, so it borrows them from the built-in one.
+const late=e=>{ const b=!e.v&&BASE.find(b=>b.id===e.id); return b?Object.fromEntries([...Object.keys(HEAD),...Object.keys(TAIL),'blood'].filter(k=>b[k]&&TYPES[e.type].fields[k]).map(k=>[k,b[k]])):{}; };
 let E=new Map(), C=new Map(), P=new Map();
 function rebuild(){
   E=new Map(BASE.map(e=>[e.id,e]));
-  for(const r of Store.all('entry')) if(r.entry&&r.key==='entry-'+r.entry.id&&TYPES[r.entry.type]&&RN[r.entry.region]&&r.entry.name) E.set(r.entry.id,{...r.entry,mine:true});
+  for(const r of Store.all('entry')) if(r.entry&&r.key==='entry-'+r.entry.id&&TYPES[r.entry.type]&&RN[r.entry.region]&&r.entry.name) E.set(r.entry.id,{...late(r.entry),...r.entry,mine:true});
   C=new Map();
-  for(const e of E.values()) for(const [f,d] of Object.entries(TYPES[e.type].fields)) if(d.card&&arr(e[f]).length)
+  for(const e of E.values()) for(const [f,d] of Object.entries(TYPES[e.type].fields)) if(d.card&&arr(e[f]).length&&!(d.own&&String(e[f])===String(BASE.find(b=>b.id===e.id)?.[f])))
     C.set(e.id+'-'+f,{id:e.id+'-'+f,e,f,q:d.card.replace('{n}',low(e.name)).replace('{prompt}',e.prompt||e.name)});
   for(const e of E.values()) if(isOwn(e)) C.set(e.id+'-see',{id:e.id+'-see',e,f:'see',see:true,q:`Name the highlighted ${e.type==='muscle'?'muscle':e.type}`});
   P=new Map(Store.all('plate').map(p=>[p.key.slice(6),{...p,id:p.key.slice(6),labels:arr(p.labels),region:RN[p.region]?p.region:'shoulder'}]));
@@ -47,10 +49,13 @@ const prog=(a,b,l)=>`<div class="prog" role="progressbar" aria-label="${l}" aria
 const page=(h,p='',a='')=>`<header class="phead"><div><h1>${h}</h1>${p?`<p class="soft">${p}</p>`:''}</div>${a?`<div class="row">${a}</div>`:''}</header>`;
 // Words that name a structure open it in 3D.
 const rich=t=>{ t=String(t??''); let o='',at=0; for(const s of Link.spans(t)){ if(s.at<at) continue; o+=esc(t.slice(at,s.at))+`<button type="button" class="t3" data-act="span3">${esc(s.text)}</button>`; at=s.at+s.len; } return o+esc(t.slice(at)); };
-const show=(e,f,plain)=>{const v=arr(e[f]), t=plain?esc:rich; return v.length>1?(f==='layers'?'<ol>':'<ul>')+v.map(x=>`<li>${t(x)}</li>`).join('')+(f==='layers'?'</ol>':'</ul>'):t(v[0])};
+const show=(e,f,plain)=>{const v=arr(e[f]), t=plain?esc:rich; if(f==='aka'||f==='parts') return esc(v.join(', ')); return v.length>1?(f==='layers'?'<ol>':'<ul>')+v.map(x=>`<li>${t(x)}</li>`).join('')+(f==='layers'?'</ol>':'</ul>'):t(v[0])};
 const BOOKS={netter:'Netter',sobotta:'Sobotta',yokochi:'Yokochi'};
 const refs=e=>{ const b=Object.entries(BOOKS).filter(([k])=>arr(e[k]).join('')).map(([k,n])=>`<span>${n}${arr(e[k]).join(', ').split(/,\s*/).map(p=>/^\d+/.test(p)?` <button type="button" data-act="book" data-b="${k}" data-p="${parseInt(p)}">${esc(p)}</button>`:' '+esc(p)).join('')}</span>`); return b.length?`<p class="refs">${b.join('')}</p>`:''; };
 const fieldsHtml=(e,skip=()=>false)=>`<dl class="facts">${Object.entries(TYPES[e.type].fields).filter(([f])=>!BOOKS[f]&&arr(e[f]).join('')&&!skip(f)).map(([f,d])=>`<dt class="f-${f}">${d.label}</dt><dd class="f-${f}">${show(e,f)}</dd>`).join('')}</dl>${refs(e)}`;
+// Relationships as chips. In the 3D panel a chip opens the entry there, elsewhere on its own page.
+const links=(e,only,in3)=>{ const r=Relate.of(e,E,only), chip=x=>in3?`<button data-act="xentry" data-id="${x.id}">${esc(x.name)}</button>`:`<a class="btn" href="#e-${x.id}">${esc(x.name)}</a>`, tendon=h=>TENDONS.some(t=>t[0]===h);
+  return r.length?`<section class="rel"><h2>${only?'In practice':'Connected'}</h2>${r.map(([h,es])=>`<div><h3>${tendon(h)?esc(h)+', shared with':h}</h3><div class="chips">${es.slice(0,10).map(chip).join('')}</div>${es.length>10?`<details><summary>${es.length-10} more</summary><div class="chips">${es.slice(10).map(chip).join('')}</div></details>`:''}</div>`).join('')}</section>`:''; };
 const pct=v=>(v*100).toFixed(2)+'%';
 // mode: study (tap a cover to lift it), card (one target), edit
 const plateView=(p,mode,target,open)=>`<div class="pan" id="pan"><div class="plate ${mode}" id="plate" data-id="${p.id}" style="width:${ui.zoom*100}%;aspect-ratio:${+p.w||3}/${+p.h||4}"><img src="_blob/${encodeURIComponent(p.asset)}" alt="${esc(p.title)}" draggable="false">${p.labels.map((l,i)=>{const on=l.id===target;
@@ -74,7 +79,7 @@ const quiz3View=()=>{ const Q=X.x.q, q=Q.items[Q.i], d=Q.done, find=Q.mode==='fi
     :bar('','Setting up the question','One moment while the model gets ready.',giveup,HAND)}</div>`; };
 const views={
   explore(){ return X.html(); },
-  about(){ return `<div class="wrap narrow"><a class="back gear" href="#data">${ico(IC.back)}Settings</a><h1>Sources and licence</h1><h2>3D anatomy</h2><p>BodyParts3D, © The Database Center for Life Science, licensed under <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a>.</p><p><a href="https://www.z-anatomy.com">Z-Anatomy</a>, the open source atlas of anatomy, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p><p>Changes made here: musculoskeletal parts only, left side mirrored from the right, meshes simplified and recoloured, some names changed to common surgical usage, some origin and insertion marks corrected. The files in the models folder are shared under CC BY-SA 4.0.</p><p>The model shows one idealised adult male. Nerves and vessels vary between patients, and their drawn course is approximate. Do not plan an incision from it.</p><h2>Text</h2><p>Written for this app from Netter's Concise Orthopaedic Anatomy, 2nd edition (Thompson, 2010). Page numbers are the printed ones. Sobotta and Yokochi pages come from each atlas's own index. The book predates current treatment guidance, so treatment is left out.</p></div>`; },
+  about(){ return `<div class="wrap narrow"><a class="back gear" href="#data">${ico(IC.back)}Settings</a><h1>Sources and licence</h1><h2>3D anatomy</h2><p>BodyParts3D, © The Database Center for Life Science, licensed under <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a>.</p><p><a href="https://www.z-anatomy.com">Z-Anatomy</a>, the open source atlas of anatomy, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p><p>Changes made here: musculoskeletal parts only, left side mirrored from the right, meshes simplified and recoloured, some names changed to common surgical usage, some origin and insertion marks corrected. The files in the models folder are shared under CC BY-SA 4.0.</p><p>The model shows one idealised adult male. Nerves and vessels vary between patients, and their drawn course is approximate. Do not plan an incision from it.</p><h2>Text</h2><p>Written for this app from Netter's Concise Orthopaedic Anatomy, 2nd edition (Thompson, 2010). Page numbers are the printed ones. Sobotta and Yokochi pages come from each atlas's own index. The book predates current treatment guidance, so treatment is left out.</p><p>Anatomical names follow the 3D model, which uses Terminologia Anatomica. Variations come from Netter and from Sobotta, on the pages given. Sarcoma staging is from Enneking, Spanier and Goodman, 1980 (<a href="https://pubmed.ncbi.nlm.nih.gov/7449206/">PubMed</a>).</p><p>Where Netter gives no blood supply for a muscle, it comes from StatPearls, in new words. Those facts were read in search excerpts and not in the full articles, so check them before you rely on them: ${'NBK546633 NBK537216 NBK534856 NBK539810 NBK538193 NBK557509 NBK519497 NBK557420 NBK539705 NBK536941 NBK532881 NBK567762 NBK537074 NBK535407'.split(' ').map(n=>`<a href="https://www.ncbi.nlm.nih.gov/books/${n}/">${n}</a>`).join(', ')}.</p></div>`; },
   home(){
     const p=plan(), n=p.due.length+p.fresh.length, s=settings();
     const bars=REGIONS.map(([r,name])=>{const cs=[...C.values()].filter(c=>c.e.region===r),k=cs.filter(learned).length;return `<a href="#r-${r}"><span>${name}</span>${prog(k,cs.length,name+' learned')}<span>${k}/${cs.length}</span></a>`}).join('');
@@ -88,29 +93,31 @@ const views={
     ${ap?`<section class="tcase"><p>Approach of the day</p><h2>${esc(ap.name)}</h2><p class="soft">${esc(ap.use)}</p><div class="row"><button data-act="xwalk" data-id="${ap.id}">Walk through in 3D</button><a class="btn ib" style="width:auto;padding:0 12px" href="#e-${ap.id}">Read it</a></div></section>`:''}
     ${recentList(4)}
     <section class="sect"><h2>Learned by region</h2><div class="bars">${bars}</div><p class="soft small" style="margin-top:8px">A card counts as learned once its next review is a week or more away.</p></section>
-    <footer><p id="status" role="status"></p><p>Written from Netter's Concise Orthopaedic Anatomy, 2nd ed. (2010), with page numbers. Treatment is left out. 3D anatomy: <a href="#about">sources and licence</a></p></footer></section></div>`},
+    <footer><p id="status" role="status"></p><p>Written mainly from Netter's Concise Orthopaedic Anatomy, 2nd ed. (2010), with page numbers. Treatment is left out. 3D anatomy: <a href="#about">sources and licence</a></p></footer></section></div>`},
   hits(){
     const f=ui.filter, q=f.q.toLowerCase().split(/\s+/).filter(Boolean), cases=ui.mode==='cases';
-    const hit=[...E.values()].filter(e=>(!f.region||e.region===f.region)&&(cases?e.type==='approach':!f.type||e.type===f.type)&&q.every(w=>JSON.stringify(e).toLowerCase().includes(w)));
+    const at=new Map(), hit=[...E.values()].filter(e=>(!f.region||e.region===f.region)&&(cases?e.type==='approach':!f.type||e.type===f.type)&&(!f.sub||subsOf(e).includes(f.sub))&&(!q.length||(at.set(e.id,Relate.score(e,E,q)),at.get(e.id)>=0)));
+    if(q.length) hit.sort((a,b)=>at.get(a.id)-at.get(b.id));
     const groups=(cases?REGIONS.map(([k,n])=>[n,hit.filter(e=>e.region===k)]):Object.entries(TYPES).map(([k,d])=>[d.plural,hit.filter(e=>e.type===k)])).filter(g=>g[1].length);
-    return groups.map(([n,es])=>`<section><h2>${cases?'':dot(es[0].type)}${n} <small>${es.length}</small></h2><ul class="list">${es.map(e=>`<li><a href="#e-${e.id}"${e.id===arg?' aria-current="true"':''}><strong>${esc(e.name)}</strong><span>${esc(cases?e.use:sub(e))}</span></a></li>`).join('')}</ul></section>`).join('')||empty('find','Nothing matches','Try a shorter word, clear the filters, or add the entry yourself.','<button data-act="clearf">Clear filters</button><a class="btn" href="#add">Add entry</a>')},
+    return groups.map(([n,es])=>`<section><h2>${cases?'':dot(es[0].type)}${n} <small>${es.length}</small></h2><ul class="list">${es.map(e=>`<li><a href="#e-${e.id}"${e.id===arg?' aria-current="true"':''}><strong>${esc(e.name)}</strong><span>${at.get(e.id)>=4?'Related to your search':esc(cases?e.use:sub(e))}</span></a></li>`).join('')}</ul></section>`).join('')||empty('find','Nothing matches','Try a shorter word, clear the filters, or add the entry yourself.','<button data-act="clearf">Clear filters</button><a class="btn" href="#add">Add entry</a>')},
   split(){
     const f=ui.filter, cases=ui.mode==='cases';
     return `<div class="split${arg?' has':''}"><aside class="pane" id="pane"><div class="phead"><h1>Library</h1>${cases?'':'<a class="btn" href="#add">Add entry</a>'}</div><div class="seg wide" role="group" aria-label="Show"><a href="#atlas"${cases?'':' aria-current="true"'}>Everything</a><a href="#cases"${cases?' aria-current="true"':''}>Approaches</a></div>
-    <div class="filters"><label class="full"><span class="vh">Search</span><input id="q" type="search" value="${esc(f.q)}" placeholder="${cases?'Search approaches':'Search every field, such as PIN'}"></label><label><span class="vh">Region</span><select id="fr">${regionOpts(f.region)}</select></label>${cases?'':`<label><span class="vh">Type</span><select id="ft">${opt([['','All types'],...Object.entries(TYPES).map(([k,d])=>[k,d.plural])],f.type)}</select></label>`}</div>
+    <div class="filters"><label class="full"><span class="vh">Search</span><input id="q" type="search" value="${esc(f.q)}" placeholder="${cases?'Search approaches':'Name, abbreviation or topic'}"></label><label><span class="vh">Region</span><select id="fr">${regionOpts(f.region)}</select></label>${cases?'':`<label><span class="vh">Type</span><select id="ft">${opt([['','All types'],...Object.entries(TYPES).map(([k,d])=>[k,d.plural])],f.type)}</select></label>`}<label class="full"><span class="vh">Subspecialty</span><select id="fs">${opt([['','All subspecialties'],...Object.entries(SUBS)],f.sub||'')}</select></label></div>
     <div id="hits">${views.hits()}</div></aside><section class="detail" id="detail">${views.detail()}</section></div>`},
-  detail(){ return arg?views.entry(arg):`<div class="wrap narrow">${empty('find',ui.mode==='cases'?'Pick an approach':'Pick an entry',ui.mode==='cases'?'Each one can be walked through in 3D, from skin to bone.':'Underlined words in an entry open that structure in 3D.')}${recentList(6)}<section class="sect"><h2>Browse by region</h2><div class="regions">${REGIONS.map(([k,n])=>`<a href="#r-${k}">${n}<span>${[...E.values()].filter(e=>e.region===k).length}</span></a>`).join('')}</div></section></div>` },
+  detail(){ return arg?views.entry(arg):`<div class="wrap narrow">${empty('find',ui.mode==='cases'?'Pick an approach':'Pick an entry',ui.mode==='cases'?'Each one can be walked through in 3D, from skin to bone.':'Underlined words in an entry open that structure in 3D.')}${recentList(6)}<section class="sect"><h2>Browse by region</h2><div class="regions">${REGIONS.map(([k,n])=>`<a href="#r-${k}">${n}<span>${[...E.values()].filter(e=>e.region===k).length}</span></a>`).join('')}</div></section>${ui.mode==='cases'?'':`<section class="sect"><h2>Browse by subspecialty</h2><div class="regions wide">${Object.entries(SUBS).map(([k,n])=>`<a href="#s-${k}">${n}<span>${[...E.values()].filter(e=>subsOf(e).includes(k)).length}</span></a>`).join('')}</div></section>`}</div>` },
   entry(id){
     const e=E.get(id); if(!e) return `<div class="wrap narrow">${empty('lost','Entry not found','It may have been deleted, or renamed on another device.','<a class="btn" href="#atlas">Back to the library</a>')}</div>`;
     const T=TYPES[e.type], ap=e.type==='approach', chk=Store.get('chk-'+id), see=arr(e.see).map(i=>E.get(i)).filter(Boolean);
     const L=arr(e.layers), cols=['#d9ab8c','#e2c9a4','#c9836f','#b25a4c','#a8453b','#b98d7a','#d6c7ab','#e9dcc3'];
     const onPlates=[...P.values()].filter(p=>p.labels.some(l=>(l.t||'').toLowerCase().includes(e.name.toLowerCase())));
-    return `<article class="wrap narrow article"><div class="ahead col"><a class="back" href="#${ui.mode}">${ico(IC.back)}Library</a><div><p class="soft">${T.label}, <a href="#r-${e.region}">${RN[e.region].toLowerCase()}</a>${e.mine?', your version':''}</p><h1>${esc(e.name)}</h1></div>
+    return `<article class="wrap narrow article"><div class="ahead col"><a class="back" href="#${ui.mode}">${ico(IC.back)}Library</a><div><p class="soft">${T.label}, <a href="#r-${e.region}">${RN[e.region].toLowerCase()}</a>${e.mine?', your version':''}</p><h1>${esc(e.name)}</h1><p class="subs">${subsOf(e).map(k=>`<a href="#s-${k}">${SUBS[k]}</a>`).join('')}</p></div>
     <div class="row">${ap&&L.length?`<button class="go" data-act="xwalk" data-id="${id}">Walk through in 3D</button>`:`<button class="go" data-act="xentry" data-id="${id}">Show in 3D</button>`}<button data-act="drill" data-id="${id}">Drill ${ap?'this case':'these cards'}</button></div></div><div class="col">
     ${fieldsHtml(e,f=>ap&&(f==='layers'||f==='danger'))}
     ${ap&&L.length?`<section><h2>Skin to bone</h2><ol class="layers">${L.map((x,i)=>`<li style="--c:${cols[Math.round(i/Math.max(1,L.length-1)*(cols.length-1))]}"><span>${rich(x)}</span></li>`).join('')}</ol></section>`:''}
     ${ap&&arr(e.danger).length?`<section class="danger"><h2>At risk</h2>${show(e,'danger')}</section>`:''}
     </div><div class="col"><label>My notes<textarea id="note" data-id="${id}" placeholder="Consultant tips, mnemonics, page references">${esc(Store.get('note-'+id)?.text)}</textarea></label>
+    ${links(e)}
     ${see.length?`<section><h2>Review with this</h2><ul class="list">${see.map(x=>`<li><a href="#e-${x.id}"><strong>${esc(x.name)}</strong><span>${esc(sub(x))}</span></a></li>`).join('')}</ul></section>`:''}
     ${onPlates.length?`<section><h2>On your plates</h2><ul class="list">${onPlates.map(p=>`<li><a href="#p-${p.id}"><strong>${esc(p.title)}</strong><span>${esc(p.ref)}</span></a></li>`).join('')}</ul></section>`:''}
     <div class="row"><a class="btn" href="#edit-${id}">Edit</a>${e.mine?`<button data-act="revert" data-id="${id}">${BASE.some(b=>b.id===id)?'Restore original':'Delete'}</button>`:''}</div>
@@ -173,6 +180,7 @@ function parse(){
   const h=location.hash.slice(1)||'explore';
   if(h==='explore') return ['explore','']; if(h.startsWith('x-')) return ['explore',h.slice(2)]; if(h.startsWith('w-')) return ['explore',h];
   if(h.startsWith('r-')&&RN[h.slice(2)]){ ui.filter={q:'',region:h.slice(2),type:''}; if(route!=='split') ui.mode='atlas'; return ['split','']; }
+  if(h.startsWith('s-')&&SUBS[h.slice(2)]){ ui.filter={q:'',region:'',type:'',sub:h.slice(2)}; ui.mode='atlas'; return ['split','']; }
   if(h==='atlas'||h==='cases'){ if(ui.mode!==h) ui.filter={q:'',region:'',type:''}; ui.mode=h; return ['split','']; }
   if(h.startsWith('e-')){ if(route!=='split') ui.mode=E.get(h.slice(2))?.type==='approach'?'cases':'atlas'; return ['split',h.slice(2)]; }
   if(h.startsWith('pe-')) return ['plateEdit',h.slice(3)];
@@ -230,7 +238,7 @@ const finish=rec=>{ ui.quiz=ui.hold=null; X.leave(); rec?.items.length?to('q-'+r
 const begin3=(region,type,mode,n,keys)=>{ if(!X.quiz(region,type,mode,n,keys)) return false; ui.quiz=ui.hold=null; const Q=X.x.q; Q.rec=Log.start({mode,region,type,total:Q.items.length,...(keys&&{redo:1})}); route==='quiz'&&location.hash==='#quiz'?draw():to('quiz'); return true; };
 const beginMc=(region,type,n,ids)=>{ const items=makeQuiz(region,type,n,ids); if(!items.length) return false; X.leave(); ui.hold=null; ui.quiz={i:0,items,t0:Date.now(),rec:Log.start({mode:'mc',region,type,total:items.length,...(ids&&{redo:1})})}; route==='quiz'?draw():to('quiz'); main.scrollTop=0; return true; };
 const Log=Results({esc,RN,prog,ico,IC,page,empty,has:id=>E.has(id),asks:()=>{ const k=X.keys(); return i=>i.mc?C.has(i.k):k.has(i.k); }}), Marks=Stats({esc,RN,ico,IC,page,empty,has:id=>E.has(id)},Log);
-const X=Explore({$,esc,E:()=>E,RN,rich,fields:e=>fieldsHtml(e),isOwn,srs,shuffle,seen,recent,to:h=>to(h),route:()=>route,quiz3:r=>acts.quiz3({dataset:{r}}),redrawQuiz:redrawAsk,asked:mc=>Log.asked(mc),score:(id,g)=>{ const s=srs(id); if(!g||s&&s.due<=today()) Store.put('srs-'+id,grade(s,g)); },answered:i=>Log.add(X.x.q.rec,i)});
+const X=Explore({$,esc,E:()=>E,RN,rich,fields:e=>fieldsHtml(e),links,isOwn,srs,shuffle,seen,recent,to:h=>to(h),route:()=>route,quiz3:r=>acts.quiz3({dataset:{r}}),redrawQuiz:redrawAsk,asked:mc=>Log.asked(mc),score:(id,g)=>{ const s=srs(id); if(!g||s&&s.due<=today()) Store.put('srs-'+id,grade(s,g)); },answered:i=>Log.add(X.x.q.rec,i)});
 const acts={
   ...X.actions,
   quiz3(b){ begin3(b.dataset.r||'',b.dataset.t||'','find',10); }, span(b){ ui.span=+b.dataset.d; draw(); $(`[data-act=span][data-d="${ui.span}"]`)?.focus({preventScroll:true}); },
@@ -307,7 +315,7 @@ document.addEventListener('input',ev=>{ const t=ev.target;
   else if(t.id.startsWith('f-')&&ui.form){ const f=t.id.slice(2); ui.form.v[f]=TYPES[ui.form.v.type].fields[f]?.list?t.value.split('\n'):t.value; }
 });
 document.addEventListener('change',ev=>{ const t=ev.target, set=o=>Store.put('set-main',{kind:'set',...settings(),...o});
-  if(t.id==='fr'||t.id==='ft'){ ui.filter[t.id==='fr'?'region':'type']=t.value; draw(); }
+  if(t.id==='fr'||t.id==='ft'||t.id==='fs'){ ui.filter[{fr:'region',ft:'type',fs:'sub'}[t.id]]=t.value; draw(); }
   else if(t.name==='qm'){ ui.qm=t.value; const r=$('#qr').value,n=$('#qn').value; draw(); $('#qr').value=r; $('#qn').value=n; $(`[name=qm][value=${ui.qm}]`).focus(); }
   else if(t.id==='bpdf'&&t.files[0]){ const f=t.files[0], {k,p}=ui.book; $('#bmsg').textContent='Opening '+f.name; Plates.addBook(k,f).then(()=>openBook(k,p)).catch(()=>{ $('#bmsg').textContent='That PDF could not be opened.'; }); }
   else if(t.id==='focus'){ set({focus:t.value}); draw(); }
@@ -329,7 +337,7 @@ document.addEventListener('submit',ev=>{ ev.preventDefault(); const id=ev.target
     if(!e.name) return say('Give the entry a name.');
     if(!ui.form.id&&E.has(e.id)) return say('An entry with this name exists. Edit that one, or change the name.');
     for(const [f,d] of Object.entries(T.fields)){ const x=d.list?arr(v[f]).map(s=>s.trim()).filter(Boolean):String(v[f]||'').trim(); if(x.length) e[f]=x; }
-    if(v.see) e.see=v.see;
+    if(v.see) e.see=v.see; e.v=3;
     Store.put('entry-'+e.id,{kind:'entry',entry:e}); ui.form=null; rebuild(); to('e-'+e.id); }
 });
 addEventListener('hashchange',()=>{ if(!/^#(review|e-)/.test(location.hash)) ui.review=null; if(!/^#(add|edit-)/.test(location.hash)) ui.form=null; go(); });

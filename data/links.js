@@ -511,6 +511,18 @@ injury-felon|front|flexor digitorum profundus; digital nerves; hand phalanges
 injury-flexor-tenosynovitis|front|FDS; FDP; hand phalanges; metacarpals
 injury-femoroacetabular-impingement|front|pelvis; femur; acetabular labrum
 injury-slipped-capital-femoral-epiphysis|front|femur; pelvis; medial femoral circumflex
+injury-syndactyly|front|hand phalanges; metacarpals
+injury-thumb-duplication|front|APB; opponens pollicis; trapezium; metacarpals; hand phalanges
+injury-perthes-disease|front|femur; pelvis; medial femoral circumflex
+injury-osgood-schlatter-disease|front|patellar ligament; patella; tibia; femur
+injury-metatarsus-adductus|front|metatarsals; cuboid; navicular; talus; calcaneus
+injury-flexible-flatfoot|inside|spring ligament; tibialis posterior; navicular; talus; calcaneus; metatarsals
+injury-tarsal-coalition|side|calcaneus; navicular; talus; cuboid
+injury-scoliosis|back|cervical vertebrae; thoracic vertebrae; lumbar vertebrae; pelvis
+injury-congenital-muscular-torticollis|front|sternocleidomastoid; clavicle; skull
+fact-knee-replacement-femoral-rotation|front|femur; tibia
+fact-bone-tumours-around-the-knee|front|femur; tibia; fibula
+fact-surgical-staging-of-sarcoma|front|quadriceps; adductor longus; adductor magnus; femur
 injury-spinal-and-neurogenic-shock|back|spinal cord; cervical vertebrae; thoracic vertebrae
 ligament-medial-patellofemoral-ligament|front|medial retinaculum; patella; femur; vastus medialis
 ligament-long-and-short-plantar-ligaments|under|long plantar ligament; calcaneus; cuboid; metatarsals

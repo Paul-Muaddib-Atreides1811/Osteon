@@ -1,0 +1,539 @@
+muscle-supraspinatus origin insertion nerve action
+muscle-infraspinatus origin insertion nerve action
+muscle-teres-minor origin insertion nerve action
+muscle-subscapularis origin insertion nerve action
+muscle-deltoid origin insertion nerve action
+muscle-pectoralis-major origin insertion nerve action
+muscle-latissimus-dorsi origin insertion nerve action
+muscle-teres-major origin insertion nerve action
+muscle-serratus-anterior origin insertion nerve action
+muscle-trapezius origin insertion nerve action
+muscle-biceps-brachii origin insertion nerve action
+muscle-coracobrachialis origin insertion nerve action
+muscle-brachialis origin insertion nerve action
+muscle-triceps-brachii origin insertion nerve action
+muscle-pronator-teres origin insertion nerve action
+muscle-flexor-carpi-radialis origin insertion nerve action
+muscle-flexor-carpi-ulnaris origin insertion nerve action
+muscle-flexor-digitorum-superficialis origin insertion nerve action
+muscle-flexor-digitorum-profundus origin insertion nerve action
+muscle-flexor-pollicis-longus origin insertion nerve action
+muscle-pronator-quadratus origin insertion nerve action
+muscle-brachioradialis origin insertion nerve action
+muscle-extensor-carpi-radialis-longus origin insertion nerve action
+muscle-extensor-carpi-radialis-brevis origin insertion nerve action
+muscle-extensor-carpi-ulnaris origin insertion nerve action
+muscle-extensor-digitorum-communis origin insertion nerve action
+muscle-supinator origin insertion nerve action
+muscle-abductor-pollicis-longus origin insertion nerve action
+muscle-extensor-pollicis-longus origin insertion nerve action
+muscle-abductor-pollicis-brevis origin insertion nerve action
+muscle-adductor-pollicis origin insertion nerve action
+muscle-dorsal-interossei origin insertion nerve action
+muscle-lumbricals origin insertion nerve action
+nerve-axillary-nerve roots motor sensory risk test
+nerve-suprascapular-nerve roots motor sensory risk test
+nerve-musculocutaneous-nerve roots motor sensory risk test
+nerve-radial-nerve roots motor sensory risk test
+nerve-posterior-interosseous-nerve roots motor sensory risk test
+nerve-median-nerve roots motor sensory risk test
+nerve-anterior-interosseous-nerve roots motor sensory risk test
+nerve-ulnar-nerve roots motor sensory risk test
+approach-deltopectoral plane layers danger
+approach-lateral-deltoid-split plane layers danger
+approach-posterior-shoulder plane layers danger
+approach-anterolateral-humerus plane layers danger
+approach-posterior-humerus plane layers danger
+approach-kocher plane layers danger
+approach-volar-henry plane layers danger
+approach-dorsal-thompson plane layers danger
+approach-open-carpal-tunnel-release plane layers danger
+space-quadrangular-space bounds contents
+space-triangular-space bounds contents
+space-triangular-interval bounds contents
+space-carpal-tunnel bounds contents
+space-guyon-canal bounds contents
+space-extensor-compartments-of-the-wrist bounds contents
+fact-humeral-head-blood-supply answer
+fact-radial-nerve-distances answer
+fact-elbow-ossification-centres answer
+fact-lucl-attachments answer
+fact-scaphoid-blood-supply answer
+fact-flexor-pulleys answer
+muscle-iliopsoas origin insertion nerve action
+muscle-gluteus-maximus origin insertion nerve action
+muscle-gluteus-medius origin insertion nerve action
+muscle-gluteus-minimus origin insertion nerve action
+muscle-tensor-fasciae-latae origin insertion nerve action
+muscle-piriformis origin insertion nerve action
+muscle-rectus-femoris origin insertion nerve action
+muscle-sartorius origin insertion nerve action
+muscle-adductor-longus origin insertion nerve action
+muscle-adductor-magnus origin insertion nerve action
+muscle-gracilis origin insertion nerve action
+muscle-semitendinosus origin insertion nerve action
+muscle-semimembranosus origin insertion nerve action
+muscle-biceps-femoris origin insertion nerve action
+muscle-popliteus origin insertion nerve action
+muscle-gastrocnemius origin insertion nerve action
+muscle-soleus origin insertion nerve action
+muscle-tibialis-anterior origin insertion nerve action
+muscle-extensor-hallucis-longus origin insertion nerve action
+muscle-extensor-digitorum-longus origin insertion nerve action
+muscle-peroneus-longus origin insertion nerve action
+muscle-peroneus-brevis origin insertion nerve action
+muscle-tibialis-posterior origin insertion nerve action
+muscle-flexor-hallucis-longus origin insertion nerve action
+muscle-flexor-digitorum-longus origin insertion nerve action
+nerve-superior-gluteal-nerve roots motor sensory risk test
+nerve-sciatic-nerve roots motor sensory risk test
+nerve-lateral-femoral-cutaneous-nerve roots motor sensory risk test
+nerve-femoral-nerve roots motor sensory risk test
+nerve-obturator-nerve roots motor sensory risk test
+nerve-tibial-nerve roots motor sensory risk test
+nerve-common-peroneal-nerve roots motor sensory risk test
+nerve-deep-peroneal-nerve roots motor sensory risk test
+nerve-superficial-peroneal-nerve roots motor sensory risk test
+nerve-sural-nerve roots motor sensory risk test
+approach-direct-anterior-smith-petersen plane layers danger
+approach-anterolateral-watson-jones plane layers danger
+approach-direct-lateral-hardinge plane layers danger
+approach-posterior-moore plane layers danger
+approach-ilioinguinal plane layers danger
+approach-lateral-femur plane layers danger
+approach-medial-parapatellar plane layers danger
+approach-anterolateral-proximal-tibia plane layers danger
+approach-lateral-fibula plane layers danger
+approach-posterolateral-ankle plane layers danger
+space-greater-sciatic-foramen bounds contents
+space-femoral-triangle bounds contents
+space-adductor-canal bounds contents
+space-popliteal-fossa bounds contents
+space-leg-compartments bounds contents
+space-tarsal-tunnel bounds contents
+fact-femoral-head-blood-supply answer
+fact-corona-mortis answer
+fact-acetabular-screw-quadrants answer
+fact-subtrochanteric-deformity answer
+fact-cruciate-attachments answer
+fact-posterolateral-corner answer
+fact-mcl-anatomy answer
+fact-talus-blood-supply answer
+fact-lisfranc-ligament answer
+fact-syndesmosis-ligaments answer
+root-c5 motor sensory reflex
+root-c6 motor sensory reflex
+root-c7 motor sensory reflex
+root-c8 motor sensory reflex
+root-t1 motor sensory reflex
+root-l2 motor sensory reflex
+root-l3 motor sensory reflex
+root-l4 motor sensory reflex
+root-l5 motor sensory reflex
+root-s1 motor sensory reflex
+approach-anterior-cervical-smith-robinson plane layers danger
+approach-posterior-lumbar-midline plane layers danger
+fact-cervical-and-lumbar-root-exit answer
+fact-cervical-landmarks answer
+fact-vertebral-artery answer
+fact-lumbar-pedicle-entry answer
+fact-spinal-cord-end answer
+fact-anterior-spinal-artery answer
+muscle-rhomboid-major-and-minor origin insertion nerve action
+muscle-levator-scapulae origin insertion nerve action
+muscle-pectoralis-minor origin insertion nerve action
+muscle-subclavius origin insertion nerve action
+muscle-anconeus origin insertion nerve action
+muscle-palmaris-longus origin insertion nerve action
+muscle-extensor-digiti-minimi origin insertion nerve action
+muscle-extensor-indicis-proprius origin insertion nerve action
+muscle-extensor-pollicis-brevis origin insertion nerve action
+muscle-flexor-pollicis-brevis origin insertion nerve action
+muscle-opponens-pollicis origin insertion nerve action
+muscle-palmar-interossei origin insertion nerve action
+muscle-abductor-digiti-minimi origin insertion nerve action
+muscle-obturator-internus origin insertion nerve action
+muscle-superior-and-inferior-gemelli origin insertion nerve action
+muscle-quadratus-femoris origin insertion nerve action
+muscle-obturator-externus origin insertion nerve action
+muscle-pectineus origin insertion nerve action
+muscle-adductor-brevis origin insertion nerve action
+muscle-vastus-lateralis origin insertion nerve action
+muscle-vastus-medialis origin insertion nerve action
+muscle-vastus-intermedius origin insertion nerve action
+muscle-plantaris origin insertion nerve action
+muscle-peroneus-tertius origin insertion nerve action
+muscle-extensor-digitorum-brevis origin insertion nerve action
+muscle-abductor-hallucis origin insertion nerve action
+muscle-flexor-digitorum-brevis origin insertion nerve action
+muscle-quadratus-plantae origin insertion nerve action
+muscle-flexor-hallucis-brevis origin insertion nerve action
+muscle-adductor-hallucis origin insertion nerve action
+muscle-sternocleidomastoid origin insertion nerve action
+muscle-longus-colli origin insertion nerve action
+muscle-multifidus origin insertion nerve action
+muscle-erector-spinae origin insertion nerve action
+muscle-quadratus-lumborum origin insertion nerve action
+bone-clavicle landmarks attach
+bone-scapula landmarks attach
+bone-humerus landmarks attach blood
+bone-radius landmarks attach
+bone-ulna landmarks attach
+bone-carpal-bones landmarks attach blood
+bone-pelvis landmarks attach
+bone-femur landmarks attach blood
+bone-patella landmarks attach blood
+bone-tibia landmarks attach blood
+bone-fibula landmarks attach
+bone-talus landmarks attach blood
+bone-calcaneus landmarks attach blood
+bone-typical-vertebrae landmarks attach
+joint-glenohumeral-joint ligaments motion
+joint-acromioclavicular-joint ligaments motion
+joint-elbow-joint ligaments motion
+joint-wrist-joint ligaments motion
+joint-tfcc ligaments motion
+joint-hip-joint ligaments motion
+joint-sacroiliac-joint ligaments motion
+joint-knee-joint ligaments motion
+joint-ankle-joint ligaments motion
+joint-subtalar-joint ligaments motion
+joint-lumbar-motion-segment ligaments motion
+joint-atlantoaxial-joint ligaments motion
+vessel-axillary-artery origin course branches risk
+vessel-brachial-artery origin course branches risk
+vessel-radial-and-ulnar-arteries origin course branches risk
+vessel-internal-iliac-artery-branches-in-the-buttock origin course branches risk
+vessel-femoral-artery origin course branches risk
+vessel-popliteal-artery origin course branches risk
+vessel-leg-arteries origin course branches risk
+ligament-costoclavicular-ligament attach role
+ligament-sternoclavicular-ligaments attach role
+ligament-superior-glenohumeral-ligament attach role
+ligament-middle-glenohumeral-ligament attach role
+ligament-inferior-glenohumeral-ligament attach role
+ligament-coracohumeral-ligament attach role
+ligament-coracoclavicular-ligaments attach role
+ligament-coracoacromial-ligament attach role
+ligament-superior-transverse-scapular-ligament attach role
+ligament-medial-collateral-ligament-of-the-elbow-anterior-bu attach role
+ligament-medial-collateral-ligament-of-the-elbow-posterior-b attach role
+ligament-lateral-ulnar-collateral-ligament attach role
+ligament-annular-ligament attach role
+ligament-quadrate-ligament attach role
+ligament-oblique-cord attach role
+ligament-ligament-of-struthers attach role
+ligament-lacertus-fibrosus attach role
+ligament-radioscaphocapitate-ligament attach role
+ligament-long-radiolunate-ligament attach role
+ligament-short-radiolunate-ligament attach role
+ligament-ulnolunate-and-ulnotriquetral-ligaments attach role
+ligament-ligament-of-testut attach role
+ligament-dorsal-radiocarpal-ligament attach role
+ligament-dorsal-intercarpal-ligament attach role
+ligament-scapholunate-ligament attach role
+ligament-lunotriquetral-ligament attach role
+ligament-radioulnar-ligaments-of-the-tfcc attach role
+ligament-anterior-oblique-ligament-of-the-thumb attach role
+ligament-dorsoradial-ligament-of-the-thumb attach role
+ligament-ulnar-collateral-ligament-of-the-thumb-mcp-joint attach role
+ligament-finger-mcp-collateral-ligaments attach role
+ligament-pip-joint-collateral-ligaments-and-volar-plate attach role
+ligament-grayson-and-cleland-ligaments attach role
+ligament-sagittal-bands attach role
+ligament-triangular-ligament-of-the-finger attach role
+ligament-oblique-retinacular-ligament attach role
+ligament-iliofemoral-ligament attach role
+ligament-pubofemoral-ligament attach role
+ligament-ischiofemoral-ligament attach role
+ligament-transverse-acetabular-ligament attach role
+ligament-posterior-sacroiliac-ligaments attach role
+ligament-anterior-sacroiliac-ligaments attach role
+ligament-sacrospinous-ligament attach role
+ligament-sacrotuberous-ligament attach role
+ligament-iliolumbar-ligament attach role
+ligament-anterior-cruciate-ligament attach role
+ligament-posterior-cruciate-ligament attach role
+ligament-meniscofemoral-ligaments attach role
+ligament-lateral-collateral-ligament-of-the-knee attach role
+ligament-popliteofibular-ligament attach role
+ligament-arcuate-ligament attach role
+ligament-superficial-medial-collateral-ligament attach role
+ligament-deep-medial-collateral-ligament attach role
+ligament-posterior-oblique-ligament attach role
+ligament-medial-patellofemoral-ligament attach role
+ligament-anterior-inferior-tibiofibular-ligament attach role
+ligament-posterior-inferior-tibiofibular-ligament attach role
+ligament-anterior-talofibular-ligament attach role
+ligament-calcaneofibular-ligament attach role
+ligament-posterior-talofibular-ligament attach role
+ligament-superficial-deltoid-ligament attach role
+ligament-deep-deltoid-ligament attach role
+ligament-spring-ligament attach role
+ligament-bifurcate-ligament attach role
+ligament-long-and-short-plantar-ligaments attach role
+ligament-plantar-plate-of-the-great-toe-mtp-joint attach role
+ligament-transverse-atlantal-ligament attach role
+ligament-alar-ligaments attach role
+ligament-tectorial-membrane attach role
+ligament-anterior-longitudinal-ligament attach role
+ligament-posterior-longitudinal-ligament attach role
+ligament-ligamentum-flavum attach role
+ligament-supraspinous-and-interspinous-ligaments attach role
+muscle-platysma origin insertion nerve action
+muscle-scalenes-anterior-and-middle origin insertion nerve action
+muscle-suboccipital-muscles origin insertion nerve action
+muscle-splenius-capitis-and-cervicis origin insertion nerve action
+muscle-semispinalis origin insertion nerve action
+muscle-palmaris-brevis origin insertion nerve action
+muscle-flexor-digiti-minimi-brevis origin insertion nerve action
+muscle-opponens-digiti-minimi origin insertion nerve action
+muscle-psoas-minor origin insertion nerve action
+muscle-abductor-digiti-minimi-of-the-foot origin insertion nerve action
+muscle-lumbricals-of-the-foot origin insertion nerve action
+muscle-flexor-digiti-minimi-brevis-of-the-foot origin insertion nerve action
+muscle-plantar-interossei-of-the-foot origin insertion nerve action
+muscle-dorsal-interossei-of-the-foot origin insertion nerve action
+nerve-spinal-accessory-nerve roots motor sensory risk test
+nerve-dorsal-scapular-nerve roots motor sensory risk test
+nerve-long-thoracic-nerve roots motor sensory risk test
+nerve-medial-and-lateral-pectoral-nerves roots motor sensory risk test
+nerve-thoracodorsal-nerve roots motor sensory risk test
+nerve-subscapular-nerves roots motor sensory risk test
+nerve-superficial-radial-nerve roots motor sensory risk test
+nerve-lateral-cutaneous-nerve-of-the-forearm roots motor sensory risk test
+nerve-medial-cutaneous-nerve-of-the-forearm roots motor sensory risk test
+nerve-inferior-gluteal-nerve roots motor sensory risk test
+nerve-pudendal-nerve roots motor sensory risk test
+nerve-posterior-femoral-cutaneous-nerve roots motor sensory risk test
+nerve-genitofemoral-nerve roots motor sensory risk test
+nerve-saphenous-nerve roots motor sensory risk test
+nerve-medial-plantar-nerve roots motor sensory risk test
+nerve-lateral-plantar-nerve roots motor sensory risk test
+space-rotator-interval bounds contents
+space-cubital-tunnel bounds contents
+space-arm-compartments bounds contents
+space-forearm-compartments bounds contents
+space-sites-of-median-nerve-compression-in-the-forearm bounds contents
+space-sites-of-pin-compression bounds contents
+space-flexor-tendon-zones bounds contents
+space-extensor-tendon-zones bounds contents
+space-deep-spaces-of-the-hand bounds contents
+space-hand-compartments bounds contents
+space-anatomic-snuffbox bounds contents
+space-thigh-compartments bounds contents
+space-medial-layers-of-the-knee bounds contents
+space-lateral-layers-of-the-knee bounds contents
+space-plantar-layers-of-the-foot bounds contents
+space-foot-compartments bounds contents
+space-neural-foramen bounds contents
+portal-posterior-shoulder-portal place risk view
+portal-anterior-shoulder-portals place risk view
+portal-lateral-shoulder-portal place risk view
+portal-neviaser-portal place risk view
+portal-proximal-anteromedial-elbow-portal place risk view
+portal-proximal-anterolateral-elbow-portal place risk view
+portal-direct-lateral-elbow-portal place risk view
+portal-3-4-wrist-portal place risk view
+portal-4-5-wrist-portal place risk view
+portal-6r-wrist-portal place risk view
+portal-1-2-wrist-portal place risk view
+portal-anterolateral-hip-portal place risk view
+portal-anterior-hip-portal place risk view
+portal-posterolateral-hip-portal place risk view
+portal-anterolateral-knee-portal place risk view
+portal-anteromedial-knee-portal place risk view
+portal-posteromedial-knee-portal place risk view
+portal-posterolateral-knee-portal place risk view
+portal-anteromedial-ankle-portal place risk view
+portal-anterolateral-ankle-portal place risk view
+portal-posterolateral-ankle-portal place risk view
+procedure-subacromial-injection landmark steps
+procedure-glenohumeral-injection-posterior landmark steps
+procedure-acromioclavicular-joint-injection landmark steps
+procedure-elbow-aspiration landmark steps
+fact-scapulohumeral-rhythm answer
+fact-proximal-humerus-insertions answer
+fact-elbow-functional-range answer
+fact-vincula answer
+fact-digital-neurovascular-order answer
+fact-palmar-arches answer
+fact-finger-joint-movers answer
+fact-thumb-and-hypothenar-supply answer
+fact-nerves-below-piriformis answer
+fact-femoral-neck-arterial-ring answer
+fact-femoral-head-supply-in-childhood answer
+fact-patellar-tracking answer
+fact-patellar-height answer
+fact-transverse-tarsal-locking answer
+fact-fhl-course answer
+fact-spinal-cord-tracts answer
+fact-dermatome-landmarks answer
+fact-facet-orientation answer
+vessel-vertebral-artery origin course branches risk
+vessel-palmar-arterial-arches origin course branches risk
+vessel-profunda-femoris-artery origin course branches risk
+vessel-dorsalis-pedis-artery origin course branches risk
+approach-posterior-elbow-with-olecranon-osteotomy plane layers danger
+approach-posterior-elbow-triceps-reflecting-bryan-morrey plane layers danger
+approach-dorsal-wrist plane layers danger
+approach-volar-finger-bruner plane layers danger
+approach-medial-hip-ludloff plane layers danger
+approach-kocher-langenbeck plane layers danger
+approach-posterolateral-tibia-harmon plane layers danger
+approach-anterolateral-ankle plane layers danger
+approach-posterior-cervical-midline plane layers danger
+root-c4 motor sensory reflex
+root-l1 motor sensory reflex
+root-s2-to-s4 motor sensory reflex
+injury-atlas-fracture why classes risk
+injury-odontoid-fracture why classes risk
+injury-traumatic-spondylolisthesis-of-the-axis why classes risk
+injury-subaxial-facet-dislocation why classes risk
+injury-thoracolumbar-burst-fracture why classes risk
+injury-central-cord-syndrome why risk
+injury-spinal-and-neurogenic-shock why risk
+injury-lumbar-disc-herniation why classes risk
+injury-isthmic-spondylolisthesis why classes risk
+injury-clavicle-fracture why classes risk
+injury-acromioclavicular-separation why classes risk
+injury-glenohumeral-dislocation why classes risk
+injury-proximal-humerus-fracture why classes risk
+injury-scapula-fracture why classes risk
+injury-rotator-cuff-tear why classes risk
+injury-slap-tear why classes risk
+injury-thoracic-outlet-syndrome why risk
+injury-humeral-shaft-fracture why classes risk
+injury-distal-humerus-fracture why classes risk
+injury-supracondylar-fracture-in-children why classes risk
+injury-olecranon-fracture why classes risk
+injury-radial-head-fracture why classes risk
+injury-elbow-dislocation why classes risk
+injury-radial-head-subluxation why risk
+injury-lateral-epicondylitis why risk
+injury-cubital-tunnel-syndrome why risk
+injury-distal-biceps-rupture why risk
+injury-both-bone-forearm-fracture why classes risk
+injury-monteggia-fracture why classes risk
+injury-galeazzi-fracture why classes risk
+injury-compartment-syndrome why risk
+injury-distal-radius-fracture why classes risk
+injury-scaphoid-fracture why classes risk
+injury-perilunate-dislocation why classes risk
+injury-carpal-instability-disi-and-visi why classes risk
+injury-bennett-and-rolando-fractures why classes risk
+injury-metacarpal-neck-fracture why classes risk
+injury-mallet-finger why classes risk
+injury-jersey-finger why classes risk
+injury-gamekeeper-thumb why classes risk
+injury-boutonniere-deformity why risk
+injury-swan-neck-deformity why risk
+injury-trigger-finger why risk
+injury-dupuytren-contracture why risk
+injury-de-quervain-tenosynovitis why risk
+injury-flexor-tenosynovitis why risk
+injury-felon why risk
+injury-carpal-tunnel-syndrome why risk
+injury-sacral-fracture why classes risk
+injury-pelvic-ring-injury why classes risk
+injury-pelvic-avulsion-fractures why classes risk
+injury-acetabular-fracture why classes risk
+injury-hip-dislocation why classes risk
+injury-femoral-neck-fracture why classes risk
+injury-intertrochanteric-fracture why classes risk
+injury-subtrochanteric-fracture why classes risk
+injury-femoroacetabular-impingement why classes risk
+injury-meralgia-paraesthetica why risk
+injury-femoral-head-osteonecrosis why classes risk
+injury-slipped-capital-femoral-epiphysis why classes risk
+injury-femoral-shaft-fracture why classes risk
+injury-distal-femur-fracture why classes risk
+injury-patella-fracture why classes risk
+injury-knee-dislocation why classes risk
+injury-tibial-plateau-fracture why classes risk
+injury-meniscal-tear why classes risk
+injury-anterior-cruciate-rupture why risk
+injury-tibial-shaft-fracture why classes risk
+injury-maisonneuve-fracture why risk
+injury-pilon-fracture why classes risk
+injury-ankle-fracture why classes risk
+injury-calcaneus-fracture why classes risk
+injury-talar-neck-fracture why classes risk
+injury-lisfranc-injury why classes risk
+injury-fifth-metatarsal-base-fracture why classes risk
+injury-achilles-rupture why risk
+injury-lateral-ankle-sprain why classes risk
+injury-hallux-valgus why risk
+injury-tibialis-posterior-dysfunction why classes risk
+injury-morton-neuroma why risk
+injury-plantar-fasciitis why risk
+injury-tarsal-tunnel-syndrome why risk
+injury-clubfoot why classes risk
+test-spurling-test how means
+test-straight-leg-raise how means
+test-hoffmann-sign how means
+test-inverted-radial-reflex how means
+test-babinski-sign how means
+test-bulbocavernosus-reflex how means
+test-hawkins-test how means
+test-jobe-test how means
+test-external-rotation-lag-sign how means
+test-hornblower-sign how means
+test-lift-off-test how means
+test-belly-press-test how means
+test-o-brien-test how means
+test-speed-test how means
+test-apprehension-and-relocation-test how means
+test-jerk-test how means
+test-sulcus-sign how means
+test-cross-body-adduction-test how means
+test-lateral-pivot-shift-of-the-elbow how means
+test-elbow-flexion-test how means
+test-ok-sign how means
+test-durkan-test how means
+test-phalen-test how means
+test-finkelstein-test how means
+test-watson-scaphoid-shift how means
+test-piano-key-sign how means
+test-allen-test how means
+test-profundus-test how means
+test-sublimis-test how means
+test-froment-sign how means
+test-bunnell-littler-test how means
+test-elson-test how means
+test-thumb-cmc-grind-test how means
+test-trendelenburg-sign how means
+test-faber-test how means
+test-fadir-test how means
+test-thomas-test how means
+test-ober-test how means
+test-ely-test how means
+test-stinchfield-test how means
+test-barlow-test how means
+test-ortolani-test how means
+test-galeazzi-sign how means
+test-lachman-test how means
+test-pivot-shift-test how means
+test-posterior-drawer-test how means
+test-quadriceps-active-test how means
+test-dial-test how means
+test-valgus-and-varus-stress-of-the-knee how means
+test-mcmurray-test how means
+test-patellar-apprehension-test how means
+test-thompson-test how means
+test-anterior-drawer-of-the-ankle how means
+test-talar-tilt-test how means
+test-external-rotation-stress-of-the-ankle how means
+test-squeeze-test-of-the-leg how means
+test-single-heel-rise how means
+test-coleman-block-test how means
+test-mulder-click how means
+fact-atlantodental-interval answer
+fact-shoulder-trauma-views answer
+fact-shoulder-movement answer
+fact-distal-radius-angles answer
+fact-finger-range-of-motion answer
+fact-judet-views answer
+fact-hip-movement answer
+fact-q-angle answer
+fact-ankle-and-foot-movement answer
