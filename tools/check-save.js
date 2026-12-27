@@ -1,7 +1,7 @@
 // node tools/check-save.js [folder]  Saving, backup and sync of the built app, against a stand-in for GitHub (needs Playwright, and tools/build-web.py run first).
-const fs=require('fs'),http=require('http'),path=require('path'),{chromium}=require('playwright'),root=path.resolve(process.argv[2]||path.join(__dirname,'../dist/web'));
-const TYPE={'.html':'text/html','.js':'text/javascript','.css':'text/css'}; let bad=0; const ok=(name,v)=>{ if(!v) bad++; console.log(v?'ok  ':'FAIL',name); };
-const server=http.createServer((q,r)=>{ const f=path.join(root,decodeURIComponent(q.url.split('?')[0]).replace(/\/$/,'/index.html')); if(!f.startsWith(root)||!fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200,{'content-type':TYPE[path.extname(f)]||'application/octet-stream'}).end(fs.readFileSync(f)); });
+const path=require('path'),{chromium}=require('playwright'),root=path.resolve(process.argv[2]||path.join(__dirname,'../dist/web'));
+let bad=0; const ok=(name,v)=>{ if(!v) bad++; console.log(v?'ok  ':'FAIL',name); };
+const server=require('./serve')(root);
 // The stand-in: one repository shared by both devices.
 const repo={}, FILE='ortho-anatomy-sync.json', pics=()=>Object.keys(repo).filter(k=>k.endsWith('.jpg')); let n=0, isPrivate=true, conflicts=0;
 const github=c=>c.route('https://api.github.com/**',r=>{ const q=r.request(), headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}, j=(status,o)=>r.fulfill({status,headers,contentType:'application/json',body:JSON.stringify(o)});

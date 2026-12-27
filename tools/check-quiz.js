@@ -1,9 +1,8 @@
 // node tools/check-quiz.js [kind ...]  Plays every "Find it in 3D" question of the built app in a browser (needs Playwright, and tools/build-web.py run first).
 // Fails if a question has no single right dot, offers a structure together with a part of it, or offers the same name twice.
-const fs=require('fs'),http=require('http'),path=require('path'),{chromium}=require('playwright'),root=path.join(__dirname,'../dist/web');
-const TYPE={'.html':'text/html','.js':'text/javascript','.css':'text/css'}, KINDS=['muscle','nerve','vessel','ligament','bone','fascia','landmark'];
-const server=http.createServer((q,r)=>{ const f=path.join(root,decodeURIComponent(q.url.split('?')[0]).replace(/\/$/,'/index.html')); if(!f.startsWith(root)||!fs.existsSync(f)) return r.writeHead(404).end();
-  let b=fs.readFileSync(f); if(f.endsWith('js/app.js')){ const t=b.toString(), i=t.lastIndexOf('}'); b=t.slice(0,i)+';window.X=X;'+t.slice(i); } r.writeHead(200,{'content-type':TYPE[path.extname(f)]||'application/octet-stream'}).end(b); });
+const path=require('path'),{chromium}=require('playwright'),root=path.join(__dirname,'../dist/web');
+const KINDS=['muscle','nerve','vessel','ligament','bone','fascia','landmark'];
+const server=require('./serve')(root,';window.X=X;');
 // Whole and part under names that do not say so. Kept apart from the app's own list on purpose.
 const PAIRS=[['Head of femur','Fovea for ligament of head of femur'],['Deep branch of radial nerve','Posterior interosseous nerve'],['Iliac crest','Iliac tubercle'],['Trochlear notch','Coronoid process of ulna'],['Greater trochanter','Trochanteric fossa']];
 (async()=>{ await new Promise(r=>server.listen(0,r)); const url=`http://localhost:${server.address().port}/`, bad=[]; let total=0;

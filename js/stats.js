@@ -19,7 +19,7 @@ const Stats=(app,Log)=>{ const {esc,RN,page,empty}=app, {group,rows,kind,pc,MODE
   function streak(l){ const s=new Set(l.map(r=>day0(r.t0))); let d=day0(Date.now()), n=0; if(!s.has(d)) d=back(d,1); while(s.has(d)){ n++; d=back(d,1); } return n; }
   // Pairs taken for each other, in either direction, at least twice.
   function mixed(l){ const m=new Map(), low=s=>String(s).trim(); for(const r of l) for(const i of r.items){ if(i.ok||!i.a||r.mode==='name'||i.a==='another spot on the same bone') continue; const right=r.mode==='mc'?i.c:i.n; if(!right) continue; const p=[low(right),low(i.a)], k=(r.mode==='mc'?i.n+'|':'')+p.map(s=>s.toLowerCase()).sort().join('|'), g=m.get(k)||m.set(k,{a:p[0],b:p[1],q:r.mode==='mc'?i.n:'',id:i.id,n:0}).get(k); g.n++; } return [...m.values()].filter(g=>g.n>1).sort((a,b)=>b.n-a.n).slice(0,8); }
-  function missed(l){ const m=new Map(); for(const r of l) for(const i of r.items){ const k=(r.mode==='mc'?'c ':'s ')+i.k, g=m.get(k)||m.set(k,{n:i.n,id:i.id,ty:i.ty,x:0,t:0}).get(k); g.t++; if(!i.ok) g.x++; } return [...m.values()].filter(g=>g.x>1).sort((a,b)=>b.x-a.x||a.t-b.t).slice(0,8); }
+  function missed(l){ const m=new Map(); for(const r of l) for(const i of r.items){ const k=Log.key(r,i), g=m.get(k)||m.set(k,{n:i.n,id:i.id,ty:i.ty,x:0,t:0}).get(k); g.t++; if(!i.ok) g.x++; } return [...m.values()].filter(g=>g.x>1).sort((a,b)=>b.x-a.x||a.t-b.t).slice(0,8); }
   const link=(id,html)=>id&&app.has(id)?`<a href="#e-${id}">${html}</a>`:`<span class="plain">${html}</span>`;
 
   function view(span=30){ const all=Log.all(), head=`<a class="back show" href="#quiz">${app.ico(app.IC.back)}Quiz</a>${page('Quiz stats')}`;

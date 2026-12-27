@@ -123,7 +123,7 @@ const Explore = app => {
 
   // Operative walk-through: skin to bone, one named layer at a time.
   // at: a step number, c for the way in, r for what is at risk, b to recite.
-  function walk(id,at){ const e=E().get(id); if(!e) return; const sc=Link.scene(e), L=[].concat(e.layers||[]), steps=L.map(t=>({t,m:[...Link.find(t).filter(m=>!m.mark),...(/capsul/i.test(t)?capsule(e.region):[])]})), risk=Link.find([].concat(e.danger||[]).join('; ')).filter(m=>m.l==='nerve'||m.l==='vessel'); x.walk={id,e,i:0,steps,risk,main:sc.main.filter(m=>!m.mark),view:sc.view,blind:at==='b'||x.walk?.blind||false,off:new Set(),mode:{c:'way',r:'risk'}[at]||'layers',one:-1,
+  function walk(id,at){ const e=E().get(id); if(!e) return; const sc=Link.scene(e), L=[].concat(e.layers||[]), steps=L.map(t=>({t,m:[...Link.find(t).filter(m=>!m.mark),...(/capsul/i.test(t)?capsule(e.region):[])]})), risk=Link.find([].concat(e.danger||[]).join('; ')).filter(m=>m.l==='nerve'||m.l==='vessel'); x.walk={id,e,i:0,steps,risk,main:sc.main.filter(m=>!m.mark),view:sc.view,blind:at==='b',off:new Set(),mode:{c:'way',r:'risk'}[at]||'layers',one:-1,
     way:(CORRIDOR[id]||[]).map(c=>({n:c.n,sides:c.sides.map(t=>({t,m:Link.find(t).filter(m=>!m.mark)}))})), perils:[].concat(e.danger||[]).map(t=>({t,m:Link.find(t).filter(m=>!m.mark&&m.l!=='bone')}))}; step(+at||0,true); }
   const capsule=r=>{ const g=V.RGN[r]; return MODELS.filter(m=>m.l==='joint'&&/capsule/i.test(m.n)&&({shoulder:/glenohumeral/,hip:/hip/,knee:/of knee/,elbow:/elbow|humeroulnar/,foot:/ankle|talocrural/}[r]||/./).test(m.n)&&Math.hypot((m.b[0]+m.b[3])/2-g[0],(m.b[1]+m.b[4])/2-g[1],(m.b[2]+m.b[5])/2-g[2])<g[3]*.45); };
   function step(i,fly){

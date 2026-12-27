@@ -1,7 +1,7 @@
 // node tools/check-library.js  Folding groups and going back in the Library of the built app (needs Playwright, and tools/build-web.py run first).
-const fs=require('fs'),http=require('http'),path=require('path'),{chromium}=require('playwright'),root=path.join(__dirname,'../dist/web');
-const TYPE={'.html':'text/html','.js':'text/javascript','.css':'text/css'}; let bad=0; const ok=(name,v)=>{ if(!v) bad++; console.log(v?'ok  ':'FAIL',name); };
-const server=http.createServer((q,r)=>{ const f=path.join(root,decodeURIComponent(q.url.split('?')[0]).replace(/\/$/,'/index.html')); if(!f.startsWith(root)||!fs.existsSync(f)) return r.writeHead(404).end(); r.writeHead(200,{'content-type':TYPE[path.extname(f)]||'application/octet-stream'}).end(fs.readFileSync(f)); });
+const path=require('path'),{chromium}=require('playwright'),root=path.join(__dirname,'../dist/web');
+let bad=0; const ok=(name,v)=>{ if(!v) bad++; console.log(v?'ok  ':'FAIL',name); };
+const server=require('./serve')(root);
 (async()=>{ await new Promise(r=>server.listen(0,r)); const url=`http://localhost:${server.address().port}/`, browser=await chromium.launch();
   const c=await browser.newContext({viewport:{width:1180,height:820},serviceWorkers:'block',reducedMotion:'reduce'}), p=await c.newPage(), errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.setDefaultTimeout(15000);
   const open=k=>p.locator(`.grp[data-g=${k}]`).evaluate(d=>d.open), hash=()=>p.evaluate(()=>location.hash), wait=h=>p.waitForFunction(h=>location.hash===h,h), tap=s=>p.locator(s).first().click();
@@ -16,4 +16,13 @@ const server=http.createServer((q,r)=>{ const f=path.join(root,decodeURIComponen
   // Folding from the middle of a long list must not lose the place.
   await p.locator('#pane').evaluate(d=>d.scrollTop=0); await tap('.pane>.back'); await p.locator('#pane').evaluate(d=>d.scrollTop=2500); await p.waitForTimeout(200); await tap('.grp[data-g=muscle] summary'); await p.waitForTimeout(200); const y=await p.locator('.grp[data-g=muscle] summary').evaluate(d=>d.getBoundingClientRect().top); ok('folding from the middle keeps the heading in view',y>=0&&y<700);
   const q=await c.newPage(); await q.goto(url+'#e-muscle-multifidus'); await q.waitForSelector('.article .back'); await q.waitForTimeout(3500); await q.locator('.article .back').click(); await q.waitForFunction(()=>location.hash==='#atlas'); ok('Back from an entry opened first goes to the Library',true);
+  // Leaving a drill or a form must not put it behind the entry.
+  const go=async(h,sel,p1=p)=>{ await p1.evaluate(h=>{ location.hash=h; },h); await p1.waitForSelector(sel); }, el='#e-muscle-multifidus', back=async()=>{ await wait(el); await tap('.article .back'); await p.waitForTimeout(250); return await hash()==='#r-spine'; };
+  await go('#r-spine','.pane>.back'); await go(el,'.article .back'); await tap('.article [data-act=drill]'); await p.waitForSelector('[data-act=stop]'); await tap('[data-act=stop]'); ok('Back after a drill returns to the list',await back());
+  await go(el,'.article .back'); await go('#edit-muscle-multifidus','#entryf'); await tap('[data-act=cancel]'); ok('Back after a cancelled edit returns to the list',await back());
+  await go(el,'.article .back'); await go('#edit-muscle-multifidus','#entryf'); await p.locator('#entryf').evaluate(f=>f.requestSubmit()); ok('Back after a saved edit returns to the list',await back());
+  await go('#home','[data-act=review]'); await tap('[data-act=review]'); await p.waitForSelector('[data-act=stop]'); await tap('[data-act=stop]'); await wait('#home'); ok('Stop leaves a review for Today',true);
+  await go('#r-knee','.pane>.back'); await go('#home','[data-act=review]'); await go('#e-approach-volar-henry','.article .back'); ok('an approach opened from Today shows all approaches beside it',await p.locator('#hits a').count()===43);
+  const ph=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block',reducedMotion:'reduce'}), m=await ph.newPage(); await m.goto(url+'#atlas'); await m.waitForSelector('.grp'); await m.waitForTimeout(3500); const at=()=>m.evaluate(()=>document.querySelector('#main').scrollTop);
+  await m.locator('#hits a[href="#e-muscle-soleus"]').scrollIntoViewIfNeeded(); await m.waitForTimeout(300); const was=await at(); await m.locator('#hits a[href="#e-muscle-soleus"]').click(); await m.waitForSelector('.article .back'); ok('phone: an entry opens at its top',was>800&&await at()===0); await m.locator('.article .back').click(); await m.waitForTimeout(300); ok('phone: Back keeps the place in the list',Math.abs(await at()-was)<60&&await m.locator('#hits a[href="#e-muscle-soleus"]').isVisible());
   if(process.argv[2]) await p.screenshot({path:process.argv[2]}); ok('no errors '+errs,!errs.length); await browser.close(); server.close(); process.exit(bad?1:0); })().catch(e=>{ console.error(e); process.exit(1); });

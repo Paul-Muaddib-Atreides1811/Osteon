@@ -82,9 +82,9 @@ const quiz3View=()=>{ const Q=X.x.q, q=Q.items[Q.i], d=Q.done, find=Q.mode==='fi
 const chkd=id=>Store.get('chk-'+id)?'Checked by you':'Not yet checked by you', APSEC=['Overview','Indications','Positioning','Surface anatomy','Superficial anatomy','Deep anatomy','Nerves and vessels','Structures at risk','Clinical and surgical relevance','Test yourself'], APJUMP=['Overview','Indications','Position','Surface','Superficial','Deep','Nerves and vessels','At risk','Relevance','Test'];
 const approachHtml=e=>{
   const id=e.id, L=arr(e.layers), n=L.length, d=+e.deep>1&&+e.deep<=n?+e.deep-1:0, cols=['#d9ab8c','#e2c9a4','#c9836f','#b25a4c','#a8453b','#b98d7a','#d6c7ab','#e9dcc3'], site=[...SITES,NOSITE].find(s=>s[0]===siteOf(e)), text=f=>e[f]?`<p>${rich(e[f])}</p>`:'';
-  const list=(a,b)=>a<b?`<ol class="layers">${L.slice(a,b).map((x,i)=>`<li style="--c:${cols[Math.round((a+i)/Math.max(1,n-1)*(cols.length-1))]}"><span>${a+i+1}. ${rich(x)}</span></li>`).join('')}</ol>`:'', see=(...bs)=>`<div class="row">${bs.filter(Boolean).map(([at,t])=>`<button data-act="xwalk" data-id="${id}" data-at="${at}">${t}</button>`).join('')}</div>`;
+  const list=(a,b)=>a<b?`<ol class="layers">${L.slice(a,b).map((x,i)=>`<li style="--c:${cols[Math.round((a+i)/Math.max(1,n-1)*(cols.length-1))]}"><span>${a+i+1}. ${rich(x)}</span></li>`).join('')}</ol>`:'', see=(...bs)=>bs.some(Boolean)?`<div class="row">${bs.filter(Boolean).map(([at,t])=>`<button data-act="xwalk" data-id="${id}" data-at="${at}">${t}</button>`).join('')}</div>`:'';
   const cards=cardsOf(e).length, body=[
-    `<dl class="facts"><dt>Site</dt><dd><a href="#a-${site[0]}">${site[1]}</a></dd><dt>Steps</dt><dd>${n} from skin to bone${d?`, the deep part starts at step ${d+1}`:''}</dd><dt>Review</dt><dd id="apchk">${chkd(id)}</dd></dl>${facts(e,['formal','aka','cls','parts','src'])}${refs(e)}`,
+    `<dl class="facts"><dt>Site</dt><dd>${site===NOSITE?site[1]:`<a href="#a-${site[0]}">${site[1]}</a>`}</dd><dt>Steps</dt><dd>${n} from skin to bone${d?`, the deep part starts at step ${d+1}`:''}</dd><dt>Review</dt><dd id="apchk">${chkd(id)}</dd></dl>${facts(e,['formal','aka','cls','parts','src'])}${refs(e)}`,
     text('use'), text('position'), facts(e,['surface','incision']),
     d?list(0,d)+see([0,'See these layers in 3D']):n?'<p class="soft">Not split into superficial and deep. Give the number of the first deep layer under Edit.</p>':'',
     facts(e,['plane','bounds'])+list(d,n)+see(n&&[d,'See these layers in 3D'],CORRIDOR[id]&&['c','Show the way in'])+links(e,/^Muscles and/,0,''),
@@ -144,9 +144,9 @@ const views={
   review(){
     const R=ui.review; if(!R) return '';
     const c=C.get(R.queue[0]);
-    if(!c) return `<div class="wrap narrow">${page('Session finished',`${R.done} answers, ${R.again} marked again.`)}<div class="row"><a class="btn go" href="${esc(R.back)}">Done</a>${R.undo.length?'<button data-act="undo">Undo last</button>':''}</div></div>`;
+    if(!c) return `<div class="wrap narrow">${page('Session finished',`${R.done} answers, ${R.again} marked again.`)}<div class="row"><button class="go" data-act="stop">Done</button>${R.undo.length?'<button data-act="undo">Undo last</button>':''}</div></div>`;
     const iv=g=>{const n=grade(srs(c.id),g).ivl;return n?n+(n===1?' day':' days'):'soon'};
-    return `<div class="study"><div class="row bar"><span class="count">${R.queue.length} left</span>${prog(R.done,R.done+R.queue.length,'Cards answered')}${R.undo.length?'<button data-act="undo">Undo</button>':''}<a class="btn" href="${esc(R.back)}">Stop</a></div>
+    return `<div class="study"><div class="row bar"><span class="count">${R.queue.length} left</span>${prog(R.done,R.done+R.queue.length,'Cards answered')}${R.undo.length?'<button data-act="undo">Undo</button>':''}<button data-act="stop">Stop</button></div>
     <div class="stage${c.plate?' withplate':c.see?' with3':''}"><section class="card" aria-live="polite"${R.open?'':' data-act="open"'}><p>${c.plate?esc(c.e.name):TYPES[c.e.type].label+', '+RN[c.e.region].toLowerCase()}</p><h1>${esc(c.q)}</h1>${R.open?`<div class="a">${answer(c)}</div>${c.e.pearl?`<p>${esc(c.e.pearl)}</p>`:''}<p><a href="${c.plate?'#p-'+c.plate.id:'#e-'+c.e.id}">${c.plate?'Open plate':'Open full entry'}</a></p>`:''}</section>${c.plate?plateView(c.plate,'card',c.label.id,R.open):c.see?'<div class="host3" data-v3="card"></div>':''}</div>
     <div class="actions">${c.plate?zoomBtns():''}${R.open?`<div class="grades">${['Again','Hard','Good','Easy'].map((t,g)=>`<button data-act="grade" data-g="${g}">${t}<small>${iv(g)}</small></button>`).join('')}</div>`:'<button class="go" data-act="open" style="justify-content:center">Show answer</button>'}<p class="keys soft small">Space shows the answer. Keys 1 to 4 grade it.</p></div></div>`},
   result(id){ return Log.view(id); }, stats(){ return Marks.view(ui.span??30); },
@@ -195,6 +195,7 @@ const views={
 };
 
 const ui={mode:'atlas',filter:{q:'',region:'',type:''},review:null,quiz:null,form:null,zoom:1,tool:'draw',page:1,preg:''}; let route='', arg='';
+const inList=m=>{ if(ui.mode!==m){ ui.filter={q:'',region:'',type:''}; ui.list=''; } ui.mode=m; };
 function parse(){
   const h=location.hash.slice(1)||'explore';
   if(h==='explore') return ['explore','']; if(h.startsWith('x-')) return ['explore',h.slice(2)]; if(h.startsWith('w-')) return ['explore',h];
@@ -202,8 +203,8 @@ function parse(){
   const k=h.slice(2), reg=h.startsWith('r-')&&RN[k], sub=h.startsWith('s-')&&SUBS[k], site=h.startsWith('a-')&&SITES.some(s=>s[0]===k);
   if(site){ if(ui.list!==h) ui.filter={q:'',region:'',type:'',site:k}; ui.list=h; ui.mode='cases'; return ['split','']; }
   if(reg||sub){ if(ui.list!==h) ui.filter={q:'',region:reg?k:'',type:'',sub:sub?k:''}; ui.list=h; ui.mode='atlas'; return ['split','']; }
-  if(h==='atlas'||h==='cases'){ if(ui.mode!==h){ ui.filter={q:'',region:'',type:''}; ui.list=''; } ui.mode=h; return ['split','']; }
-  if(h.startsWith('e-')){ if(route!=='split') ui.mode=E.get(h.slice(2))?.type==='approach'?'cases':'atlas'; return ['split',h.slice(2)]; }
+  if(h==='atlas'||h==='cases'){ inList(h); return ['split','']; }
+  if(h.startsWith('e-')){ if(route!=='split') inList(E.get(h.slice(2))?.type==='approach'?'cases':'atlas'); return ['split',h.slice(2)]; }
   if(h.startsWith('pe-')) return ['plateEdit',h.slice(3)];
   if(h.startsWith('q-')) return ['result',h.slice(2)];
   if(h.startsWith('p-')) return ['plate',h.slice(2)];
@@ -225,29 +226,34 @@ const dot=t=>['muscle','nerve','vessel','ligament','bone'].includes(t)?`<i class
 const badge=()=>{ const b=$('#badge'), t=today(); let n=0; for(const c of C.values()) if(srs(c.id)?.due<=t) n++; b.textContent=n?n>99?'99+':n:''; b.setAttribute('aria-label',n?n+' to review':''); };
 const status=()=>{ badge(); $('#unsaved').hidden=Store.saved(); const s=$('#status'); if(s) s.textContent=Store.status(); };
 // Every page gets its place in the history, so Back knows if there is a page of Osteon behind this one.
-let place=-1;
+let place=-1; const trail=[];
 function go(){
   const n=history.state?.n; if(n==null) history.replaceState({n:++place},''); else place=n;
-  const was=route, mode=ui.mode, fil=JSON.stringify(ui.filter); [route,arg]=parse(); document.body.dataset.route=route; if(route==='split'&&E.has(arg)) seen(arg); document.title=({split:E.get(arg)?.name||'Library',home:'Today',quiz:'Quiz',result:'Quiz result',stats:'Quiz stats',plates:'Plates',plate:'Plate',plateEdit:'Edit plate',review:'Review',data:'Settings',about:'Sources',form:'Entry'}[route]||'Explore')+' | Osteon'; if(route!=='quiz') park();
+  trail[place]=location.hash;
+  const was=route, from=arg, mode=ui.mode, fil=JSON.stringify(ui.filter); [route,arg]=parse(); document.body.dataset.route=route; if(route==='split'&&E.has(arg)) seen(arg); document.title=({split:E.get(arg)?.name||'Library',home:'Today',quiz:'Quiz',result:'Quiz result',stats:'Quiz stats',plates:'Plates',plate:'Plate',plateEdit:'Edit plate',review:'Review',data:'Settings',about:'Sources',form:'Entry'}[route]||'Explore')+' | Osteon'; if(route!=='quiz') park();
   if($('#book').open) $('#book').close();
   if(route==='explore'&&was==='explore'&&$('#x')){ X.open(arg); return; }
   if(route!==was) ui.zoom=1;
   if(route==='split'&&was==='split'&&mode===ui.mode&&fil===JSON.stringify(ui.filter)&&$('#pane')){   // keep the list where it was
-    $('.split').classList.toggle('has',!!arg); $('#detail').innerHTML=views.detail(); $('#detail').scrollTop=0;
+    if(!from&&arg) ui.at=main.scrollTop;   // on a phone the list and the entry share one scrolling page
+    $('.split').classList.toggle('has',!!arg); $('#detail').innerHTML=views.detail(); $('#detail').scrollTop=0; main.scrollTop=arg?0:ui.at||0;
     document.querySelectorAll('#hits a').forEach(a=>a.hash==='#e-'+arg?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));
-  } else { draw(); main.scrollTop=0; }
+  } else { draw(); main.scrollTop=ui.at=0; }
   const tab=route==='split'||route==='form'?'atlas':/^plate/.test(route)?'plates':route==='result'||route==='stats'?'quiz':route==='review'||innerWidth<760&&/^(data|about)$/.test(route)?'home':route==='about'?'data':route;
   document.querySelectorAll('.main-nav a:not(.brand)').forEach(a=>a.hash==='#'+tab?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
 }
 const to=h=>location.hash==='#'+h?go():location.hash=h;
+// Leaving a drill or a form gives its place in the history away, so Back does not open it again.
+const leave=h=>{ ui.review=ui.form=null; if(place>0&&trail[place-1]===h) return history.back(); history.replaceState(history.state,'',h); go(); };
 function startReview(ids,back='#home'){ const p=ids?null:plan(); ui.review={queue:ids||[...p.due,...p.fresh].map(c=>c.id),open:false,done:0,again:0,undo:[],back}; }
+// st is the step asked about, so one missed step can be asked again by itself: its key is card>step.
 // "What comes next?" within one approach. Windows and alternatives have no fixed order, so they are left out.
-const nextStep=c=>{ const L=arr(c.e.layers), free=x=>/^(or|add|proximal|distal|(lateral|middle|medial) window)\b/i.test(x); return L.slice(0,-1).flatMap((x,i)=>{ if(free(x)||free(L[i+1])) return []; const mix=shuffle([L[i+1],...shuffle(L.filter((y,j)=>j!==i&&j!==i+1&&!free(y))).slice(0,3)]); return mix.length<3?[]:[{cid:c.id,eid:c.e.id,q:`${c.e.name}: what comes straight after "${x}"?`,opts:mix,ans:mix.indexOf(L[i+1]),pick:null}]; }); };
+const nextStep=c=>{ const L=arr(c.e.layers), free=x=>/^(or|add|proximal|distal|(lateral|middle|medial) window)\b/i.test(x); return L.slice(0,-1).flatMap((x,i)=>{ if(free(x)||free(L[i+1])) return []; const mix=shuffle([L[i+1],...shuffle(L.filter((y,j)=>j!==i&&j!==i+1&&!free(y))).slice(0,3)]); return mix.length<3?[]:[{cid:c.id,st:x,eid:c.e.id,q:`${c.e.name}: what comes straight after "${x}"?`,opts:mix,ans:mix.indexOf(L[i+1]),pick:null}]; }); };
 function makeQuiz(region,type,n,ids){
-  const pool=shuffle([...C.values()].filter(c=>c.f&&(TYPES[c.e.type].fields[c.f]?.quiz||ids&&c.f==='layers')&&(!region||c.e.region===region)&&(!type||c.e.type===type)&&(!ids||ids.includes(c.id)))), items=[], last=Log.asked(true), wait=c=>{ const l=last.get(c.id); return !l?100:l.ago<40?l.ago/40:l.ok?50:80; }; pool.sort((a,b)=>wait(b)-wait(a));
+  const pool=shuffle([...C.values()].filter(c=>c.f&&(TYPES[c.e.type].fields[c.f]?.quiz||ids&&c.f==='layers')&&(!region||c.e.region===region)&&(!type||c.e.type===type)&&(!ids||ids.some(k=>k===c.id||k.startsWith(c.id+'>'))))), items=[], last=Log.asked(true), wait=c=>{ const l=last.get(c.id); return !l?100:l.ago<40?l.ago/40:l.ok?50:80; }; pool.sort((a,b)=>wait(b)-wait(a));
   for(const c of pool){
     if(items.length>=n) break;
-    if(c.f==='layers'){ items.push(...nextStep(c)); continue; }
+    if(c.f==='layers'){ items.push(...nextStep(c).filter(q=>ids.includes(c.id)||ids.includes(c.id+'>'+q.st))); continue; }
     const val=String(c.e[c.f]), near=shuffle([...E.values()].filter(e=>e.type===c.e.type&&e.id!==c.e.id&&e[c.f])).sort((a,b)=>(b.region===c.e.region)-(a.region===c.e.region)), opts=[val];
     for(const e of near){ if(opts.length===4) break; const o=String(e[c.f]); if(!opts.some(x=>related(x,o))) opts.push(o); }
     if(opts.length<4) continue;
@@ -263,8 +269,9 @@ const redrawAsk=()=>{ if(!$('.q3 .ask')) return draw(); const t=document.createE
 function park(){ const Q=X.x.q; if(!Q) return; if(Q.done){ Q.i++; Q.shown=false; } ui.hold=Q.items[Q.i]&&Q.rec?.items.length?Q:null; X.leave(); }
 const finish=rec=>{ ui.quiz=ui.hold=null; X.leave(); rec?.items.length?to('q-'+rec.id):location.hash==='#quiz'?draw():to('quiz'); };
 const begin3=(region,type,mode,n,keys)=>{ if(!X.quiz(region,type,mode,n,keys)) return false; ui.quiz=ui.hold=null; const Q=X.x.q; Q.rec=Log.start({mode,region,type,total:Q.items.length,...(keys&&{redo:1})}); route==='quiz'&&location.hash==='#quiz'?draw():to('quiz'); return true; };
-const beginMc=(region,type,n,ids)=>{ const items=makeQuiz(region,type,n,ids); if(!items.length) return false; X.leave(); ui.hold=null; ui.quiz={i:0,items,t0:Date.now(),rec:Log.start({mode:'mc',region,type,total:items.length,...(ids&&{redo:1})})}; route==='quiz'?draw():to('quiz'); main.scrollTop=0; return true; };
-const Log=Results({esc,RN,prog,ico,IC,page,empty,has:id=>E.has(id),asks:()=>{ const k=X.keys(); return i=>i.mc?C.has(i.k):k.has(i.k); }}), Marks=Stats({esc,RN,ico,IC,page,empty,has:id=>E.has(id)},Log);
+const beginMc=(region,type,n,ids,e)=>{ const items=makeQuiz(region,type,n,ids); if(!items.length) return false; X.leave(); ui.hold=null; ui.quiz={i:0,items,t0:Date.now(),rec:Log.start({mode:'mc',region,type,total:items.length,...(e?{e}:ids&&{redo:1})})}; route==='quiz'?draw():to('quiz'); main.scrollTop=0; return true; };
+const caseQuiz=id=>E.has(id)&&beginMc('','approach',20,cardsOf(E.get(id)).map(c=>c.id),id), gone=b=>{ b.disabled=true; b.textContent='These are no longer in the library'; };
+const Log=Results({esc,RN,prog,ico,IC,page,empty,has:id=>E.has(id),asks:()=>{ const k=X.keys(); return i=>i.mc?C.has(i.k)&&(!i.st||nextStep(C.get(i.k)).some(q=>q.st===i.st)):k.has(i.k); },name:id=>E.get(id)?.name}), Marks=Stats({esc,RN,ico,IC,page,empty,has:id=>E.has(id)},Log);
 const X=Explore({$,esc,E:()=>E,RN,rich,fields:e=>fieldsHtml(e),links,isOwn,srs,shuffle,seen,recent,to:h=>to(h),route:()=>route,quiz3:r=>acts.quiz3({dataset:{r}}),redrawQuiz:redrawAsk,asked:mc=>Log.asked(mc),score:(id,g)=>{ const s=srs(id); if(!g||s&&s.due<=today()) Store.put('srs-'+id,grade(s,g)); },answered:i=>Log.add(X.x.q.rec,i)});
 const acts={
   ...X.actions,
@@ -272,9 +279,9 @@ const acts={
   q3next(){ X.next(); const Q=X.x.q; Q.shown=false; if(!Q.items[Q.i]) return finish(Q.rec); X.x.q.done=null; X.x.q.pick=null; X.x.q.hint=false; X.x.q.dots=null; redrawAsk(); X.stage($('.q3 .host3'),'quiz'); },
   q3check(){ X.check(); }, q3hint(){ X.hint(); }, q3look(b){ X.look(b.dataset.v); }, q3zoom(b){ X.zoom(+b.dataset.f); }, q3view(){ X.qview(X.x.q.hint||!!X.x.q.done); },
   resume(){ X.x.q=ui.hold; ui.hold=null; draw(); }, dropquiz(){ finish(ui.hold.rec); }, allquiz(){ ui.allquiz=true; draw(); },
-  redo(b){ const r=Log.get(b.dataset.id), k=r.items.filter(i=>!i.ok).map(i=>i.k); if(!(r.mode==='mc'?beginMc('','',40,k):begin3('','',r.mode,40,k))){ b.disabled=true; b.textContent='These are no longer in the library'; } },
-  again(b){ const r=Log.get(b.dataset.id), n=r.redo?10:r.total; r.mode==='mc'?beginMc(r.region,r.type,n):begin3(r.region,r.type,r.mode,n); },
-  weak3(){ begin3('','','find',20,Log.weak().filter(i=>!i.mc).slice(0,20).map(i=>i.k)); }, weakmc(){ beginMc('','',20,Log.weak().filter(i=>i.mc).slice(0,20).map(i=>i.k)); },
+  redo(b){ const r=Log.get(b.dataset.id), k=r.items.filter(i=>!i.ok).map(Log.ask); if(!(r.mode==='mc'?beginMc('','',40,k):begin3('','',r.mode,40,k))) gone(b); },
+  again(b){ const r=Log.get(b.dataset.id), n=r.redo?10:r.total; if(r.e) return void(caseQuiz(r.e)||gone(b)); r.mode==='mc'?beginMc(r.region,r.type,n):begin3(r.region,r.type,r.mode,n); },
+  weak3(){ begin3('','','find',20,Log.weak().filter(i=>!i.mc).slice(0,20).map(i=>i.k)); }, weakmc(){ beginMc('','',20,Log.weak().filter(i=>i.mc).slice(0,20).map(Log.ask)); },
   delquiz(b){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='Tap again to delete this result'; return; } Store.drop('quiz-'+b.dataset.id); to('quiz'); },
   q3show(){ X.x.q.shown=true; redrawAsk(); }, q3mark(b){ X.settle(!!b.dataset.ok); }, q3give(){ X.x.q.pick=null; X.settle(false); },
   book(b){ openBook(b.dataset.b,+b.dataset.p); }, bturn(b){ openBook(ui.book.k,ui.book.p+ +b.dataset.d); }, bclose(){ $('#book').close(); }, bzoom(){ const p=$('#bpage'); p.classList.toggle('big'); },
@@ -285,15 +292,15 @@ const acts={
   back(){ place>0?history.back():to(ui.mode); },
   foldall(b){ const close=!!b.dataset.shut; document.querySelectorAll('.grp').forEach(d=>{ d.open=!close; close?shut.add(d.dataset.g):shut.delete(d.dataset.g); }); fold(); },
   jump(b){ const s=$('#ap'+b.dataset.n); s?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}); s?.focus({preventScroll:true}); },
-  casequiz(b){ if(!beginMc('','approach',20,cardsOf(E.get(b.dataset.id)).map(c=>c.id))) $('#casemsg').textContent='This approach has too few steps for a quiz.'; },
+  casequiz(b){ if(!caseQuiz(b.dataset.id)) $('#casemsg').textContent='This approach has too few steps for a quiz.'; },
   drill(b){ const e=E.get(b.dataset.id), set=[e,...arr(e.see).map(i=>E.get(i)).filter(Boolean)]; startReview(set.flatMap(cardsOf).map(c=>c.id),'#e-'+e.id); to('review'); },
   open(){ if(ui.review.open) return; ui.review.open=true; draw(); $('[data-g="2"]')?.focus({preventScroll:true}); },
   grade(b){ const R=ui.review,id=R.queue.shift(),g=+b.dataset.g,prev=srs(id); R.undo.push({id,prev,g}); Store.put('srs-'+id,grade(prev,g)); R.done++; if(!g){R.again++; R.queue.splice(Math.min(6,R.queue.length),0,id);} R.open=false; draw(); main.focus({preventScroll:true}); },
   undo(){ const R=ui.review,u=R.undo.pop(); if(!u) return; if(!u.g){const i=R.queue.indexOf(u.id); if(i>=0) R.queue.splice(i,1); R.again--;} R.queue.unshift(u.id); R.done--; u.prev?Store.put('srs-'+u.id,u.prev):Store.drop('srs-'+u.id); R.open=true; draw(); },
-  pick(b){ const q=ui.quiz.items[ui.quiz.i]; if(q.pick!=null) return; q.pick=+b.dataset.i; const Q=ui.quiz, e=E.get(q.eid), ok=q.pick===q.ans; Log.add(Q.rec,{k:q.cid,n:q.q,ok,s:Math.min(600,Math.round((Date.now()-Q.t0)/1000)),r:e?.region,ty:e?.type,id:q.eid,...(!ok&&{a:q.opts[q.pick],c:q.opts[q.ans]})}); if(!ok&&!Q.items.slice(0,Q.i).some(p=>p.cid===q.cid&&p.pick!==p.ans)) Store.put('srs-'+q.cid,grade(srs(q.cid),0)); draw(); $('[data-act=next]').focus({preventScroll:true}); },
+  pick(b){ const q=ui.quiz.items[ui.quiz.i]; if(q.pick!=null) return; q.pick=+b.dataset.i; const Q=ui.quiz, e=E.get(q.eid), ok=q.pick===q.ans; Log.add(Q.rec,{k:q.cid,...(q.st&&{st:q.st}),n:q.q,ok,s:Math.min(600,Math.round((Date.now()-Q.t0)/1000)),r:e?.region,ty:e?.type,id:q.eid,...(!ok&&{a:q.opts[q.pick],c:q.opts[q.ans]})}); if(!ok&&!Q.items.slice(0,Q.i).some(p=>p.cid===q.cid&&p.pick!==p.ans)) Store.put('srs-'+q.cid,grade(srs(q.cid),0)); draw(); $('[data-act=next]').focus({preventScroll:true}); },
   next(){ const Q=ui.quiz; Q.i++; Q.t0=Date.now(); if(!Q.items[Q.i]) return finish(Q.rec); draw(); main.scrollTop=0; main.focus({preventScroll:true}); },
   newquiz(){ finish((ui.quiz||X.x.q)?.rec); },
-  cancel(){ const id=ui.form?.id; ui.form=null; to(id?'e-'+id:'atlas'); },
+  cancel(){ const id=ui.form?.id; leave(id?'#e-'+id:'#atlas'); }, stop(){ leave(ui.review.back); },
   revert(b){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='Tap again to confirm'; return; } const id=b.dataset.id; Store.drop('entry-'+id); rebuild(); E.has(id)?draw():to('atlas'); },
   zoom(b){ ui.zoom=+b.dataset.z; draw(); },
   tool(b){ ui.tool=b.dataset.t; draw(); },
@@ -371,7 +378,7 @@ document.addEventListener('submit',ev=>{ ev.preventDefault(); const id=ev.target
     if(!ui.form.id&&E.has(e.id)) return say('An entry with this name exists. Edit that one, or change the name.');
     for(const [f,d] of Object.entries(T.fields)){ const x=d.list?arr(v[f]).map(s=>s.trim()).filter(Boolean):String(v[f]||'').trim(); if(x.length) e[f]=x; }
     if(v.see) e.see=v.see; e.v=4;
-    Store.put('entry-'+e.id,{kind:'entry',entry:e}); ui.form=null; rebuild(); to('e-'+e.id); }
+    Store.put('entry-'+e.id,{kind:'entry',entry:e}); rebuild(); leave('#e-'+e.id); }
 });
 addEventListener('hashchange',()=>{ if(!/^#(review|e-)/.test(location.hash)) ui.review=null; if(!/^#(add|edit-)/.test(location.hash)) ui.form=null; go(); });
 Store.onChange(k=>{ if(k==='data'){ rebuild(); if(route==='home'||route==='plate') draw(); else if(route==='split'&&!/^(note|q)$/.test(document.activeElement?.id)){ $('#hits').innerHTML=views.hits(); $('#detail').innerHTML=views.detail(); } } status(); });

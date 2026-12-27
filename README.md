@@ -22,6 +22,7 @@ Personal study app for surgical anatomy. Plain HTML, CSS and JavaScript, no fram
 | `tools/check-links.js` | Reports text that names no part of the model |
 | `js/app.js` | Views and actions |
 | `tools/check.js` | Content validator: run `node tools/check.js` after editing data, or `node tools/check.js osteon-report.md` to write the full report. `tools/ids.txt` holds the ids that must never change |
+| `tools/serve.js` | The local web server the browser checks share |
 | `tools/check-library.js` | Folding and Back in the Library, in a browser |
 | `tools/check-approach.js` | Opens every surgical approach in a browser: the ten parts, its quiz, its 3D views. Run after `tools/build-web.py` |
 
@@ -34,5 +35,3 @@ The text is written mainly from Netter's Concise Orthopaedic Anatomy, 2nd editio
 The files in `models/` derive from BodyParts3D (The Database Center for Life Science, CC BY-SA 2.1 Japan) and Z-Anatomy (CC BY-SA 4.0). They were cut down, mirrored, simplified, recoloured and partly renamed, and are shared under CC BY-SA 4.0.
 
 The live app is `dist/web`, made by `python3 tools/build-web.py` and copied to the `main` branch. Before a release, run `node tools/check.js`, `node tools/check-save.js`, `node tools/check-approach.js`, `node tools/check-library.js` and `node tools/check-quiz.js`.
-| `tools/check-library.js` | Folding and Back in the Library, in a browser |
-| `tools/check-approach.js` | Opens every surgical approach in a browser: the ten parts, its quiz, its 3D views. Run after `tools/build-web.py` |
