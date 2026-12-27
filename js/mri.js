@@ -13,7 +13,7 @@ const Mri=A=>{
   const own=[]; let local=[];
   for(const s of MRI.studies){ const list=MRI_SERIES[s.id]; if(list) own.push({...s,series:list.map(x=>{ const best=x.best&&{...x.best}; if(best) for(const [g,L] of Object.entries(MRI.groups)){ const on=L.filter(l=>best[l]!=null); if(on.length) best[g]??=best[on[on.length>>1]]; } return {...x,best,key:s.id+'/'+x.id,study:s.id}; })}); }
   const all=()=>[...own,...local], study=id=>all().find(s=>s.id===id), ofKey=k=>all().flatMap(s=>s.series).find(x=>x.key===k), nameOf=x=>x.name||`${PLANE[x.plane]} ${x.seq}`;
-  const parts=id=>{ const s=study(id); return MRI.parts.filter(p=>p.region===s?.region&&(!p.part||!s.part||s.part.includes(p.part))); };
+  const parts=id=>{ const s=study(id); return MRI.parts.filter(p=>p.region===s?.region&&(!p.part||!s.part||[...p.part].some(c=>s.part.includes(c)))); };
   // Some rows stand for several outlines, such as all vertebrae. A single level then has its own name and shares the text of its row.
   const members=l=>MRI.groups[l]||[l], partOf=l=>{ const has=(L,g)=>L.find(p=>g?MRI.groups[p.lab]?.includes(l):p.lab===l), here=parts(S.id); return has(here)||has(here,1)||has(MRI.parts)||has(MRI.parts,1); }, nameL=l=>MRI.labels[l]||partOf(l)?.name||'';
   const low=t=>t.replace(/^[A-Z](?=[a-z ])/,c=>c.toLowerCase());
