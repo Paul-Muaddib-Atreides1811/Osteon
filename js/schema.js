@@ -1,35 +1,35 @@
 // Content model. Add a type or field here and the atlas, editor, cards and quiz all pick it up.
 //   opt: may be left empty in built-in content
 //   own: filled in by you it makes a flashcard, built in it does not
-//   list: one item per line in the editor     card: flashcard prompt ({n} = entry name)     quiz: also used for multiple choice
+//   list: one item per line in the editor     card: flashcard prompt ({n} = entry name)     quiz: also asked as multiple choice, under this topic of js/questions.js     who: asked the other way round, the text given and the name wanted
 const REGIONS = [
   ['spine','Spine'],['shoulder','Shoulder'],['arm','Arm'],['elbow','Elbow'],['forearm','Forearm'],['hand','Wrist and hand'],
   ['hip','Pelvis and hip'],['thigh','Thigh'],['knee','Knee'],['leg','Leg'],['foot','Foot and ankle']
 ];
 const TYPES = {
   muscle: { label:'Muscle', plural:'Muscles', fields:{
-    origin:{label:'Origin', card:'Origin of {n}?', quiz:true},
-    insertion:{label:'Insertion', card:'Insertion of {n}?', quiz:true},
-    nerve:{label:'Nerve', card:'Nerve supply of {n}, with roots?', quiz:true, ask:'Which nerve supplies {n}?', plus:'roots'},
+    origin:{label:'Origin', card:'Origin of {n}?', quiz:'attach'},
+    insertion:{label:'Insertion', card:'Insertion of {n}?', quiz:'attach'},
+    nerve:{label:'Nerve', card:'Nerve supply of {n}, with roots?', quiz:'nerve', ask:'Which nerve supplies {n}?', plus:'roots'},
     roots:{label:'Roots'},
-    action:{label:'Action', card:'Main action of {n}?'},
+    action:{label:'Action', card:'Main action of {n}?', quiz:'function'},
     relations:{label:'Relations', card:'Key relations of {n}?', opt:true},
     blood:{v:3, label:'Blood supply', card:'Blood supply of {n}?', opt:true, own:true},
     pearl:{label:'Clinical point'} }},
   nerve: { label:'Nerve', plural:'Nerves', fields:{
-    roots:{label:'Roots', card:'Root values of the {n}?', quiz:true},
+    roots:{label:'Roots', card:'Root values of the {n}?', quiz:'nerve'},
     course:{label:'Course'},
-    motor:{label:'Motor', card:'What does the {n} supply (motor)?'},
-    sensory:{label:'Sensory', card:'Sensory territory of the {n}?', quiz:true},
-    risk:{label:'Where it is at risk', card:'Where is the {n} at risk?'},
-    test:{label:'Bedside test', card:'How do you test the {n}?'} }},
+    motor:{label:'Motor', card:'What does the {n} supply (motor)?', quiz:'nerve', ask:'Motor supply of the {n}?'},
+    sensory:{label:'Sensory', card:'Sensory territory of the {n}?', quiz:'nerve'},
+    risk:{label:'Where it is at risk', card:'Where is the {n} at risk?', quiz:'clinical', who:'Which nerve is most at risk here?'},
+    test:{label:'Bedside test', card:'How do you test the {n}?', quiz:'clinical', who:'Which nerve does this test?'} }},
   approach: { label:'Approach', plural:'Surgical approaches', fields:{
     site:{label:'Site', pick:'By region', opt:true, v:4},
     use:{label:'Indications'},
     position:{label:'Positioning'},
     surface:{label:'Surface landmarks', list:true, card:'Surface landmarks of the {n} approach?', opt:true, v:4},
     incision:{label:'Incision', v:4},
-    plane:{label:'Internervous plane', card:'Internervous plane of the {n} approach?', quiz:true},
+    plane:{label:'Internervous plane', card:'Internervous plane of the {n} approach?', quiz:'surgical'},
     layers:{label:'Layer by layer', list:true, card:'Talk through the layers of the {n} approach.'},
     deep:{label:'Number of the first deep layer', v:4},
     bounds:{label:'Boundaries', list:true, v:4},
@@ -53,11 +53,11 @@ const TYPES = {
     motion:{label:'Movement', card:'Movements of the {n}?'},
     pearl:{label:'Clinical point'} }},
   ligament: { label:'Ligament', plural:'Ligaments', fields:{
-    attach:{label:'Attachments', card:'Attachments of the {n}?'},
-    role:{label:'Function', card:'What does the {n} do?'},
+    attach:{label:'Attachments', card:'Attachments of the {n}?', quiz:'attach'},
+    role:{label:'Function', card:'What does the {n} do?', quiz:'function', ask:'Main function of the {n}?'},
     pearl:{label:'Clinical point'} }},
   portal: { label:'Portal', plural:'Arthroscopy portals', fields:{
-    place:{label:'Placement', card:'Where do you place the {n}?'},
+    place:{label:'Placement', card:'Where do you place the {n}?', quiz:'surgical', who:'Which portal goes here?'},
     risk:{label:'At risk', card:'What is at risk at the {n}?'},
     view:{label:'Use', card:'What is the {n} used for?'} }},
   procedure: { label:'Injection', plural:'Injections and aspirations', fields:{
@@ -65,21 +65,21 @@ const TYPES = {
     steps:{label:'Steps', list:true, card:'Steps of the {n}?'},
     pearl:{label:'Clinical point'} }},
   injury: { label:'Injury or condition', plural:'Injuries and conditions', fields:{
-    why:{label:'Anatomy behind it', card:'What anatomy explains {n}?'},
+    why:{label:'Anatomy behind it', card:'What anatomy explains {n}?', quiz:'clinical', who:'Which condition does this explain?'},
     classes:{label:'Classification', list:true, card:'Classify {n}.', opt:true},
     risk:{label:'At risk', card:'What is at risk with {n}?'},
     pearl:{label:'Look for'} }},
   test: { label:'Examination test', plural:'Examination tests', fields:{
     how:{label:'How', card:'How do you perform the {n}?'},
-    means:{label:'Positive when', card:'What does a positive {n} show?', quiz:true} }},
+    means:{label:'Positive when', card:'What does a positive {n} show?', quiz:'clinical'} }},
   vessel: { label:'Vessel', plural:'Vessels', fields:{
     origin:{label:'Begins', card:'Where does the {n} begin and end?'},
     course:{label:'Course', card:'Course of the {n}?'},
     branches:{label:'Branches', list:true, card:'Branches of the {n}?'},
     risk:{label:'Where it is at risk', card:'Where is the {n} at risk?'} }},
   root: { label:'Root', plural:'Spinal roots', fields:{
-    motor:{label:'Key motor', card:'Key motor function of {n}?', quiz:true},
-    sensory:{label:'Key sensory point', card:'Key sensory area of {n}?', quiz:true},
+    motor:{label:'Key motor', card:'Key motor function of {n}?', quiz:'nerve'},
+    sensory:{label:'Key sensory point', card:'Key sensory area of {n}?', quiz:'nerve'},
     reflex:{label:'Reflex', card:'Reflex for {n}?'} }},
   fact: { label:'Key fact', plural:'Key facts', fields:{
     prompt:{label:'Question'},

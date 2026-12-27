@@ -32,12 +32,20 @@ function rebuild(){
 const isOwn=e=>['muscle','nerve','vessel','ligament','bone'].includes(e.type)&&!SCENES[e.id]&&Link.scene(e).main.some(m=>!m.mark&&(e.type!=='bone'||m.l==='bone'));
 const srs=id=>Store.get('srs-'+id), cardsOf=e=>[...C.values()].filter(c=>c.e.id===e.id);
 const settings=()=>{ const s={focus:'',perDay:15,...Store.get('set-main')}; return {...s,focus:RN[s.focus]?s.focus:'',perDay:+s.perDay||0}; };
+// What is known about a card's past. Counting began with 5.0, so an older card says since when.
+const past=s=>{ if(!s) return 'New card.'; const d=today()-lastDay(s), on=n=>new Date(n*864e5).toLocaleDateString(undefined,{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}); return `Last answered ${d<1?'today':d===1?'yesterday':d+' days ago'}.${s.n?` ${s.since?`Since ${on(s.since)}: a`:'A'}nswered ${s.n} ${s.n===1?'time':'times'}, missed ${s.bad||0}.`:''}`; };
+// Cards answered per day, one record per device so that two devices do not overwrite each other. The key starts with set- because
+// older versions of the app, on a device not updated yet, only pass on the kinds of record they know.
+const device=(()=>{ try{ let d=localStorage.getItem('osteon-device'); if(!/^[a-z0-9]{4}$/.test(d||'')) localStorage.setItem('osteon-device',d=Math.random().toString(36).slice(2,6).padEnd(4,'0')); return d; }catch{ return 'this'; } })();
+const tally=(day,n,ok)=>{ const k=`set-day-${day}-${device}`, o=Store.get(k), add=(a,b)=>Math.max(0,(+a||0)+b); Store.put(k,{kind:'day',d:day,n:add(o?.n,n),ok:add(o?.ok,ok)}); };
 const learned=c=>(srs(c.id)?.ivl||0)>=7;
 function plan(){
   const t=today(), {focus,perDay}=settings(), due=[], fresh=[]; let done=0;
   for(const c of C.values()){ const s=srs(c.id); if(!s) fresh.push(c); else { if(s.first===t) done++; if(s.due<=t) due.push(c); } }
   const mixed=shuffle(fresh); if(focus) mixed.sort((a,b)=>(b.e.region===focus)-(a.e.region===focus));
-  return {due:shuffle(due),fresh:mixed.slice(0,Math.max(0,perDay-done))};
+  // The longest overdue for its interval comes first, in case there is no time for all of them.
+  const late=c=>{ const s=srs(c.id); return (t-s.due)/Math.max(1,s.ivl); };
+  return {due:shuffle(due).sort((a,b)=>late(b)-late(a)),fresh:mixed.slice(0,Math.max(0,perDay-done))};
 }
 // What was opened last, on this device only.
 const seen=id=>{ try{ localStorage.setItem('osteon-recent',JSON.stringify([id,...seenIds().filter(i=>i!==id)].slice(0,12))); }catch{} };
@@ -109,9 +117,10 @@ const views={
     <section class="due" aria-label="Cards for today"><div class="nums"><div><b>${p.due.length}</b><span>To review</span></div><div><b>${p.fresh.length}</b><span>New</span></div><div><b>${known}</b><span>Learned</span></div></div>
     <div class="row">${n?'<button class="go" data-act="review">Start review</button>':'<a class="btn go" href="#quiz">Take a quiz</a>'}<button data-act="quiz3" data-r="${s.focus}">Find it in 3D</button></div>
     <label class="inline">My rotation<select id="focus" style="flex:1">${regionOpts(s.focus,'All regions')}</select></label></section>
+    ${Marks.next()}
     ${ap?`<section class="tcase"><p>Approach of the day</p><h2>${esc(ap.name)}</h2><p class="soft">${esc(ap.use)}</p><div class="row"><button data-act="xwalk" data-id="${ap.id}">Walk through in 3D</button><a class="btn ib" style="width:auto;padding:0 12px" href="#e-${ap.id}">Read it</a></div></section>`:''}
     ${recentList(4)}
-    <section class="sect"><h2>Learned by region</h2><div class="bars">${bars}</div><p class="soft small" style="margin-top:8px">A card counts as learned once its next review is a week or more away.</p></section>
+    <section class="sect"><h2>Learned by region</h2><div class="bars">${bars}</div><p class="soft small" style="margin-top:8px">A card counts as learned once its next review is a week or more away.</p><div class="row"><a class="btn" href="#stats">See your progress</a></div></section>
     <footer><p id="status" role="status"></p><p>Written mainly from Netter's Concise Orthopaedic Anatomy, 2nd ed. (2010), and for approaches from Campbell's Operative Orthopaedics, 14th ed., with page numbers. For learning, not for treating patients. 3D anatomy: <a href="#about">sources and licence</a></p></footer></section></div>`},
   hits(){
     const f=ui.filter, q=f.q.toLowerCase().split(/\s+/).filter(Boolean), cases=ui.mode==='cases';
@@ -145,19 +154,22 @@ const views={
     const R=ui.review; if(!R) return '';
     const c=C.get(R.queue[0]);
     if(!c) return `<div class="wrap narrow">${page('Session finished',`${R.done} answers, ${R.again} marked again.`)}<div class="row"><button class="go" data-act="stop">Done</button>${R.undo.length?'<button data-act="undo">Undo last</button>':''}</div></div>`;
-    const iv=g=>{const n=grade(srs(c.id),g).ivl;return n?n+(n===1?' day':' days'):'soon'};
+    const iv=g=>{const n=grade(srs(c.id),g).due-today();return n?n+(n===1?' day':' days'):'soon'};
     return `<div class="study"><div class="row bar"><span class="count">${R.queue.length} left</span>${prog(R.done,R.done+R.queue.length,'Cards answered')}${R.undo.length?'<button data-act="undo">Undo</button>':''}<button data-act="stop">Stop</button></div>
-    <div class="stage${c.plate?' withplate':c.see?' with3':''}"><section class="card" aria-live="polite"${R.open?'':' data-act="open"'}><p>${c.plate?esc(c.e.name):TYPES[c.e.type].label+', '+RN[c.e.region].toLowerCase()}</p><h1>${esc(c.q)}</h1>${R.open?`<div class="a">${answer(c)}</div>${c.e.pearl?`<p>${esc(c.e.pearl)}</p>`:''}<p><a href="${c.plate?'#p-'+c.plate.id:'#e-'+c.e.id}">${c.plate?'Open plate':'Open full entry'}</a></p>`:''}</section>${c.plate?plateView(c.plate,'card',c.label.id,R.open):c.see?'<div class="host3" data-v3="card"></div>':''}</div>
+    <div class="stage${c.plate?' withplate':c.see?' with3':''}"><section class="card" aria-live="polite"${R.open?'':' data-act="open"'}><p>${c.plate?esc(c.e.name):TYPES[c.e.type].label+', '+RN[c.e.region].toLowerCase()}${srs(c.id)&&level(srs(c.id))==='hard'?'<span class="tag">Hard for you</span>':''}</p><h1>${esc(c.q)}</h1>${R.open?`<div class="a">${answer(c)}</div>${c.e.pearl?`<p>${esc(c.e.pearl)}</p>`:''}<p><a href="${c.plate?'#p-'+c.plate.id:'#e-'+c.e.id}">${c.plate?'Open plate':'Open full entry'}</a></p><p class="soft small">${past(srs(c.id))}</p>`:''}</section>${c.plate?plateView(c.plate,'card',c.label.id,R.open):c.see?'<div class="host3" data-v3="card"></div>':''}</div>
     <div class="actions">${c.plate?zoomBtns():''}${R.open?`<div class="grades">${['Again','Hard','Good','Easy'].map((t,g)=>`<button data-act="grade" data-g="${g}">${t}<small>${iv(g)}</small></button>`).join('')}</div>`:'<button class="go" data-act="open" style="justify-content:center">Show answer</button>'}<p class="keys soft small">Space shows the answer. Keys 1 to 4 grade it.</p></div></div>`},
   result(id){ return Log.view(id); }, stats(){ return Marks.view(ui.span??30); },
   quiz(){
     if(X.x.q?.items[X.x.q.i]) return quiz3View();
     const Q=ui.quiz, H=ui.hold, sel={r:settings().focus,t:'',n:'10',...ui.qsel};
-    if(!Q) return `<div class="wrap narrow">${page('Quiz',"A wrong answer puts that card back in today's review.")}${H?`<section class="panel held"><div><h2>Unfinished quiz</h2><p class="soft">${Log.MODE[H.mode]}, ${H.rec.items.length} of ${H.items.length} answered</p></div><div class="row"><button data-act="dropquiz">End it</button><button class="go" data-act="resume">Continue</button></div></section>`:''}<form id="quizf"><fieldset class="modes"><legend class="vh">Kind of quiz</legend>${[['find','Find it in 3D','You get a name, choose the right dot'],['name','Name it in 3D','A structure lights up, say what it is'],['mc','Multiple choice','Origins, nerves, planes, roots and tests']].map(([v,n,d],i)=>`<label><input type="radio" name="qm" value="${v}"${(ui.qm||'find')===v?' checked':''}><strong>${n}</strong><span>${d}</span></label>`).join('')}</fieldset><div class="two"><label>Region<select id="qr">${regionOpts(sel.r)}</select></label><label>Type<select id="qt">${opt([['','All types'],...(ui.qm==='mc'?Object.entries(TYPES).filter(([,d])=>Object.values(d.fields).some(f=>f.quiz)).map(([k,d])=>[k,d.plural]):[['muscle','Muscles'],['nerve','Nerves'],['vessel','Vessels'],['ligament','Ligaments and joints'],['bone','Bones'],['fascia','Fascia, bursae, sheaths'],...(ui.qm==='name'?[]:[['landmark','Bony landmarks']])])],sel.t)}</select></label><label>Questions<select id="qn">${opt([['10','10'],['20','20'],['40','40']],sel.n)}</select></label></div><button class="go">Start quiz</button><p id="msg" role="alert"></p></form>${Log.history(ui.allquiz)}</div>`;
-    const q=Q.items[Q.i];
-    return `<div class="wrap narrow"><div class="row"><span class="soft" style="margin-right:auto">Question ${Q.i+1} of ${Q.items.length}</span><button data-act="newquiz">Stop</button></div>${prog(Q.i+(q.pick!=null?1:0),Q.items.length,'Questions answered')}<section class="card"><h1>${esc(q.q)}</h1></section>
-    <div class="opts">${q.opts.map((o,i)=>`<button data-act="pick" data-i="${i}" class="${q.pick==null?'':i===q.ans?'yes':i===q.pick?'no':''}"${q.pick!=null?' aria-disabled="true"':''}>${esc(o)}${q.pick!=null&&i===q.ans?' (correct)':q.pick===i&&i!==q.ans?' (your answer)':''}</button>`).join('')}</div>
-    ${q.pick!=null?`<div class="row"><button class="go" data-act="next">${Q.i+1<Q.items.length?'Next question':'See your result'}</button><a class="btn" href="#e-${q.eid}">Open entry</a></div>`:''}</div>`},
+    const qm=ui.qm||'find', mc=/^mc/.test(qm), pins=[...C.values()].filter(c=>c.plate).length;
+    if(!Q) return `<div class="wrap narrow">${page('Quiz',"A wrong answer or a guess puts that card back in today's review.")}${H?`<section class="panel held"><div><h2>Unfinished quiz</h2><p class="soft">${Log.MODE[H.mode]}, ${H.rec.items.length} of ${H.items.length} answered</p></div><div class="row"><button data-act="dropquiz">End it</button><button class="go" data-act="resume">Continue</button></div></section>`:''}<form id="quizf"><fieldset class="modes"><legend class="vh">Kind of quiz</legend>${[['find','Find it in 3D','You get a name, choose the right dot'],['name','Name it in 3D','A structure lights up, say what it is'],...Object.entries(TOPICS).map(([k,[n,d]])=>['mc:'+k,n,d]),['mc','Mixed questions','A bit of every topic']].map(([v,n,d])=>`<label><input type="radio" name="qm" value="${v}"${qm===v?' checked':''}><strong>${n}</strong><span>${d}</span></label>`).join('')}</fieldset><div class="two"><label>Region<select id="qr">${regionOpts(sel.r)}</select></label>${mc?'':`<label>Type<select id="qt">${opt([['','All types'],['muscle','Muscles'],['nerve','Nerves'],['vessel','Vessels'],['ligament','Ligaments and joints'],['bone','Bones'],['fascia','Fascia, bursae, sheaths'],...(qm==='name'?[]:[['landmark','Bony landmarks']])],sel.t)}</select></label>`}<label>Questions<select id="qn">${opt([['10','10'],['20','20'],['40','40']],sel.n)}</select></label></div><button class="go">Start quiz</button><p id="msg" role="alert"></p></form>
+    <section class="panel held"><div><h2>Your own images</h2><p class="soft">${pins?`${pins} labels on your plates, covered so you can name them.`:'Add a page from your atlas or a photo, cover its labels, and test yourself on it.'}</p></div><div class="row">${pins?`<button data-act="platequiz">Test ${Math.min(pins,20)} labels</button>`:'<a class="btn" href="#plates">Add a plate</a>'}</div></section>${Log.history(ui.allquiz)}</div>`;
+    const q=Q.items[Q.i], e=E.get(q.eid), done=q.pick!=null, ok=q.pick===q.ans, right=Q.rec.items.filter(i=>i.ok).length, top=TOPICS[Ques.topic(q.cid,q.st,C)]?.[0];
+    return `<div class="wrap narrow mcq"><div class="row"><span class="soft" style="margin-right:auto">Question ${Q.i+1} of ${Q.items.length}${Q.rec.items.length?`, ${right} right so far`:''}</span><button data-act="newquiz">Stop</button></div>${prog(Q.i+(done?1:0),Q.items.length,'Questions answered')}<section class="card"><p>${[top,e&&RN[e.region].toLowerCase()].filter(Boolean).join(', ')}</p>${q.say?`<blockquote>${esc(q.say)}</blockquote>`:''}<h1>${esc(q.q)}</h1></section>
+    <div class="opts">${q.opts.map((o,i)=>`<button data-act="pick" data-i="${i}" class="${!done?'':i===q.ans?'yes':i===q.pick?'no':'rest'}"${done?' aria-disabled="true"':''}><b aria-hidden="true">${'ABCD'[i]}</b><span>${esc(o)}${done&&i===q.ans?'<em>Correct answer</em>':q.pick===i&&i!==q.ans?'<em>Your answer</em>':''}</span></button>`).join('')}</div>
+    ${done?`<section class="why ${ok&&!q.guess?'yes':'no'}" role="status"><h2>${ok?q.guess?'Right, but a guess':'Correct':q.pick<0?'Here is the answer':'Not quite'}</h2>${why(q)}${ok&&!q.guess?'':`<p class="soft small">This card is back in today's review.</p>`}<div class="row"><a class="btn" href="#e-${q.eid}">Open entry</a>${e&&Link.scene(e).main.length?`<button data-act="xentry" data-id="${q.eid}">Show in 3D</button>`:''}</div></section>
+    <div class="qfoot"><button class="go" data-act="next">${Q.i+1<Q.items.length?'Next question':'See your result'}</button>${ok&&!q.guess?'<button data-act="guess">I guessed</button>':''}</div>`:`<div class="qfoot"><button data-act="pick" data-i="-1">I don't know</button></div>`}</div>`},
   plates(){
     const groups=REGIONS.map(([k,n])=>[n,[...P.values()].filter(p=>p.region===k)]).filter(g=>g[1].length), pg=Plates.pages();
     return `<div class="wrap">${page('Plates','Open your Netter or Sobotta PDF, pick a page, and its printed labels are covered so you can test yourself.')}
@@ -230,7 +242,7 @@ let place=-1; const trail=[];
 function go(){
   const n=history.state?.n; if(n==null) history.replaceState({n:++place},''); else place=n;
   trail[place]=location.hash;
-  const was=route, from=arg, mode=ui.mode, fil=JSON.stringify(ui.filter); [route,arg]=parse(); document.body.dataset.route=route; if(route==='split'&&E.has(arg)) seen(arg); document.title=({split:E.get(arg)?.name||'Library',home:'Today',quiz:'Quiz',result:'Quiz result',stats:'Quiz stats',plates:'Plates',plate:'Plate',plateEdit:'Edit plate',review:'Review',data:'Settings',about:'Sources',form:'Entry'}[route]||'Explore')+' | Osteon'; if(route!=='quiz') park();
+  const was=route, from=arg, mode=ui.mode, fil=JSON.stringify(ui.filter); [route,arg]=parse(); document.body.dataset.route=route; if(route==='split'&&E.has(arg)) seen(arg); document.title=({split:E.get(arg)?.name||'Library',home:'Today',quiz:'Quiz',result:'Quiz result',stats:'Your progress',plates:'Plates',plate:'Plate',plateEdit:'Edit plate',review:'Review',data:'Settings',about:'Sources',form:'Entry'}[route]||'Explore')+' | Osteon'; if(route!=='quiz') park();
   if($('#book').open) $('#book').close();
   if(route==='explore'&&was==='explore'&&$('#x')){ X.open(arg); return; }
   if(route!==was) ui.zoom=1;
@@ -246,22 +258,27 @@ const to=h=>location.hash==='#'+h?go():location.hash=h;
 // Leaving a drill or a form gives its place in the history away, so Back does not open it again.
 const leave=h=>{ ui.review=ui.form=null; if(place>0&&trail[place-1]===h) return history.back(); history.replaceState(history.state,'',h); go(); };
 function startReview(ids,back='#home'){ const p=ids?null:plan(); ui.review={queue:ids||[...p.due,...p.fresh].map(c=>c.id),open:false,done:0,again:0,undo:[],back}; }
-// st is the step asked about, so one missed step can be asked again by itself: its key is card>step.
-// "What comes next?" within one approach. Windows and alternatives have no fixed order, so they are left out.
-const nextStep=c=>{ const L=arr(c.e.layers), free=x=>/^(or|add|proximal|distal|(lateral|middle|medial) window)\b/i.test(x); return L.slice(0,-1).flatMap((x,i)=>{ if(free(x)||free(L[i+1])) return []; const mix=shuffle([L[i+1],...shuffle(L.filter((y,j)=>j!==i&&j!==i+1&&!free(y))).slice(0,3)]); return mix.length<3?[]:[{cid:c.id,st:x,eid:c.e.id,q:`${c.e.name}: what comes straight after "${x}"?`,opts:mix,ans:mix.indexOf(L[i+1]),pick:null}]; }); };
-function makeQuiz(region,type,n,ids){
-  const pool=shuffle([...C.values()].filter(c=>c.f&&(TYPES[c.e.type].fields[c.f]?.quiz||ids&&c.f==='layers')&&(!region||c.e.region===region)&&(!type||c.e.type===type)&&(!ids||ids.some(k=>k===c.id||k.startsWith(c.id+'>'))))), items=[], last=Log.asked(true), wait=c=>{ const l=last.get(c.id); return !l?100:l.ago<40?l.ago/40:l.ok?50:80; }; pool.sort((a,b)=>wait(b)-wait(a));
-  for(const c of pool){
-    if(items.length>=n) break;
-    if(c.f==='layers'){ items.push(...nextStep(c).filter(q=>ids.includes(c.id)||ids.includes(c.id+'>'+q.st))); continue; }
-    const val=String(c.e[c.f]), near=shuffle([...E.values()].filter(e=>e.type===c.e.type&&e.id!==c.e.id&&e[c.f])).sort((a,b)=>(b.region===c.e.region)-(a.region===c.e.region)), opts=[val];
-    for(const e of near){ if(opts.length===4) break; const o=String(e[c.f]); if(!opts.some(x=>related(x,o))) opts.push(o); }
-    if(opts.length<4) continue;
-    const mix=shuffle(opts), d=TYPES[c.e.type].fields[c.f];
-    items.push({cid:c.id,eid:c.e.id,q:d.ask?d.ask.replace('{n}',low(c.e.name)):c.q,opts:mix,ans:mix.indexOf(val),pick:null});
-  }
+const Ques=Quest({shuffle,low});
+// ids: only these cards, or card>question. topic: one of TOPICS. Without either, the topics take turns.
+function makeQuiz(region,type,n,ids,topic=''){
+  const last=Log.asked(true), wait=k=>{ const l=last.get(k); return !l?100:l.ago<40?l.ago/40:l.ok?50:80; }, pool=[], items=[], used=new Set();
+  for(const c of C.values()){ if(!c.f||region&&c.e.region!==region||type&&c.e.type!==type) continue;
+    if(ids&&c.f==='layers'){ if(ids.some(k=>k===c.id||k.startsWith(c.id+'>'))) pool.push({k:c.id,make:()=>Ques.steps(c).filter(q=>ids.includes(c.id)||ids.includes(c.id+'>'+q.st))}); continue; }
+    const t=TYPES[c.e.type].fields[c.f]?.quiz; if(t&&(ids?ids.includes(c.id):!topic||t===topic)) pool.push({k:c.id,t,make:()=>Ques.card(c,E)}); }
+  if(ids?ids.some(k=>k.includes('>~')):!type&&/^$|links|clinical|surgical/.test(topic)) for(const p of Ques.pairs(E,C,region)){ const k=p.cid+'>'+p.st, t=topic==='clinical'||topic==='surgical'?{injury:'clinical',approach:'surgical',portal:'surgical'}[p.e.type]:'links'; if(ids?ids.includes(k):!topic||t===topic) pool.push({k,t,about:p.e.id,make:()=>Ques.link(p,E)}); }
+  const lines=new Map(); for(const p of shuffle(pool).sort((a,b)=>wait(b.k)-wait(a.k))){ const t=ids||topic||type?'':p.t; lines.get(t)?.push(p)??lines.set(t,[p]); }
+  // One question per card, and one relationship per entry, so that one question does not answer the next.
+  for(const rows=shuffle([...lines.values()]);items.length<n&&rows.some(r=>r.length);) for(const r of rows) while(r.length&&items.length<n){ const p=r.shift(); if(!ids&&(used.has(p.k.split('>')[0])||used.has(p.about))) continue; const q=p.make(); if(!q||!q.eid&&!q.length) continue; items.push(...[].concat(q)); used.add(p.k.split('>')[0]).add(p.about||p.k); break; }
   return items;
 }
+// Why the answer is right, and where the wrong one belongs, in the entries' own words.
+const why=q=>{ const e=E.get(q.eid), c=C.get(q.cid); if(!e||!c) return ''; const w=q.pick>=0&&q.pick!==q.ans?E.get(q.from?.[q.pick]):null, txt=(x,f)=>rich(arr(x[f]).join('; ')), says=(x,f)=>`<p><b>${esc(x.name)}, ${TYPES[x.type].fields[f].label.toLowerCase()}:</b> ${txt(x,f)}</p>`, out=[];
+  if(q.st&&!q.src){ const L=arr(e.layers), i=L.indexOf(q.st), j=L.indexOf(q.opts[q.pick]); out.push(`<p>Step ${i+1}: ${rich(L[i])}. Then step ${i+2}: ${rich(L[i+1])}.</p>`); if(j>=0&&j!==i+1) out.push(`<p>Your choice is step ${j+1}.</p>`); }
+  else if(q.src){ const s=E.get(q.src[0]); out.push(says(s,q.src[1])); if(w&&w.type===s.type) out.push(says(w,q.src[1])); }
+  else if(q.by){ if(w) out.push(says(w,c.f)); }
+  else if(w) out.push(`<p>Your answer belongs to: <b>${esc(w.name)}</b>.</p>`);
+  if(e.pearl) out.push(`<p>${rich(arr(e.pearl).join(' '))}</p>`);
+  return out.join('')+refs(e); };
 const say=t=>{const m=$('#book[open] #bmsg')||$('#msg'); if(m) m.textContent=t};
 
 const redrawAsk=()=>{ if(!$('.q3 .ask')) return draw(); const t=document.createElement('div'), had=document.activeElement?.closest?.('.qbar'); t.innerHTML=quiz3View(); for(const k of ['.ask','.qbar']) $('.q3 '+k).replaceWith(t.querySelector(k)); if(had) $('.qbar .go')?.focus({preventScroll:true}); };
@@ -269,10 +286,12 @@ const redrawAsk=()=>{ if(!$('.q3 .ask')) return draw(); const t=document.createE
 function park(){ const Q=X.x.q; if(!Q) return; if(Q.done){ Q.i++; Q.shown=false; } ui.hold=Q.items[Q.i]&&Q.rec?.items.length?Q:null; X.leave(); }
 const finish=rec=>{ ui.quiz=ui.hold=null; X.leave(); rec?.items.length?to('q-'+rec.id):location.hash==='#quiz'?draw():to('quiz'); };
 const begin3=(region,type,mode,n,keys)=>{ if(!X.quiz(region,type,mode,n,keys)) return false; ui.quiz=ui.hold=null; const Q=X.x.q; Q.rec=Log.start({mode,region,type,total:Q.items.length,...(keys&&{redo:1})}); route==='quiz'&&location.hash==='#quiz'?draw():to('quiz'); return true; };
-const beginMc=(region,type,n,ids,e)=>{ const items=makeQuiz(region,type,n,ids); if(!items.length) return false; X.leave(); ui.hold=null; ui.quiz={i:0,items,t0:Date.now(),rec:Log.start({mode:'mc',region,type,total:items.length,...(e?{e}:ids&&{redo:1})})}; route==='quiz'?draw():to('quiz'); main.scrollTop=0; return true; };
+const beginMc=(region,type,n,ids,e,topic)=>{ const items=makeQuiz(region,type,n,ids,topic); if(!items.length) return false; X.leave(); ui.hold=null; ui.quiz={i:0,items,t0:Date.now(),rec:Log.start({mode:'mc',region,type,...(topic&&{topic}),total:items.length,...(e?{e}:ids&&{redo:1})})}; route==='quiz'?draw():to('quiz'); main.scrollTop=0; return true; };
 const caseQuiz=id=>E.has(id)&&beginMc('','approach',20,cardsOf(E.get(id)).map(c=>c.id),id), gone=b=>{ b.disabled=true; b.textContent='These are no longer in the library'; };
-const Log=Results({esc,RN,prog,ico,IC,page,empty,has:id=>E.has(id),asks:()=>{ const k=X.keys(); return i=>i.mc?C.has(i.k)&&(!i.st||nextStep(C.get(i.k)).some(q=>q.st===i.st)):k.has(i.k); },name:id=>E.get(id)?.name}), Marks=Stats({esc,RN,ico,IC,page,empty,has:id=>E.has(id)},Log);
+const Log=Results({esc,RN,prog,ico,IC,page,empty,has:id=>E.has(id),asks:()=>{ const k=X.keys(); return i=>i.mc?C.has(i.k)&&(!i.st||(i.st[0]==='~'?Ques.pairs(E,C).some(p=>p.cid===i.k&&p.st===i.st):Ques.steps(C.get(i.k)).some(q=>q.st===i.st))):k.has(i.k); },name:id=>E.get(id)?.name,topic:i=>Ques.topic(i.k,i.st,C)}), Marks=Stats({esc,RN,ico,IC,page,empty,has:id=>E.has(id),topic:i=>Ques.topic(i.k,i.st,C),cards:()=>[...C.values()].map(c=>({c,s:srs(c.id)})),days:()=>Store.all('day'),prog},Log);
 const X=Explore({$,esc,E:()=>E,RN,rich,fields:e=>fieldsHtml(e),links,isOwn,srs,shuffle,seen,recent,to:h=>to(h),route:()=>route,quiz3:r=>acts.quiz3({dataset:{r}}),redrawQuiz:redrawAsk,asked:mc=>Log.asked(mc),score:(id,g)=>{ const s=srs(id); if(!g||s&&s.due<=today()) Store.put('srs-'+id,grade(s,g)); },answered:i=>Log.add(X.x.q.rec,i)});
+// A wrong answer or a guess brings the card back today, once per quiz.
+const unknown=(Q,q)=>{ if(!Q.items.slice(0,Q.i).some(p=>p.cid===q.cid&&(p.pick!==p.ans||p.guess))) Store.put('srs-'+q.cid,grade(srs(q.cid),0)); };
 const acts={
   ...X.actions,
   quiz3(b){ begin3(b.dataset.r||'',b.dataset.t||'','find',10); }, span(b){ ui.span=+b.dataset.d; draw(); $(`[data-act=span][data-d="${ui.span}"]`)?.focus({preventScroll:true}); },
@@ -280,7 +299,9 @@ const acts={
   q3check(){ X.check(); }, q3hint(){ X.hint(); }, q3look(b){ X.look(b.dataset.v); }, q3zoom(b){ X.zoom(+b.dataset.f); }, q3view(){ X.qview(X.x.q.hint||!!X.x.q.done); },
   resume(){ X.x.q=ui.hold; ui.hold=null; draw(); }, dropquiz(){ finish(ui.hold.rec); }, allquiz(){ ui.allquiz=true; draw(); },
   redo(b){ const r=Log.get(b.dataset.id), k=r.items.filter(i=>!i.ok).map(Log.ask); if(!(r.mode==='mc'?beginMc('','',40,k):begin3('','',r.mode,40,k))) gone(b); },
-  again(b){ const r=Log.get(b.dataset.id), n=r.redo?10:r.total; if(r.e) return void(caseQuiz(r.e)||gone(b)); r.mode==='mc'?beginMc(r.region,r.type,n):begin3(r.region,r.type,r.mode,n); },
+  again(b){ const r=Log.get(b.dataset.id), n=r.redo?10:r.total; if(r.e) return void(caseQuiz(r.e)||gone(b)); r.mode==='mc'?beginMc(r.region,r.type,n,null,'',r.topic):begin3(r.region,r.type,r.mode,n); },
+  practise(b){ const {r,t}=b.dataset; t[0]==='s'?begin3(r,t.slice(2),'find',10):beginMc(r,'',10,null,'',t)||begin3(r,'','find',10); }, slips(){ startReview(shuffle([...C.values()].filter(c=>srs(c.id)&&slips(srs(c.id)))).map(c=>c.id),'#'+(route==='stats'?'stats':'home')); to('review'); },
+  platequiz(){ startReview(shuffle([...C.values()].filter(c=>c.plate)).slice(0,20).map(c=>c.id),'#quiz'); to('review'); },
   weak3(){ begin3('','','find',20,Log.weak().filter(i=>!i.mc).slice(0,20).map(i=>i.k)); }, weakmc(){ beginMc('','',20,Log.weak().filter(i=>i.mc).slice(0,20).map(Log.ask)); },
   delquiz(b){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='Tap again to delete this result'; return; } Store.drop('quiz-'+b.dataset.id); to('quiz'); },
   q3show(){ X.x.q.shown=true; redrawAsk(); }, q3mark(b){ X.settle(!!b.dataset.ok); }, q3give(){ X.x.q.pick=null; X.settle(false); },
@@ -295,9 +316,10 @@ const acts={
   casequiz(b){ if(!caseQuiz(b.dataset.id)) $('#casemsg').textContent='This approach has too few steps for a quiz.'; },
   drill(b){ const e=E.get(b.dataset.id), set=[e,...arr(e.see).map(i=>E.get(i)).filter(Boolean)]; startReview(set.flatMap(cardsOf).map(c=>c.id),'#e-'+e.id); to('review'); },
   open(){ if(ui.review.open) return; ui.review.open=true; draw(); $('[data-g="2"]')?.focus({preventScroll:true}); },
-  grade(b){ const R=ui.review,id=R.queue.shift(),g=+b.dataset.g,prev=srs(id); R.undo.push({id,prev,g}); Store.put('srs-'+id,grade(prev,g)); R.done++; if(!g){R.again++; R.queue.splice(Math.min(6,R.queue.length),0,id);} R.open=false; draw(); main.focus({preventScroll:true}); },
-  undo(){ const R=ui.review,u=R.undo.pop(); if(!u) return; if(!u.g){const i=R.queue.indexOf(u.id); if(i>=0) R.queue.splice(i,1); R.again--;} R.queue.unshift(u.id); R.done--; u.prev?Store.put('srs-'+u.id,u.prev):Store.drop('srs-'+u.id); R.open=true; draw(); },
-  pick(b){ const q=ui.quiz.items[ui.quiz.i]; if(q.pick!=null) return; q.pick=+b.dataset.i; const Q=ui.quiz, e=E.get(q.eid), ok=q.pick===q.ans; Log.add(Q.rec,{k:q.cid,...(q.st&&{st:q.st}),n:q.q,ok,s:Math.min(600,Math.round((Date.now()-Q.t0)/1000)),r:e?.region,ty:e?.type,id:q.eid,...(!ok&&{a:q.opts[q.pick],c:q.opts[q.ans]})}); if(!ok&&!Q.items.slice(0,Q.i).some(p=>p.cid===q.cid&&p.pick!==p.ans)) Store.put('srs-'+q.cid,grade(srs(q.cid),0)); draw(); $('[data-act=next]').focus({preventScroll:true}); },
+  grade(b){ const R=ui.review,id=R.queue.shift(),g=+b.dataset.g,prev=srs(id); R.undo.push({id,prev,g,day:today()}); tally(today(),1,g?1:0); Store.put('srs-'+id,grade(prev,g)); R.done++; if(!g){R.again++; R.queue.splice(Math.min(6,R.queue.length),0,id);} R.open=false; draw(); main.focus({preventScroll:true}); },
+  undo(){ const R=ui.review,u=R.undo.pop(); if(!u) return; tally(u.day,-1,u.g?-1:0); if(!u.g){const i=R.queue.indexOf(u.id); if(i>=0) R.queue.splice(i,1); R.again--;} R.queue.unshift(u.id); R.done--; u.prev?Store.put('srs-'+u.id,u.prev):Store.drop('srs-'+u.id); R.open=true; draw(); },
+  pick(b){ const q=ui.quiz.items[ui.quiz.i]; if(q.pick!=null) return; q.pick=+b.dataset.i; const Q=ui.quiz, e=E.get(q.eid), ok=q.pick===q.ans; Log.add(Q.rec,{k:q.cid,...(q.st&&{st:q.st}),n:q.say?`${q.q} ${q.say}`:q.q,ok,s:Math.min(600,Math.round((Date.now()-Q.t0)/1000)),r:e?.region,ty:e?.type,id:q.eid,...(!ok&&{...(q.pick>=0&&{a:q.opts[q.pick]}),c:q.opts[q.ans]})}); if(!ok) unknown(Q,q); draw(); $('[data-act=next]').focus({preventScroll:true}); $('.why')?.scrollIntoView({block:'nearest'}); },
+  guess(){ const Q=ui.quiz, q=Q.items[Q.i]; if(q.pick!==q.ans||q.guess) return; unknown(Q,q); q.guess=true; Log.mark(Q.rec,{g:1}); draw(); $('[data-act=next]').focus({preventScroll:true}); },
   next(){ const Q=ui.quiz; Q.i++; Q.t0=Date.now(); if(!Q.items[Q.i]) return finish(Q.rec); draw(); main.scrollTop=0; main.focus({preventScroll:true}); },
   newquiz(){ finish((ui.quiz||X.x.q)?.rec); },
   cancel(){ const id=ui.form?.id; leave(id?'#e-'+id:'#atlas'); }, stop(){ leave(ui.review.back); },
@@ -356,7 +378,7 @@ document.addEventListener('input',ev=>{ const t=ev.target;
 });
 document.addEventListener('change',ev=>{ const t=ev.target, set=o=>Store.put('set-main',{kind:'set',...settings(),...o});
   if(['fr','ft','fs','fa'].includes(t.id)){ ui.filter[{fr:'region',ft:'type',fs:'sub',fa:'site'}[t.id]]=t.value; draw(); }
-  else if(t.name==='qm'){ ui.qm=t.value; const r=$('#qr').value,n=$('#qn').value; draw(); $('#qr').value=r; $('#qn').value=n; $(`[name=qm][value=${ui.qm}]`).focus(); }
+  else if(t.name==='qm'){ ui.qm=t.value; const r=$('#qr').value,n=$('#qn').value; draw(); $('#qr').value=r; $('#qn').value=n; $(`[name=qm][value="${ui.qm}"]`).focus(); }
   else if(t.id==='bpdf'&&t.files[0]){ const f=t.files[0], {k,p}=ui.book; $('#bmsg').textContent='Opening '+f.name; Plates.addBook(k,f).then(()=>openBook(k,p)).catch(()=>{ $('#bmsg').textContent='That PDF could not be opened.'; }); }
   else if(t.id==='focus'){ set({focus:t.value}); draw(); }
   else if(t.id==='perday') set({perDay:Math.min(100,Math.max(0,parseInt(t.value)||0))});
@@ -371,7 +393,7 @@ document.addEventListener('change',ev=>{ const t=ev.target, set=o=>Store.put('se
   else if(t.id==='pics'&&t.files.length){ const fs=[...t.files], r=$('#preg').value; say('Adding pictures'); (async()=>{ let id; try{ for(const f of fs) id=await Plates.fromImage(f,r); rebuild(); to(fs.length>1?'plates':'pe-'+id); }catch(e){ rebuild(); draw(); say(e.message); } })(); }
 });
 document.addEventListener('submit',ev=>{ ev.preventDefault(); const id=ev.target.id;
-  if(id==='quizf'){ const qm=ui.qm||'find', q=[$('#qr').value,$('#qt').value], n=+$('#qn').value; ui.qsel={r:q[0],t:q[1],n:String(n)}; if(!(qm==='mc'?beginMc(...q,n):begin3(...q,qm,n))) say('Nothing to ask for that choice. Try a wider region or type.'); }
+  if(id==='quizf'){ const qm=ui.qm||'find', q=[$('#qr').value,$('#qt')?.value||''], n=+$('#qn').value; ui.qsel={r:q[0],t:q[1],n:String(n)}; if(!(/^mc/.test(qm)?beginMc(q[0],'',n,null,'',qm.slice(3)):begin3(...q,qm,n))) say('Nothing to ask for that choice. Try all regions or another kind.'); }
   if(id==='restore'){ try{ const n=Store.load($('#paste').value); rebuild(); $('#paste').value=''; say(n?`Restored ${n} items.`:'Nothing newer in that backup.'); }catch{ say('That is not a backup from this app. Paste the whole text.'); } }
   if(id==='entryf'){ const v=ui.form.v, T=TYPES[v.type], e={id:ui.form.id||slug(v.type+'-'+v.name),type:v.type,region:v.region,name:v.name.trim()};
     if(!e.name) return say('Give the entry a name.');
