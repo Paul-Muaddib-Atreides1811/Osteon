@@ -26,6 +26,7 @@ Personal study app for surgical anatomy. Plain HTML, CSS and JavaScript, no fram
 | `js/mri.js`, `css/mri.css` | The MRI workstation: viewer, study list, reading panel, own DICOM files |
 | `data/mri.js` | MRI studies, structures, signs, checklists and sequences, written by hand |
 | `data/mri-series.js`, `mri/` | Slices and their geometry, made by `tools/build-mri.py` from the open archives |
+| `tools/mri-marks/` | The hand marks behind the MRI outlines, with the steps to correct one |
 | `tools/check-mri.js` | The MRI workstation in a browser: scrolling, tools, planes, outlines, files, offline. Run after `tools/build-web.py` |
 | `tools/check-links.js` | Reports text that names no part of the model |
 | `js/app.js` | Views and actions |
