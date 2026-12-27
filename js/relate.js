@@ -14,13 +14,16 @@ const Relate=(()=>{
     ['approach',['plane','layers'],['muscle'],'Muscles and tendons','Surgical approaches'],
     ['approach',['use','pearl'],['injury','test'],'Conditions and tests','Surgical approaches'],
     ['portal',['risk'],['nerve','vessel','muscle'],'Structures at risk','At risk in'],
-    ['injury',['name','why','classes','risk'],BODY,'Structures involved','Injuries and conditions'],
-    ['injury',['pearl'],['test'],'Examination','Injuries and conditions'],
-    ['test',['name','means'],BODY,'Structures tested','Examination'],
-    ['test',['means'],['injury'],'Injuries and conditions','Examination'],
+    ['injury',['name','why','classes','risk','mech','neuro'],BODY,'Structures involved','Injuries and conditions'],
+    ['injury',['pearl','exam'],['test'],'Examination','Injuries and conditions'],
+    ['injury',['imaging'],['imaging'],'Imaging','Injuries and conditions'],
+    ['imaging',['used'],['injury'],'Injuries and conditions','Imaging'],
+    ['imaging',['shows'],BODY,'Landmarks','Imaging'],
+    ['test',['name','purpose','means'],BODY,'Structures tested','Examination'],
+    ['test',['means','read'],['injury'],'Injuries and conditions','Examination'],
     ['muscle',['pearl'],['injury','test'],'Injuries and conditions','Structures involved'],
-    ['nerve',['risk','test'],['injury','test'],'Injuries and conditions','Structures involved'],
-    ['vessel',['risk'],['injury'],'Injuries and conditions','Structures involved'],
+    ['nerve',['risk','test','lost'],['injury','test'],'Injuries and conditions','Structures involved'],
+    ['vessel',['risk','lost'],['injury','test'],'Injuries and conditions','Structures involved'],
     ['ligament',['pearl'],['injury'],'Injuries and conditions','Structures involved'],
     ['space',['bounds','contents'],BODY,'Borders and contents','Spaces and compartments'],
     ['nerve',['course'],BODY,'Neighbours','Neighbours'],
@@ -28,6 +31,7 @@ const Relate=(()=>{
     ['procedure',['landmark'],BODY,'Landmarks','Injections'],
     ['muscle',['roots'],['root'],'Spinal roots','Muscles it reaches'],
     ['nerve',['roots'],['root'],'Spinal roots','Nerves it feeds'],
+    ['test',['roots'],['root'],'Spinal roots','Examination'],
     ['fact',['name','prompt','answer'],BODY,'About','Key facts']];
   const low=s=>s.toLowerCase(), abbr=s=>/^[A-Z][A-Z0-9]{1,5}$/.test(s);
   // "C5 to T1" names every level between.
@@ -36,7 +40,7 @@ const Relate=(()=>{
   function build(E){
     // Structures and conditions are looked up apart, or "Clavicle fracture" would hide the clavicle.
     const words=new Map(), signs=new Map(), put=(w,id)=>{ const k=abbr(w)?w:low(w), m=BODY.includes(E.get(id).type)?words:signs; if(!m.has(k)) m.set(k,new Set()); m.get(k).add(id); };
-    for(const e of E.values()) if([...BODY,'injury','test'].includes(e.type)) for(const w of [e.name,...arr(e.formal),...arr(e.aka),...arr(e.parts)]) if(w.length>1) put(w,e.id);
+    for(const e of E.values()) if([...BODY,'injury','test','imaging'].includes(e.type)) for(const w of [e.name,...arr(e.formal),...arr(e.aka),...arr(e.parts)]) if(w.length>1) put(w,e.id);
     for(const e of E.values()) if(e.type==='root') for(const w of levels(e.name).split(', ')) put(w,e.id);
     const ids=ns=>ns.map(n=>slug('muscle-'+n)).filter(i=>E.has(i));
     for(const [,ws,ns] of TENDONS) for(const w of ws) ids(ns).forEach(i=>put(w,i));

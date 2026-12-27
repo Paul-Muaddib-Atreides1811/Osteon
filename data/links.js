@@ -1,5 +1,10 @@
 // Ties the words used in entries to the 3D structures. One line: layers | words in the text | model names (both are patterns).
 // Layers: b bone, m muscle, f fascia and bursae, n nerve, v vessel, j joint and ligament, k bony landmark.
+// Words that arm and leg share. In an entry about that limb the word means the phrase beside it, or nothing in the model.
+const SAME={leg:{'medial epicondyle':'medial epicondyle of the femur','lateral epicondyle':'lateral epicondyle of the femur',trochlea:'patellar surface','interosseous membrane':'interosseous membrane of the leg',
+  'extensor retinaculum':'extensor retinaculum of the ankle','flexor retinaculum':'laciniate ligament','lateral intermuscular septum':'lateral intermuscular septum of the thigh','medial intermuscular septum':'medial intermuscular septum of the thigh',
+  deltoid:'deltoid ligament',lumbrical:'lumbricals of the foot',lumbricals:'lumbricals of the foot',interossei:'plantar interossei; dorsal interossei of the foot','dorsal interossei':'dorsal interossei of the foot','abductor digiti minimi':'abductor digiti minimi of the foot','digital nerve':'digital nerves of the foot','digital nerves':'digital nerves of the foot'},
+ arm:{mcl:'UCL of the elbow',lcl:'LUCL',fovea:'',sesamoid:'',sesamoids:'',cord:'','extensor mechanism':'triceps'}};
 const LEX = `
 m|supraspinatus|^Supraspinatus
 m|infraspinatus|^Infraspinatus
@@ -129,6 +134,13 @@ f|clavipectoral fascia|^Clavipectoral
 f|fascia lata|^Fascia lata
 f|flexor retinaculum(?! of the ankle)|transverse carpal ligament|^Flexor retinaculum of wrist
 f|extensor retinaculum|^Extensor retinaculum of wrist
+f|extensor retinaculum of the ankle|^(Superior|Inferior) extensor retinaculum of ankle
+f|lateral intermuscular septum of the thigh|^Lateral femoral intermuscular septum
+f|medial intermuscular septum of the thigh|^Medial femoral intermuscular septum
+n|digital nerves of the foot|plantar digital branches
+k|medial epicondyle of the femur|^Medial epicondyle of femur
+k|lateral epicondyle of the femur|^Lateral epicondyle of femur
+k|patellar surface|^Patellar surface of femur
 f|laciniate ligament|^Flexor retinaculum of ankle
 f|palmar (fascia|aponeurosis)|^Palmar aponeurosis
 f|plantar (fascia|aponeurosis)|^Plantar aponeurosis
@@ -175,7 +187,7 @@ n|saphenous nerve|saphenous nerve
 n|medial plantar nerve|medial plantar nerve
 n|lateral plantar nerve|lateral plantar nerve
 n|brachial plexus|(trunk|division|cord|Roots).*brachial plexus
-n|(spinal )?cord(?! of)|^White matter of spinal cord
+n|(spinal )?(?<!spermatic )cord(?! of| or round)|^White matter of spinal cord
 n|cauda equina|thecal sac|dura|^(Cauda equina|Spinal dura)
 n|nerve roots?|(exiting|traversing) root|^(Anterior|Posterior) root of spinal nerve|^Spinal ganglion
 n|intercostal nerves?|^Intercostal nerves
@@ -579,5 +591,34 @@ joint-lumbar-motion-segment|side|lumbar vertebrae; discs; ligamentum flavum; ant
 joint-atlantoaxial-joint|front|atlas; axis; cervical vertebrae
 vessel-leg-arteries|back|anterior tibial artery; posterior tibial artery; peroneal artery; popliteal artery; tibia; fibula; femur
 vessel-radial-and-ulnar-arteries|front|radial artery; ulnar artery; brachial artery; radius; ulna; humerus; carpal bones; metacarpals
+imaging-cervical-spine-lateral-view|side|atlas; axis; cervical vertebrae; cervical discs
+imaging-open-mouth-view-of-the-dens|front|atlas; axis
+imaging-thoracolumbar-spine-ap-and-lateral-views|front|thoracic vertebrae; lumbar vertebrae; discs; sacrum
+imaging-full-length-spine-film|back|cervical vertebrae; thoracic vertebrae; lumbar vertebrae; sacrum; pelvis; ribs
+imaging-ct-of-the-spine|side|atlas; axis; cervical vertebrae; thoracic vertebrae; lumbar vertebrae
+imaging-mri-of-the-spine|side|cervical vertebrae; thoracic vertebrae; lumbar vertebrae; discs; cervical discs
+imaging-true-ap-view-of-the-shoulder|front|humerus; scapula; clavicle; greater tuberosity
+imaging-axillary-view-of-the-shoulder|front|humerus; scapula; clavicle; lesser tuberosity; coracoid process
+imaging-zanca-and-serendipity-views|front|clavicle; scapula; sternum; acromioclavicular joint; coracoclavicular ligaments
+imaging-ap-view-of-the-elbow|front|humerus; radius; ulna; medial epicondyle; lateral epicondyle
+imaging-ct-and-mri-of-the-elbow|front|humerus; radius; ulna; UCL of the elbow; LUCL; annular ligament; biceps; extensor carpi radialis brevis
+imaging-ap-and-lateral-views-of-the-forearm|front|radius; ulna; humerus; carpal bones
+imaging-pa-view-of-the-wrist|front|radius; ulna; carpal bones; metacarpals
+imaging-lateral-view-of-the-wrist|side|radius; ulna; carpal bones
+imaging-views-of-the-hand-and-fingers|front|carpal bones; metacarpals; finger phalanges
+imaging-ap-view-of-the-pelvis|front|pelvis; sacrum; femur; symphysis; lumbar vertebrae
+imaging-inlet-and-outlet-views-of-the-pelvis|front|pelvis; sacrum; symphysis; anterior sacroiliac
+imaging-judet-views|side|pelvis; femur
+imaging-ap-and-lateral-views-of-the-hip|front|pelvis; femur; greater trochanter; lesser trochanter
+imaging-mri-of-the-hip|front|pelvis; femur; hip labrum; gluteus medius; gluteus minimus; iliopsoas; sciatic nerve
+imaging-ultrasound-of-the-infant-hip|side|pelvis; femur; hip labrum
+imaging-ap-and-lateral-views-of-the-femur|front|femur; pelvis; tibia; patella
+imaging-ap-and-lateral-views-of-the-knee|front|femur; tibia; fibula; patella
+imaging-notch-and-weight-bearing-knee-views|back|femur; tibia; fibula; ACL; PCL
+imaging-long-leg-alignment-film|front|pelvis; femur; patella; tibia; fibula; talus
+imaging-ct-of-the-knee|front|femur; tibia; fibula; patella; popliteal artery
+imaging-mri-of-the-knee|front|femur; tibia; ACL; PCL; medial meniscus; lateral meniscus; superficial MCL; LCL; popliteus
+imaging-stress-views-of-the-ankle|front|tibia; fibula; talus; syndesmosis; deltoid ligament
+imaging-ct-of-the-ankle-and-foot|side|tibia; fibula; talus; calcaneus; navicular; cuboid
 vessel-internal-iliac-artery-branches-in-the-buttock|back|superior gluteal artery; inferior gluteal artery; internal iliac; piriformis; pelvis; sacrum; femur
 `.trim().split('\n').map(l=>{ const [id,view,s]=l.split('|'); return [id,{view,s}]; }));

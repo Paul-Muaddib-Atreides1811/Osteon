@@ -6,13 +6,14 @@ const Link = (() => {
   const cache=new Map();
   const models=l=>{ const k=l.layer+l.model; if(!cache.has(k)){ const re=l.mre||new RegExp(l.model,'i'); cache.set(k,l.layer==='k'?marks.filter(m=>re.test(m.n)):MODELS.filter(m=>L[l.layer].includes(m.l)&&re.test(m.n)&&m.l!=='print')); } return cache.get(k); };
   // Every phrase in a text that names a structure: [{at, len, text, models}]. Longer phrases win.
-  function spans(text){
+  function spans(text,region){ const same=SAME[/hip|thigh|knee|leg|foot/.test(region)?'leg':/shoulder|arm|elbow|hand/.test(region)?'arm':'']||{};
     const hit=[]; for(const l of lines){ l.re.lastIndex=0; for(let m;m=l.re.exec(text);){ if(m[0]) hit.push({at:m.index,len:m[0].length,text:m[0],layer:l.layer,models:models(l)}); else l.re.lastIndex++; } }
     hit.sort((a,b)=>b.len-a.len||a.at-b.at); const out=[];
     for(const h of hit){ const o=out.find(o=>h.at<o.at+o.len&&o.at<h.at+h.len); if(!o) out.push({...h,models:[...h.models]}); else if(o.at===h.at&&o.len===h.len) o.models.push(...h.models.filter(m=>!o.models.includes(m))); }
+    for(const h of out){ const say=same[h.text.toLowerCase()]; if(say!==undefined){ h.say=say; h.models=find(say); } }
     return out.filter(h=>h.models.length).sort((a,b)=>a.at-b.at);
   }
-  const uniq=a=>[...new Set(a)], find=text=>uniq(spans(String(text)).flatMap(s=>s.models));
+  const uniq=a=>[...new Set(a)], find=(text,region)=>uniq(spans(String(text),region).flatMap(s=>s.models));
   const flat=v=>Array.isArray(v)?v.join('; '):String(v||'');
   const memo=new Map();
   function scene(e){
@@ -20,9 +21,9 @@ const Link = (() => {
     const S=SCENES[e.id]; let main, context=[], view=S?.view||'front';
     if(S) main=find(S.s);
     else {
-      main=find(e.name.replace(/, /g,' ; ')).filter(m=>!['muscle','ligament','nerve','vessel','bone'].includes(e.type)||m.l==={muscle:'muscle',ligament:'joint',nerve:'nerve',vessel:'vessel',bone:'bone'}[e.type]||e.type==='ligament'&&m.l==='fascia');
-      const f=e.type==='muscle'?[e.origin,e.insertion,e.nerve]:e.type==='ligament'?[e.attach]:e.type==='nerve'?[e.motor]:e.type==='vessel'?[e.origin,e.course]:e.type==='injury'?[e.why,e.risk]:e.type==='portal'?[e.place,e.risk]:e.type==='test'?[e.means,e.how]:e.type==='procedure'?[e.landmark]:e.type==='fact'?[e.prompt,e.answer]:e.type==='bone'?[]:Object.keys(TYPES[e.type].fields).map(k=>e[k]);
-      context=find(f.map(flat).join(' ; ')).filter(m=>!main.includes(m)); if(!main.length&&!['muscle','ligament'].includes(e.type)){ main=context; context=[]; }
+      main=e.type==='imaging'?[]:find(e.name.replace(/, /g,' ; '),e.region).filter(m=>!['muscle','ligament','nerve','vessel','bone'].includes(e.type)||m.l==={muscle:'muscle',ligament:'joint',nerve:'nerve',vessel:'vessel',bone:'bone'}[e.type]||e.type==='ligament'&&m.l==='fascia');
+      const f=e.type==='muscle'?[e.origin,e.insertion,e.nerve]:e.type==='ligament'?[e.attach]:e.type==='nerve'?[e.motor]:e.type==='vessel'?[e.origin,e.course]:e.type==='injury'?[e.why,e.risk]:e.type==='portal'?[e.place,e.risk]:e.type==='test'?[e.means,e.how]:e.type==='procedure'?[e.landmark]:e.type==='fact'?[e.prompt,e.answer]:e.type==='bone'?[]:e.type==='imaging'?[e.shows]:Object.keys(TYPES[e.type].fields).map(k=>e[k]);
+      context=find(f.map(flat).join(' ; '),e.region).filter(m=>!main.includes(m)); if(!main.length&&!['muscle','ligament'].includes(e.type)){ main=context; context=[]; }
     }
     const r={e,main,context,view}; memo.set(e.id,r); return r;
   }
