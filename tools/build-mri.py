@@ -8,9 +8,16 @@ from concurrent.futures import ProcessPoolExecutor
 SRC, OUT = sys.argv[1], sys.argv[2]
 # study: [(series id, sequence, plane, kind, where, options)]
 D=lambda p:('dcm',p)
+# One healthy leg from a whole-leg 3D scan. The box is the left ankle or foot in voxels, above it another scan block begins.
+LEG=('nii','raw/leg/p8.nii.gz')
+# Lumbar spines with checked outlines and a radiologist's gradings
+SP=lambda n:[(f'sag-{s}',q,'sag',('mha',f'raw/spider/{n}_{s}.mha'),{'lab':f'raw/spider/masks/masks_{n}_{s}.mha','own':1,**SPT[n,s]}) for s,q in (('t2','T2 FS' if n==237 else 'T2'),('t1','T1'))]
+SPT={(237,'t2'):{'t':1.5,'tr':2745.9,'te':80},(237,'t1'):{'t':1.5,'tr':575,'te':8},(174,'t2'):{'t':3,'tr':3804,'te':120},(174,'t1'):{'t':3,'tr':600,'te':13.8},(223,'t2'):{'t':3,'tr':3755.5,'te':120},(223,'t1'):{'t':3,'tr':600,'te':13.8}}
 STUDIES={
  'knee-1':[('ax','T1','ax',('nrrd','gh/spl/Data/I.nrrd'),{'lab':'gh/spl/Data/seg.nrrd','own':1}),('sag','T1','sag',('nrrd','gh/spl/Data/I.nrrd'),{'lab':'gh/spl/Data/seg.nrrd'}),('cor','T1','cor',('nrrd','gh/spl/Data/I.nrrd'),{'lab':'gh/spl/Data/seg.nrrd'})],
  'knee-2':[('ax-t1','T1','ax',D('raw/knee47/601_*'),{}),('ax-t2fs','T2 FS','ax',D('raw/knee47/501_*'),{})],
+ 'ankle-1':[(s,'T1',s,LEG,{'box':[156,264,50,232,30,197],**o}) for s,o in (('sag',{}),('cor',{}),('ax',{'own':1}))],
+ 'foot-1':[(s,'T1',s,LEG,{'box':[156,290,50,350,0,150],'tilt':42}) for s in ('sag','ax','cor')],
  'shoulder-1':[('cor-pdfs','PD FS','cor',D('raw/shoulder1/5_*'),{}),('cor-pd','PD','cor',D('raw/shoulder1/6_*'),{}),('sag-t1','T1','sag',D('raw/shoulder1/9_*'),{}),('sag-pdfs','PD FS','sag',D('raw/shoulder1/8_*'),{}),('ax-pdfs','PD FS','ax',D('raw/shoulder1/4_*'),{}),('ax-t1fs','T1 FS','ax',D('raw/shoulder1/10_*'),{})],
  'spine-1':[('sag-t2','T2','sag',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T2w.nii.gz'),{'own':1,'wl':[78,150]}),('sag-t1','T1','sag',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T1w.nii.gz'),{'own':1,'low':190,'mid':90}),('cor-t1','T1','cor',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T1w.nii.gz'),{'low':190,'from':.35}),('ax-t1','T1','ax',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T1w.nii.gz'),{'low':190}),('ax-gre','GRE','ax',('nii','nii/ds001919_sub-mgh01_anat_sub-mgh01_T2star.nii.gz'),{'own':1})],
  'spine-2':[('sag-t2','T2','sag',D('raw/cerv1/201_*'),{}),('sag-t1','T1','sag',D('raw/cerv1/301_*'),{}),('sag-stir','STIR','sag',D('raw/cerv1/401_*'),{}),('ax-t2','T2','ax',D('raw/cerv1/601_*'),{}),('ax-gre','GRE','ax',D('raw/cerv1/501_*'),{})],
@@ -20,6 +27,7 @@ STUDIES={
  'spine-6':[('sag-t2','T2','sag',D('raw/l3973/401_*'),{}),('sag-t1','T1','sag',D('raw/l3973/501_*'),{}),('sag-t2fs','T2 FS','sag',D('raw/l3973/801_*'),{}),('ax-t2','T2','ax',D('raw/l3973/601_*'),{})],
  'spine-7':[('sag-t2','T2','sag',D('raw/l6699/601_*'),{}),('sag-t1','T1','sag',D('raw/l6699/201_*'),{}),('sag-t2fs','T2 FS','sag',D('raw/l6699/302_*'),{}),('cor-t2','T2','cor',D('raw/l6699/701_*'),{}),('ax-t2','T2','ax',D('raw/l6699/801_*'),{}),('ax-t1','T1','ax',D('raw/l6699/501_*'),{})],
  'spine-8':[('sag-t2','T2','sag',D('raw/l2291/3_*'),{}),('sag-t1','T1','sag',D('raw/l2291/4_*'),{}),('sag-stir','STIR','sag',D('raw/l2291/5_*'),{}),('ax-t2','T2','ax',D('raw/l2291/6_*'),{})],
+ 'spine-9':SP(237),'spine-10':SP(174),'spine-11':SP(223),
 }
 MAXPX=640
 fl=lambda v:[float(x) for x in v]
@@ -40,19 +48,41 @@ def from_dicom(pat,plane):
     num=lambda k:round(float(s.get(k)),1) if s.get(k) not in (None,'',0) else None
     return a,r,c,P,ps[0],{k:num(t) for k,t in (('tr','RepetitionTime'),('te','EchoTime'),('ti','InversionTime'),('t','MagneticFieldStrength'),('th','SliceThickness'))},None
 
+def mha(path):
+    import zlib
+    b=open(path,'rb').read(); i=b.index(b'ElementDataFile = LOCAL')+24; H=dict(l.split(' = ',1) for l in b[:i].decode().split('\n') if ' = ' in l)
+    assert (H['AnatomicalOrientation'],H['CompressedData'],H['ElementType'])==('RAI','True','MET_SHORT') and np.allclose(fl(H['TransformMatrix'].split()),np.eye(3).ravel()),('unexpected layout',path)   # stored right to left, front to back, bottom to top
+    A=np.diag([*fl(H['ElementSpacing'].split()),1]); A[:3,3]=fl(H['Offset'].split())
+    return np.frombuffer(zlib.decompress(b[i:]),'<i2').reshape([int(x) for x in H['DimSize'].split()],order='F'),A
+
+def tilted(a,A,deg):
+    """Turns the volume about the left-right axis so its axes run along and across the metatarsals. A is LPS."""
+    from scipy.ndimage import affine_transform
+    t=np.radians(deg); ps=A[0,0]*np.sign(A[0,0]); B=np.eye(4); B[:3,0]=A[:3,0]; B[:3,1]=[0,-np.cos(t)*ps,-np.sin(t)*ps]; B[:3,2]=[0,-np.sin(t)*ps,np.cos(t)*ps]
+    c=np.array([[A@[0,y,z,1] for y in (0,a.shape[1]-1)] for z in (0,a.shape[2]-1)]).reshape(-1,4); q=(np.linalg.inv(B)@c.T)[:3].T; lo=q.min(0); n=np.ceil(q.max(0)-lo).astype(int)+1; n[0]=a.shape[0]; B[:3,3]=B[:3,:3]@lo
+    M=np.linalg.inv(A)@B; a=affine_transform(a,M[:3,:3],M[:3,3],output_shape=tuple(n),order=1)
+    on=a>a.max()*.15; s=[]   # planes that hold only air are left out
+    for i in range(3): q=np.where(on.sum(tuple(j for j in range(3) if j!=i))>150)[0]; s.append(slice(max(0,q[0]-4),q[-1]+5))
+    B[:3,3]+=B[:3,:3]@[x.start for x in s]; return a[tuple(s)],B
+
 def from_volume(kind,path,plane,o):
     """Cuts one plane out of a 3D volume by reading along its own axes: nothing is invented between the measured points except straight interpolation to square pixels."""
     from scipy.ndimage import zoom
     path=os.path.join(SRC,path); L=None
     if kind=='nii':
         import nibabel as nib
-        im=nib.as_closest_canonical(nib.load(path)); a=np.asarray(im.dataobj).astype('float32'); A=np.diag([-1,-1,1,1])@im.affine; meta=json.load(open(path.replace('.nii.gz','.json')))
+        im=nib.as_closest_canonical(nib.load(path)); a=np.asarray(im.dataobj).astype('float32'); A=np.diag([-1,-1,1,1])@im.affine; side=path.replace('.nii.gz','.json'); meta=json.load(open(side)) if os.path.exists(side) else {}
         ms=lambda k:round(meta[k]*1000,1) if meta.get(k) else None; tec={'tr':ms('RepetitionTime'),'te':ms('EchoTime'),'ti':ms('InversionTime'),'t':meta.get('MagneticFieldStrength')}
+    elif kind=='mha':
+        a,A=mha(path); a=a.astype('float32'); tec={k:o[k] for k in ('tr','te','t')}; l,_=mha(os.path.join(SRC,o['lab'])); assert l.shape==a.shape
+        L=np.select([l==100,(l>200)&(l<204),l>200,(l>0)&(l<100)],[120,l-70,130,110]).astype('uint8')   # canal, the three lowest discs by level, the other discs, vertebrae
     else:
         import nrrd
         a,h=nrrd.read(path); a=a.astype('float32'); A=np.eye(4); A[:3,:3]=np.array(h['space directions'],float).T; A[:3,3]=h['space origin']; tec={}
         if o.get('lab'): L,_=nrrd.read(os.path.join(SRC,o['lab'])); L=np.concatenate([L[:,::-1],np.zeros((*L.shape[:2],a.shape[2]-L.shape[2]),L.dtype)],2)   # the label grid is the scan's grid, turned round front to back (checked against bone edges)
     if o.get('low'): a=a[:,:,:o['low']]   # leaves the head out
+    if o.get('box'): b=o['box']; a=a[b[0]:b[1],b[2]:b[3],b[4]:b[5]]; A=A.copy(); A[:3,3]+=A[:3,:3]@b[::2]
+    if o.get('tilt'): a,A=tilted(a,A,o['tilt'])
     sp=np.linalg.norm(A[:3,:3],axis=0); dirs=(A[:3,:3]/sp).T; ax_of=lambda v:int(np.argmax(np.abs(dirs@v)))
     k,(u,v)=ax_of(ORDER[plane]),map(ax_of,VIEW[plane]); org=A[:3,3].copy(); lps=[None]*3
     for i,w in ((k,ORDER[plane]),(u,VIEW[plane][0]),(v,VIEW[plane][1])):
@@ -61,7 +91,7 @@ def from_volume(kind,path,plane,o):
         lps[i]=d
     a=np.transpose(a,(k,v,u)); L=None if L is None else np.transpose(L,(k,v,u)); r,c,n=lps[u],lps[v],lps[k]; su,sv,sn=sp[u],sp[v],sp[k]
     pick=np.arange(a.shape[0])
-    if L is not None and plane!='ax': st=max(1,round(1/sn)); q=np.where((L>0).any((1,2)))[0]; pick=np.arange(q[0],q[-1]+1,st); 
+    if L is not None and not o.get('own'): st=max(1,round(1/sn)); q=np.where((L>0).any((1,2)))[0]; pick=np.arange(q[0],q[-1]+1,st); 
     if o.get('mid'): m=a.shape[0]//2; pick=pick[abs(pick-m)<=o['mid']//2]
     if o.get('from'): pick=pick[int(len(pick)*o['from']):]
     a=a[pick]; P=org+np.outer(pick*sn,n); L=None if L is None else L[pick]; ps=min(su,sv)
@@ -78,7 +108,7 @@ def series(job):
     for i in range(n):
         im=Image.fromarray(g[i]); im=im.resize((round(w*f),round(h*f)),Image.LANCZOS) if f<1 else im; p=f'{d}/{i}.webp'; im.save(p,quality=84,method=4); size+=os.path.getsize(p)
         if L is not None:
-            l=Image.fromarray(L[i].astype('uint8')); p=f'{d}/L{i}.webp'; l.save(p,lossless=True,quality=100,method=4); size+=os.path.getsize(p)
+            l=Image.fromarray(L[i].astype('uint8')).resize(im.size,Image.NEAREST); p=f'{d}/L{i}.webp'; l.save(p,lossless=True,quality=100,method=4); size+=os.path.getsize(p)
             for v,k in zip(*np.unique(L[i],return_counts=True)):
                 if v and k>best.get(int(v),(0,0))[0]: best[int(v)]=(int(k),i)
     R=lambda v,k=3:[round(float(x),k) for x in v]

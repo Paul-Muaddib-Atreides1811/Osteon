@@ -13,7 +13,7 @@ const Mri=A=>{
   const own=[]; let local=[];
   for(const s of MRI.studies){ const list=MRI_SERIES[s.id]; if(list) own.push({...s,series:list.map(x=>({...x,key:s.id+'/'+x.id,study:s.id}))}); }
   const all=()=>[...own,...local], study=id=>all().find(s=>s.id===id), ofKey=k=>all().flatMap(s=>s.series).find(x=>x.key===k), nameOf=x=>x.name||`${PLANE[x.plane]} ${x.seq}`;
-  const parts=id=>MRI.parts.filter(p=>p.region===study(id)?.region), partOf=l=>MRI.parts.find(p=>p.lab===l), nameL=l=>partOf(l)?.name||MRI.labels[l]||'';
+  const parts=id=>{ const s=study(id); return MRI.parts.filter(p=>p.region===s?.region&&(!p.part||!s.part||p.part===s.part)); }, partOf=l=>MRI.parts.find(p=>p.lab===l), nameL=l=>partOf(l)?.name||MRI.labels[l]||'';
   // Where every slice lies along the series' own direction
   function geo(x){ if(!x.at) return null; if(x.pos) return x; let n=cross(x.r,x.c); if(x.n>1&&dot(n,x.at[x.n-1])<dot(n,x.at[0])) n=n.map(v=>-v); x.nv=n; x.pos=x.at.map(p=>dot(n,p)); return x; }
   const near=(pos,v)=>pos.reduce((b,p,i)=>Math.abs(p-v)<Math.abs(pos[b]-v)?i:b,0);
