@@ -1,0 +1,5 @@
+// node tools/check-all.js  Runs every check, three at a time, and shows what failed. Run python3 tools/build-web.py first. The first two need nothing but Node.
+const {spawn}=require('child_process'),path=require('path'),fs=require('fs');
+const list=['check','check-store',...fs.readdirSync(__dirname).filter(f=>/^check-/.test(f)&&!/^check-(all|store|mri)\.js/.test(f)).map(f=>f.slice(0,-3)),...['data','mac','touch','files','offline'].map(p=>'check-mri '+p)]; let bad=0;
+const run=n=>new Promise(done=>{ const [f,...a]=n.split(' '), t=Date.now(), k=spawn(process.execPath,[path.join(__dirname,f+'.js'),...a]); let out=''; k.stdout.on('data',d=>out+=d); k.stderr.on('data',d=>out+=d); k.on('close',c=>{ const skip=/^skipped/m.test(out), no=c!==0||/^FAIL/m.test(out); if(no) bad++; console.log(no?'FAIL':skip?'skip':'ok  ',n,`${Math.round((Date.now()-t)/1000)} s`,no?'\n'+out.split('\n').filter(l=>!/^ok/.test(l)).slice(0,12).join('\n'):''); done(); }); });
+(async()=>{ await Promise.all([0,1,2].map(async()=>{ while(list.length) await run(list.shift()); })); console.log(bad?bad+' failed':'Every check passed'); process.exit(bad?1:0); })();

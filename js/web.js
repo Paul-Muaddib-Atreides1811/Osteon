@@ -109,13 +109,17 @@ const Web = self.Web = (() => {
   addEventListener('storage',e=>{ if(e.key===CFG){ const n=load(); if(n.repo===cfg.repo&&n.token===cfg.token) Object.assign(cfg,n); else { cfg=n; err=''; stop=false; redraw(); } tell(); } if(e.key===HELD){ held=read(HELD,{}); tell(); } });
 
   // Offline copy. A new version downloads whole in the background. It takes over when Update is pressed, or the next time the app opens.
-  let reg; const sw=navigator.serviceWorker, update={state:'',changed(){},
-    apply(){ if(!reg?.waiting) return location.reload(); let once; sw.addEventListener('controllerchange',()=>{ if(!once){ once=1; location.reload(); } }); reg.waiting.postMessage('take-over'); },
+  let reg, chosen=false; const sw=navigator.serviceWorker, update={state:'',changed(){},
+    apply(){ chosen=true; if(reg?.waiting) reg.waiting.postMessage('take-over'); else location.reload(); },
     async check(){ if(!reg||['ready','loading'].includes(update.state)) return; say('checking');
       try{ await reg.update(); if(update.state==='checking') say(reg.waiting?'ready':reg.installing?'loading':'latest'); }catch{ say(navigator.onLine?'':'offline'); } } };
-  const say=s=>{ update.state=s; update.changed(); };
-  if(sw) sw.register('sw.js').then(r=>{ reg=r; const follow=()=>{ const w=r.installing; if(!w||!sw.controller) return; say('loading'); w.addEventListener('statechange',()=>{ if(w.state==='installed') say('ready'); else if(w.state==='redundant') say(''); }); };
-      r.addEventListener('updatefound',follow); follow(); if(sw.controller&&r.waiting) update.apply();
+  // Never reloads under someone's hands: once the app has been touched, the Update button is shown instead.
+  // shortcut: Chrome sometimes keeps the old version for up to 40 s after 'take-over', so that moment can come late. Look again if Chrome fixes it.
+  const say=s=>{ update.state=s; update.changed(); }, used=()=>navigator.userActivation?.hasBeenActive;
+  // Another version took over, here or from another window. The very first one has nothing to replace.
+  let had=!!sw?.controller; sw?.addEventListener('controllerchange',()=>{ if(!had) had=true; else if(chosen||!used()) location.reload(); else say('ready'); });
+  if(sw) sw.register('sw.js').then(r=>{ reg=r; const follow=()=>{ const w=r.installing; if(!w||!sw.controller) return; say('loading'); w.addEventListener('statechange',()=>{ if(w.state==='installed') say('ready'); else if(w.state==='redundant'&&update.state==='loading') say('failed'); }); };
+      r.addEventListener('updatefound',follow); follow(); if(sw.controller&&r.waiting) r.waiting.postMessage('take-over');
       let last=Date.now(); document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&Date.now()-last>6e4){ last=Date.now(); r.update().catch(()=>{}); } });
     }).catch(()=>{});
   const files={

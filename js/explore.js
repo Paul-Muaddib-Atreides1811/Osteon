@@ -27,7 +27,7 @@ const Explore = app => {
 
   function html(){
     const flip=icon(I.eye).replace('<svg','<svg class="on-i"')+icon(I.off).replace('<svg','<svg class="off-i"');
-    return `<section class="x${x.closed?' closed':''}" id="x"><div class="host3" id="stage"></div>
+    return `<section class="x${x.closed?' closed':''}" id="x"><div class="host3" id="stage"></div><h1 class="vh">Explore</h1>
     <div class="xfind"><label class="field">${icon(I.search,16)}<span class="vh">Find a structure</span><input id="xq" type="search" autocomplete="off" enterkeyhint="search" placeholder="Find any structure" value="${esc(x.find)}"><kbd>/</kbd></label><button class="listbtn" data-act="xtree" aria-label="All structures" data-tip="All structures">${icon(I.list,20)}</button><div class="res" id="xres" hidden></div></div>
     <section class="lay" id="lay" aria-label="Layers and depth"><div class="pk"><span>Depth</span><b id="peelv"></b></div><input id="peel" type="range" min="0" max="100" step=".5" value="${x.peel}" aria-label="Depth, from skin to bone"><button class="laytog" data-act="xlay" aria-expanded="false" aria-controls="lbody">${icon(I.layers)}Layers</button>
       <div class="lbody" id="lbody"><div class="dock" role="group" aria-label="Layers">${LAYERS.map(([k,n])=>`<button data-act="xlayer" data-l="${k}" aria-pressed="false"><i class="sw ${k}"></i><span>${n}</span>${flip}</button>`).join('')}</div>
