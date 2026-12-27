@@ -34,7 +34,7 @@ files=sorted(str(f.relative_to(O)) for f in O.rglob('*') if f.is_file() and f.na
 h=hashlib.sha256(); [h.update(f.encode()+(O/f).read_bytes()) for f in files]
 (O/'sw.js').write_text((R/'web/sw.template.js').read_text().replace('__VERSION__',h.hexdigest()[:10]).replace('__FILES__',json.dumps(['./']+files)))
 (O/'.nojekyll').touch()
-live=R.parent/'osteon'; v=lambda p:re.search(r"\['([\d.]+)'",p.read_text())[1] if p.exists() else ''
+live=R.parent/'osteon'; same=[f.name for f in (O/'images').iterdir() if (live/'images'/f.name).exists() and (live/'images'/f.name).read_bytes()!=f.read_bytes()]; assert not same,('changed pictures need a new file name',same); v=lambda p:re.search(r"\['([\d.]+)'",p.read_text())[1] if p.exists() else ''
 if live.exists() and v(live/'js/about.js')==v(O/'js/about.js') and (live/'sw.js').read_text()!=(O/'sw.js').read_text(): print('NOTE: files changed but the version did not. Add a release to js/about.js.')
 left=[(f,m) for f in files if f.endswith(('.js','.html','.css')) and not f.startswith('vendor') for m in re.findall(r'https://(?:cdn|fonts)[^\s"\']*',(O/f).read_text(),re.I)]
 print(len(files),'files',sum((O/f).stat().st_size for f in files)>>10,'KB; CDN links left:',left)

@@ -61,7 +61,7 @@ for(const [a,b] of [['space-greater-sciatic-foramen','nerve-pudendal-nerve'],['s
 for(const k in TOPICS) if(!(made[k]>=40)) say('Missing required fields',`topic ${k} has ${made[k]||0} questions`);
 
 // Pictures: a real page, a file that is there and used, a named paper, and a licence that allows sharing changed copies.
-const used=new Set(); for(const [id,p] of Object.entries(PICTURES)){ used.add(p[0]); if(!/^(injury|imaging)-/.test(id)||!E.has(id)||!fs.existsSync(path.join(root,'images',p[0]))||!p[3]||!p[4]||!(p[5]>1950)||!/^10\.\d+\/[^\s"<>]+$/.test(p[6])||!/^CC(0| BY| BY-NC| BY-SA| BY-NC-SA) \d\.\d$/.test(p[7])) say('Invalid records','picture of '+id); }
+const used=new Set(); for(const [id,p] of Object.entries(PICTURES)){ used.add(p[0]); if(!/^(injury|imaging)-/.test(id)||!E.has(id)||!fs.existsSync(path.join(root,'images',p[0]))||!p[3]||!p[4]||!(p[5]>1950)||!/^10\.\d+\/[^\s"<>]+$/.test(p[6])||!/^CC BY(-NC|-SA|-NC-SA)? \d\.\d$/.test(p[7])) say('Invalid records','picture of '+id); }
 for(const f of fs.readdirSync(path.join(root,'images'))) if(!used.has(f)) say('Invalid records',`images/${f} is on no page`);
 
 const n={}; BASE.forEach(e=>n[e.type]=(n[e.type]||0)+1); const all=Object.values(bad).flat().length;
