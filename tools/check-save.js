@@ -41,8 +41,8 @@ const github=c=>c.route('https://api.github.com/**',r=>{ const q=r.request(), he
       const quiz=async()=>{ location.hash='#home'; await wait(100); document.querySelector('[data-act=quiz3]').click(); await wait(100); }; await quiz(); out.started=location.hash==='#quiz';
       // Same family of answers, different answers.
       out.one=related('S1, S2','S1, S2 (from the tibial nerve)')&&related('Obturator nerve and tibial part of the sciatic nerve','Obturator nerve'); out.two=!related('Coracoid process','Ischial tuberosity')&&!related('L2, L3','L4, L5');
-      const quizzed=BASE.flatMap(e=>Object.entries(TYPES[e.type].fields).filter(([f,d])=>d.quiz&&e[f]).map(([f])=>[e,f])); out.few=quizzed.filter(([e,f])=>{ const o=[String(e[f])]; for(const q of BASE) if(q.type===e.type&&q[f]&&!o.some(x=>related(x,String(q[f])))) o.push(String(q[f])); return o.length<4; }).map(([e,f])=>e.id+' '+f); return out; });
-    ok('answers that only add words are kept apart',r.one&&r.two); ok('every multiple-choice question still finds four answers '+r.few.join(', '),!r.few.length);
+      return out; });
+    ok('answers that only add words are kept apart',r.one&&r.two);
     // "Name it" is graded by you, so it runs without 3D.
     const name=async right=>{ await go(p,'#quiz'); await p.waitForSelector('#quizf'); await p.check('[name=qm][value=name]'); await p.selectOption('#qt','muscle'); await p.click('#quizf .go'); await p.click('[data-act=q3show]'); await p.locator('[data-act=q3mark]').nth(right?await p.locator('[data-act=q3mark]').evaluateAll(b=>b.findIndex(x=>x.dataset.ok)):await p.locator('[data-act=q3mark]').evaluateAll(b=>b.findIndex(x=>!x.dataset.ok))).click(); const s=await p.evaluate(()=>{ const q=Store.all('quiz').sort((a,b)=>b.t0-a.t0)[0].items[0]; return {k:q.k,s:Store.get('srs-'+q.k+'-see')}; }); await go(p,'#home'); return s; };
     await go(p,'#home'); ok('a right quiz answer leaves an unread card alone',!(await name(true)).s); const miss=await name(false); ok('a wrong one brings it into today',miss.s?.due===await p.evaluate(()=>today()));

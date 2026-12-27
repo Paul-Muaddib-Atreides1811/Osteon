@@ -1,7 +1,7 @@
 // node tools/check.js [report.md]  Validates the database, and writes the full report when given a file name.
 const fs=require('fs'),path=require('path'),root=path.join(__dirname,'..'),rd=f=>fs.readFileSync(path.join(root,f),'utf8');
-const src=['js/schema.js','data/upper.js','data/lower.js','data/spine.js','data/more.js','data/netter.js','data/clinical.js','data/refs.js','data/db.js','data/approach.js','models/index.js','data/links.js','js/link.js','data/groups.js','js/relate.js','js/srs.js'].map(rd).join('\n');
-const {BASE,TYPES,REGIONS,SITES,siteOf,CORRIDOR,HEAD,TAIL,SUBS,subsOf,SCENES,Link,Groups,Relate,grade}=new Function('const Viewer={RGN:'+rd('js/viewer.js').match(/const RGN=(\{[\s\S]*?\});/)[1]+'};'+src+';return {BASE,TYPES,REGIONS,SITES,siteOf,CORRIDOR,HEAD,TAIL,SUBS,subsOf,SCENES,Link,Groups,Relate,grade}')();
+const src=['js/schema.js','data/upper.js','data/lower.js','data/spine.js','data/more.js','data/netter.js','data/clinical.js','data/refs.js','data/db.js','data/approach.js','models/index.js','data/links.js','js/link.js','data/groups.js','js/relate.js','js/srs.js','js/questions.js'].map(rd).join('\n');
+const {BASE,TYPES,REGIONS,SITES,siteOf,CORRIDOR,HEAD,TAIL,SUBS,subsOf,SCENES,Link,Groups,Relate,grade,slips,level,Quest,TOPICS}=new Function('const Viewer={RGN:'+rd('js/viewer.js').match(/const RGN=(\{[\s\S]*?\});/)[1]+'};'+src+';return {BASE,TYPES,REGIONS,SITES,siteOf,CORRIDOR,HEAD,TAIL,SUBS,subsOf,SCENES,Link,Groups,Relate,grade,slips,level,Quest,TOPICS}')();
 const bad={'Missing required fields':[],'Duplicate records':[],'Invalid records':[],'Invalid relationships':[],'Broken model references':[],'Invalid classifications':[],'Changed identifiers':[]}, say=(k,t)=>bad[k].push(t);
 const has=v=>Array.isArray(v)?v.length:v, E=new Map(), names=new Map(), R=new Set(REGIONS.map(r=>r[0]));
 for(const e of BASE){ const F=TYPES[e.type].fields;
@@ -37,10 +37,24 @@ let compared=0; for(const e of BASE) if(e.type==='muscle'){ if(!e.cls){ say('Inv
 // Ids and flashcards of 2.8, which review history hangs on.
 const cards=new Set(BASE.flatMap(e=>Object.entries(TYPES[e.type].fields).filter(([f,d])=>d.card&&!d.own&&has(e[f])).map(([f])=>e.id+'-'+f)));
 for(const l of rd('tools/ids.txt').trim().split('\n')){ const [id,...f]=l.split(' '); if(!E.has(id)) say('Changed identifiers',id); for(const k of f) if(!cards.has(id+'-'+k)) say('Changed identifiers',id+'-'+k); }
-let s; const seq=[2,2,2,0,2].map(g=>(s=grade(s,g,100)).ivl); if(seq.join()!=='1,3,8,0,1') say('Invalid records','scheduler '+seq);
+// The scheduler. A record as 4.x saved it: 10 days, due on day 100, so last answered on day 90.
+const old=o=>({kind:'srs',ease:2.5,ivl:10,lapses:0,first:1,due:100,...o}), run=(gs,s,d=100)=>gs.map(g=>{ s=grade(s,g,d); d=s.due; return s.ivl; }).join(), is=(name,got,want)=>{ if(JSON.stringify(got)!==JSON.stringify(want)) say('Invalid records',`scheduler, ${name}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`); }, pick=(s,...k)=>k.map(x=>s[x]);
+is('on time',run([2,2,2,0,2]),'1,3,8,0,1'); is('easy',run([3,3]),'4,14'); is('on its day an old card moves as before',pick(grade(old(),2,100),'ivl','due','ease'),[25,125,2.5]);
+let s=grade(null,2,100); for(let i=0;i<5;i++) s=grade(s,2,100); is('the same card six times in a day',pick(s,'ivl','due','n','bad'),[1,101,6,0]);
+is('early, nothing is lost',pick(grade(old(),2,91),'ivl','due','ease'),[10,100,2.5]); is('early, later days count',pick(grade(old(),2,98),'ivl','due'),[20,118]); is('late counts for more',grade(old(),2,110).ivl,38); is('hard and late does not',grade(old(),1,130).ivl,12); is('a year at most',grade(old({ivl:300,due:400}),3,400).due,765);
+s=grade(old(),0,100); is('a lapse is due today',pick(s,'ivl','due','lapses','ease','bad'),[0,100,1,2.3,1]); s=grade(grade(s,0,100),0,100); is('again and again is one lapse',pick(s,'lapses','ease','bad','n'),[1,2.3,3,3]); is('and then starts at a day, even late',grade(s,2,130).ivl,1); is('an old card says since when it is counted',pick(s,'since','last'),[100,100]); is('a new one does not',grade(null,2,100).since,undefined);
+is('kept missing',[slips(s),slips(old({ivl:0,lapses:3})),slips(old({lapses:5})),slips(old())],[true,true,false,false]); is('hard, easy, not known yet',[level(old({lapses:3})),level({...old(),n:4,bad:0}),level({...old(),n:4,bad:2}),level(old())],['hard','easy','hard','']);
+// Every question that can be asked: four different answers, one right by the entry's own text, none that is tied to it as well.
+const mix=a=>{ a=[...a]; for(let i=a.length-1;i>0;i--){ const j=Math.random()*(i+1)|0; [a[i],a[j]]=[a[j],a[i]]; } return a; }, Q=Quest({shuffle:mix,low:x=>x}), CC=new Map(), made={}, val=(e,f)=>[].concat(e[f]||[]).join('; ');
+for(const e of BASE) for(const [f,d] of Object.entries(TYPES[e.type].fields)){ if(d.card&&has(e[f])) CC.set(e.id+'-'+f,{id:e.id+'-'+f,e,f,q:d.card.replace('{n}',e.name)}); if(d.quiz&&(!TOPICS[d.quiz]||!d.card)) say('Invalid records',`${e.type} ${f}: topic ${d.quiz}`); }
+const fair=(q,why)=>{ if(q.opts.length!==4||new Set(q.opts.map(o=>o.toLowerCase())).size!==4||q.ans<0||!q.from.every(i=>E.has(i))||!CC.has(q.cid)||!TOPICS[Q.topic(q.cid,q.st,CC)]) say('Invalid records',`question ${q.cid} ${q.st||''}: ${why}`); };
+for(const c of CC.values()){ const d=TYPES[c.e.type].fields[c.f]; if(!d.quiz) continue; const q=Q.card(c,E); if(!q){ if(/^(origin|insertion|nerve|roots|sensory|action|means)$/.test(c.f)) say('Missing required fields',`${c.id} finds no four answers`); continue; } made[d.quiz]=(made[d.quiz]||0)+1; fair(q,'answers'); if(q.opts[q.ans]!==(d.who?c.e.name:val(c.e,c.f))) say('Invalid records',c.id+' marks a wrong answer'); if(q.opts.filter(o=>/^none\b/i.test(o)).length>1) say('Invalid records',c.id+' offers "None" twice'); }
+const pairs=Q.pairs(E,CC); for(const p of pairs){ const q=Q.link(p,E); if(!q) continue; made.links=(made.links||0)+1; fair(q,'answers'); const tied=new Set([...G.get(p.e.id).values()].flatMap(m=>[...m.keys()])); if(q.opts[q.ans]!==p.r.name||q.from.some((i,k)=>k!==q.ans&&tied.has(i))) say('Invalid relationships',`question ${p.st} offers a second right answer`); }
+for(const [a,b] of [['space-greater-sciatic-foramen','nerve-pudendal-nerve'],['space-leg-compartments','muscle-flexor-digitorum-longus'],['space-quadrangular-space','vessel-axillary-artery']]) if(pairs.some(p=>p.e.id===a&&p.r.id===b)) say('Invalid relationships',`${a} must not ask for ${b}`);
+for(const k in TOPICS) if(!(made[k]>=40)) say('Missing required fields',`topic ${k} has ${made[k]||0} questions`);
 
 const n={}; BASE.forEach(e=>n[e.type]=(n[e.type]||0)+1); const all=Object.values(bad).flat().length;
-console.log(`${BASE.length} entries, ${cards.size} cards, ${links} relationships, ${compared} compartments compared`,n);
+console.log(`${BASE.length} entries, ${cards.size} cards, ${links} relationships, ${compared} compartments compared`,n,'questions',made);
 for(const [k,v] of Object.entries(bad)) if(v.length) console.error(k+'\n  '+v.join('\n  '));
 if(process.argv[2]){
   const pc=(a,b)=>`${a} of ${b} (${Math.round(a/b*100)}%)`, type=t=>BASE.filter(e=>e.type===t), old=new Set(rd('tools/ids.txt').trim().split('\n').map(l=>l.split(' ')[0])), added=BASE.filter(e=>!old.has(e.id));

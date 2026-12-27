@@ -8,7 +8,9 @@ Personal study app for surgical anatomy. Plain HTML, CSS and JavaScript, no fram
 | `data/*.js` | Anatomy content only |
 | `js/store.js` | Saves on the device |
 | `js/web.js` | Offline copy, plate pictures, and sync through a private GitHub repository |
-| `js/srs.js` | Spaced repetition scheduling |
+| `js/srs.js` | Spaced repetition scheduling. Fields added in 5.0 (`last`, `n`, `bad`, `since`) are optional, so older records need no conversion |
+| `js/questions.js` | Multiple-choice questions by topic, written from the entries and their links |
+| `js/results.js`, `js/stats.js` | Saved quizzes, and the progress page with what to revise |
 | `js/viewer.js` | The 3D body: camera, layers, picking, labels |
 | `js/explore.js` | Explorer screen, walk-throughs and 3D quiz |
 | `js/link.js`, `data/links.js` | Connect words in the text to parts of the 3D model |
@@ -24,6 +26,7 @@ Personal study app for surgical anatomy. Plain HTML, CSS and JavaScript, no fram
 | `tools/check.js` | Content validator: run `node tools/check.js` after editing data, or `node tools/check.js osteon-report.md` to write the full report. `tools/ids.txt` holds the ids that must never change |
 | `tools/serve.js` | The local web server the browser checks share |
 | `tools/check-library.js` | Folding and Back in the Library, in a browser |
+| `tools/check-learn.js` | Quiz topics, answer recording, scheduling, progress numbers and advice, in a browser, starting from 4.2 records. Run after `tools/build-web.py` |
 | `tools/check-approach.js` | Opens every surgical approach in a browser: the ten parts, its quiz, its 3D views. Run after `tools/build-web.py` |
 
 **Add content:** use "Add an entry" in the app, or add a line to a data file.
@@ -34,4 +37,4 @@ The text is written mainly from Netter's Concise Orthopaedic Anatomy, 2nd editio
 
 The files in `models/` derive from BodyParts3D (The Database Center for Life Science, CC BY-SA 2.1 Japan) and Z-Anatomy (CC BY-SA 4.0). They were cut down, mirrored, simplified, recoloured and partly renamed, and are shared under CC BY-SA 4.0.
 
-The live app is `dist/web`, made by `python3 tools/build-web.py` and copied to the `main` branch. Before a release, run `node tools/check.js`, `node tools/check-save.js`, `node tools/check-approach.js`, `node tools/check-library.js` and `node tools/check-quiz.js`.
+The live app is `dist/web`, made by `python3 tools/build-web.py` and copied to the `main` branch. Before a release, run `node tools/check.js`, `node tools/check-save.js`, `node tools/check-learn.js`, `node tools/check-approach.js`, `node tools/check-library.js` and `node tools/check-quiz.js`.
