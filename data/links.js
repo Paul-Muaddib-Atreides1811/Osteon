@@ -421,6 +421,19 @@ approach-volar-finger-bruner|front|flexor digitorum profundus; flexor digitorum 
 approach-medial-hip-ludloff|front|adductor longus; gracilis; adductor brevis; adductor magnus; pectineus; obturator nerve; medial femoral circumflex; iliopsoas; pelvis; femur
 approach-posterolateral-tibia-harmon|back|gastrocnemius; soleus; flexor hallucis longus; tibialis posterior; peroneus longus; peroneal artery; sural nerve; tibia; fibula
 approach-anterolateral-ankle|front|extensor digitorum longus; peroneus tertius; extensor digitorum brevis; superficial peroneal nerve; deep peroneal nerve; dorsalis pedis; tibia; fibula; talus; calcaneus; navicular; cuboid
+approach-posterior-thoracic-midline|back|trapezius; thoracolumbar fascia; erector spinae; multifidus; ligamentum flavum; thoracic vertebrae; ribs; nerve roots
+approach-thoracic-costotransversectomy|back|trapezius; latissimus dorsi; erector spinae; intercostal nerves; thoracic vertebrae; ribs; spinal cord
+approach-transthoracic-anterior-thoracic|side|intercostal nerves; aorta; thoracic vertebrae; ribs; spinal cord
+approach-anterior-retroperitoneal-lumbar|front|external oblique; quadratus lumborum; iliopsoas; aorta; inferior vena cava; genitofemoral nerve; lumbar vertebrae; discs; pelvis
+approach-modified-stoppa|front|rectus abdominis; obturator internus; obturator nerve; obturator vessels; external iliac; femoral nerve; pelvis; sacrum
+approach-direct-posterior-knee|back|semitendinosus; semimembranosus; biceps femoris; gastrocnemius; popliteal artery; tibial nerve; common peroneal nerve; sural nerve; femur; tibia; fibula
+approach-posteromedial-proximal-tibia|inside|sartorius; gracilis; semitendinosus; semimembranosus; gastrocnemius; soleus; popliteus; saphenous nerve; great saphenous vein; popliteal artery; tibia; fibula; femur
+approach-anterior-ankle|front|tibialis anterior; extensor hallucis longus; extensor digitorum longus; deep peroneal nerve; anterior tibial artery; dorsalis pedis; tibia; fibula; talus; calcaneus; navicular
+approach-extensile-lateral-calcaneus|side|achilles; peroneus longus; peroneus brevis; sural nerve; calcaneofibular ligament; fibula; tibia; talus; calcaneus; cuboid
+approach-sinus-tarsi|side|peroneus longus; peroneus brevis; sural nerve; calcaneofibular ligament; fibula; tibia; talus; calcaneus; cuboid
+approach-dorsal-midfoot|front|extensor hallucis longus; dorsalis pedis; deep peroneal nerve; superficial peroneal nerve; talus; navicular; cuneiforms; cuboid; metatarsals
+approach-volar-wrist|front|palmaris longus; flexor carpi radialis; flexor pollicis longus; flexor digitorum superficialis; flexor digitorum profundus; pronator quadratus; median nerve; palmar cutaneous branch; recurrent motor branch; superficial arch; radius; ulna; carpal bones
+approach-mid-lateral-finger|side|flexor digitorum profundus; flexor digitorum superficialis; digital nerves; digital arteries; metacarpals; hand phalanges
 space-quadrangular-space|back|teres minor; teres major; long head of triceps; axillary nerve; posterior circumflex humeral; humerus; scapula
 space-triangular-space|back|teres minor; teres major; triceps; circumflex scapular; scapula; humerus
 space-triangular-interval|back|teres major; triceps; radial nerve; profunda brachii; humerus; scapula

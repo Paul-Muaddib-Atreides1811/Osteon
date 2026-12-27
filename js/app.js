@@ -15,8 +15,8 @@ const opt=(list,sel)=>list.map(([v,t])=>`<option value="${esc(v)}"${v===sel?' se
 const regionOpts=(sel,all='All regions')=>opt([...(all?[['',all]]:[]),...REGIONS],sel);
 
 // Entries: built-in content with your own additions and edits laid over it.
-// An entry you edited before 3.0 cannot know the newer fields, so it borrows them from the built-in one.
-const late=e=>{ const b=!e.v&&BASE.find(b=>b.id===e.id); return b?Object.fromEntries([...Object.keys(HEAD),...Object.keys(TAIL),'blood'].filter(k=>b[k]&&TYPES[e.type].fields[k]).map(k=>[k,b[k]])):{}; };
+// An entry you edited in an older release cannot know the newer fields, so it borrows them from the built-in one.
+const late=e=>{ const b=BASE.find(b=>b.id===e.id); return b?Object.fromEntries(Object.entries(TYPES[e.type].fields).filter(([k,d])=>(d.v||0)>(e.v||0)&&b[k]&&(k!=='deep'||arr(e.layers).length===b.layers.length)).map(([k])=>[k,b[k]])):{}; };
 let E=new Map(), C=new Map(), P=new Map();
 function rebuild(){
   E=new Map(BASE.map(e=>[e.id,e]));
@@ -49,13 +49,14 @@ const prog=(a,b,l)=>`<div class="prog" role="progressbar" aria-label="${l}" aria
 const page=(h,p='',a='')=>`<header class="phead"><div><h1>${h}</h1>${p?`<p class="soft">${p}</p>`:''}</div>${a?`<div class="row">${a}</div>`:''}</header>`;
 // Words that name a structure open it in 3D.
 const rich=t=>{ t=String(t??''); let o='',at=0; for(const s of Link.spans(t)){ if(s.at<at) continue; o+=esc(t.slice(at,s.at))+`<button type="button" class="t3" data-act="span3">${esc(s.text)}</button>`; at=s.at+s.len; } return o+esc(t.slice(at)); };
-const show=(e,f,plain)=>{const v=arr(e[f]), t=plain?esc:rich; if(f==='aka'||f==='parts') return esc(v.join(', ')); return v.length>1?(f==='layers'?'<ol>':'<ul>')+v.map(x=>`<li>${t(x)}</li>`).join('')+(f==='layers'?'</ol>':'</ul>'):t(v[0])};
-const BOOKS={netter:'Netter',sobotta:'Sobotta',yokochi:'Yokochi'};
+const doi=t=>esc(t).replace(/doi (10\.\d+\/[^\s;,]+)/g,'<a href="https://doi.org/$1" target="_blank" rel="noopener">doi $1</a>');
+const show=(e,f,plain)=>{const v=arr(e[f]), t=plain?esc:f==='src'?doi:rich; if(f==='aka'||f==='parts') return esc(v.join(', ')); return v.length>1?(f==='layers'?'<ol>':'<ul>')+v.map(x=>`<li>${t(x)}</li>`).join('')+(f==='layers'?'</ol>':'</ul>'):t(v[0])};
+const BOOKS={campbell:'Campbell',netter:'Netter',sobotta:'Sobotta',yokochi:'Yokochi'};
 const refs=e=>{ const b=Object.entries(BOOKS).filter(([k])=>arr(e[k]).join('')).map(([k,n])=>`<span>${n}${arr(e[k]).join(', ').split(/,\s*/).map(p=>/^\d+/.test(p)?` <button type="button" data-act="book" data-b="${k}" data-p="${parseInt(p)}">${esc(p)}</button>`:' '+esc(p)).join('')}</span>`); return b.length?`<p class="refs">${b.join('')}</p>`:''; };
-const fieldsHtml=(e,skip=()=>false)=>`<dl class="facts">${Object.entries(TYPES[e.type].fields).filter(([f])=>!BOOKS[f]&&arr(e[f]).join('')&&!skip(f)).map(([f,d])=>`<dt class="f-${f}">${d.label}</dt><dd class="f-${f}">${show(e,f)}</dd>`).join('')}</dl>${refs(e)}`;
+const facts=(e,only)=>{ const h=Object.entries(TYPES[e.type].fields).filter(([f])=>!BOOKS[f]&&f!=='site'&&f!=='deep'&&arr(e[f]).join('')&&(!only||only.includes(f))).map(([f,d])=>`<dt class="f-${f}">${d.label}</dt><dd class="f-${f}">${show(e,f)}</dd>`).join(''); return h&&`<dl class="facts">${h}</dl>`; }, fieldsHtml=e=>facts(e)+refs(e);
 // Relationships as chips. In the 3D panel a chip opens the entry there, elsewhere on its own page.
-const links=(e,only,in3)=>{ const r=Relate.of(e,E,only), chip=x=>in3?`<button data-act="xentry" data-id="${x.id}">${esc(x.name)}</button>`:`<a class="btn" href="#e-${x.id}">${esc(x.name)}</a>`, tendon=h=>TENDONS.some(t=>t[0]===h);
-  return r.length?`<section class="rel"><h2>${only?'In practice':'Connected'}</h2>${r.map(([h,es])=>`<div><h3>${tendon(h)?esc(h)+', shared with':h}</h3><div class="chips">${es.slice(0,10).map(chip).join('')}</div>${es.length>10?`<details><summary>${es.length-10} more</summary><div class="chips">${es.slice(10).map(chip).join('')}</div></details>`:''}</div>`).join('')}</section>`:''; };
+const links=(e,only,in3,title=only?'In practice':'Connected')=>{ const r=Relate.of(e,E,only), chip=x=>in3?`<button data-act="xentry" data-id="${x.id}">${esc(x.name)}</button>`:`<a class="btn" href="#e-${x.id}">${esc(x.name)}</a>`, tendon=h=>TENDONS.some(t=>t[0]===h);
+  return r.length?`<section class="rel">${title?`<h2>${title}</h2>`:''}${r.map(([h,es])=>`<div><h3>${tendon(h)?esc(h)+', shared with':h}</h3><div class="chips">${es.slice(0,10).map(chip).join('')}</div>${es.length>10?`<details><summary>${es.length-10} more</summary><div class="chips">${es.slice(10).map(chip).join('')}</div></details>`:''}</div>`).join('')}</section>`:''; };
 const pct=v=>(v*100).toFixed(2)+'%';
 // mode: study (tap a cover to lift it), card (one target), edit
 const plateView=(p,mode,target,open)=>`<div class="pan" id="pan"><div class="plate ${mode}" id="plate" data-id="${p.id}" style="width:${ui.zoom*100}%;aspect-ratio:${+p.w||3}/${+p.h||4}"><img src="_blob/${encodeURIComponent(p.asset)}" alt="${esc(p.title)}" draggable="false">${p.labels.map((l,i)=>{const on=l.id===target;
@@ -77,9 +78,24 @@ const quiz3View=()=>{ const Q=X.x.q, q=Q.items[Q.i], d=Q.done, find=Q.mode==='fi
     :Q.pick?bar('picked',Q.dots?`Is it ${Q.dots[Q.pick.dot].c}?`:'Is this your answer?',`Check it, or ${touch?'tap':'click'} another dot to change it.`,`<button class="go" data-act="q3check">Check answer</button>`,HAND)
     :Q.dots?bar('',`Which dot marks the ${esc(low1).replace(/^the /i,'')}?`,`${Q.hint?'Hint: wrong dots were taken away. ':''}${touch?'Tap':'Click'} its letter. Faded dots are on the far side.`,`${giveup}${Q.dots.length>2?hint:''}`,HAND)
     :bar('','Setting up the question','One moment while the model gets ready.',giveup,HAND)}</div>`; };
+// An approach is read in ten steps. A step without a checked source says so.
+const chkd=id=>Store.get('chk-'+id)?'Checked by you':'Not yet checked by you', APSEC=['Overview','Indications','Positioning','Surface anatomy','Superficial anatomy','Deep anatomy','Nerves and vessels','Structures at risk','Clinical and surgical relevance','Test yourself'], APJUMP=['Overview','Indications','Position','Surface','Superficial','Deep','Nerves and vessels','At risk','Relevance','Test'];
+const approachHtml=e=>{
+  const id=e.id, L=arr(e.layers), n=L.length, d=+e.deep>1&&+e.deep<=n?+e.deep-1:0, cols=['#d9ab8c','#e2c9a4','#c9836f','#b25a4c','#a8453b','#b98d7a','#d6c7ab','#e9dcc3'], site=[...SITES,NOSITE].find(s=>s[0]===siteOf(e)), text=f=>e[f]?`<p>${rich(e[f])}</p>`:'';
+  const list=(a,b)=>a<b?`<ol class="layers">${L.slice(a,b).map((x,i)=>`<li style="--c:${cols[Math.round((a+i)/Math.max(1,n-1)*(cols.length-1))]}"><span>${a+i+1}. ${rich(x)}</span></li>`).join('')}</ol>`:'', see=(...bs)=>`<div class="row">${bs.filter(Boolean).map(([at,t])=>`<button data-act="xwalk" data-id="${id}" data-at="${at}">${t}</button>`).join('')}</div>`;
+  const cards=cardsOf(e).length, body=[
+    `<dl class="facts"><dt>Site</dt><dd><a href="#a-${site[0]}">${site[1]}</a></dd><dt>Steps</dt><dd>${n} from skin to bone${d?`, the deep part starts at step ${d+1}`:''}</dd><dt>Review</dt><dd id="apchk">${chkd(id)}</dd></dl>${facts(e,['formal','aka','cls','parts','src'])}${refs(e)}`,
+    text('use'), text('position'), facts(e,['surface','incision']),
+    d?list(0,d)+see([0,'See these layers in 3D']):n?'<p class="soft">Not split into superficial and deep. Give the number of the first deep layer under Edit.</p>':'',
+    facts(e,['plane','bounds'])+list(d,n)+see(n&&[d,'See these layers in 3D'],CORRIDOR[id]&&['c','Show the way in'])+links(e,/^Muscles and/,0,''),
+    links(e,/^Structures at risk/,0,'')+facts(e,['protect','vary']),
+    arr(e.danger).length?`<div class="danger">${show(e,'danger')}</div>${see(['r','See them in 3D'])}`:'',
+    facts(e,['pearl','compl','extend']),
+    `<div class="row"><button class="go" data-act="casequiz" data-id="${id}">Quiz on this approach</button>${cards?`<button data-act="drill" data-id="${id}">Drill ${cards} cards</button>`:''}${n?`<button data-act="xwalk" data-id="${id}" data-at="b">Recite the layers in 3D</button>`:''}</div><p class="soft small" id="casemsg" role="status">The quiz asks for the plane and for the next step. What you miss comes back in today's review.</p>`];
+  return `<nav class="jump" aria-label="Sections">${APJUMP.map((t,i)=>`<button data-act="jump" data-n="${i+1}"><b>${i+1}</b>${t}</button>`).join('')}</nav>${APSEC.map((t,i)=>`<section class="apsec" id="ap${i+1}" tabindex="-1"><h2><b>${i+1}</b>${t}</h2>${body[i]||'<p class="soft">Nothing here yet: no checked source.</p>'}</section>`).join('')}`; };
 const views={
   explore(){ return X.html(); },
-  about(){ return `<div class="wrap narrow"><a class="back gear" href="#data">${ico(IC.back)}Settings</a><h1>Sources and licence</h1><h2>3D anatomy</h2><p>BodyParts3D, © The Database Center for Life Science, licensed under <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a>.</p><p><a href="https://www.z-anatomy.com">Z-Anatomy</a>, the open source atlas of anatomy, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p><p>Changes made here: musculoskeletal parts only, left side mirrored from the right, meshes simplified and recoloured, some names changed to common surgical usage, some origin and insertion marks corrected. The files in the models folder are shared under CC BY-SA 4.0.</p><p>The model shows one idealised adult male. Nerves and vessels vary between patients, and their drawn course is approximate. Do not plan an incision from it.</p><h2>Text</h2><p>Written for this app from Netter's Concise Orthopaedic Anatomy, 2nd edition (Thompson, 2010). Page numbers are the printed ones. Sobotta and Yokochi pages come from each atlas's own index. The book predates current treatment guidance, so treatment is left out.</p><p>Anatomical names follow the 3D model, which uses Terminologia Anatomica. Variations come from Netter and from Sobotta, on the pages given. Sarcoma staging is from Enneking, Spanier and Goodman, 1980 (<a href="https://pubmed.ncbi.nlm.nih.gov/7449206/">PubMed</a>).</p><p>Where Netter gives no blood supply for a muscle, it comes from StatPearls, in new words. Those facts were read in search excerpts and not in the full articles, so check them before you rely on them: ${'NBK546633 NBK537216 NBK534856 NBK539810 NBK538193 NBK557509 NBK519497 NBK557420 NBK539705 NBK536941 NBK532881 NBK567762 NBK537074 NBK535407'.split(' ').map(n=>`<a href="https://www.ncbi.nlm.nih.gov/books/${n}/">${n}</a>`).join(', ')}.</p></div>`; },
+  about(){ return `<div class="wrap narrow"><a class="back gear" href="#data">${ico(IC.back)}Settings</a><h1>Sources and licence</h1><h2>3D anatomy</h2><p>BodyParts3D, © The Database Center for Life Science, licensed under <a href="https://creativecommons.org/licenses/by-sa/2.1/jp/">CC BY-SA 2.1 Japan</a>.</p><p><a href="https://www.z-anatomy.com">Z-Anatomy</a>, the open source atlas of anatomy, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p><p>Changes made here: musculoskeletal parts only, left side mirrored from the right, meshes simplified and recoloured, some names changed to common surgical usage, some origin and insertion marks corrected. The files in the models folder are shared under CC BY-SA 4.0.</p><p>The model shows one idealised adult male. Nerves and vessels vary between patients, and their drawn course is approximate. Do not plan an incision from it.</p><h2>Text</h2><p>Written for this app from Netter's Concise Orthopaedic Anatomy, 2nd edition (Thompson, 2010). Page numbers are the printed ones. Sobotta and Yokochi pages come from each atlas's own index. The book predates current treatment guidance, so treatment is left out.</p><p>Surgical approaches come mainly from Campbell's Operative Orthopaedics, 14th edition, in new words, with Netter second. Measured distances and complication rates come from papers in PubMed, linked on each approach. Where no source was found, the page says so. They teach anatomy. They are not a guide for operating on a patient, and nobody but you has checked them: tick the box on a page once you have.</p><p>Anatomical names follow the 3D model, which uses Terminologia Anatomica. Variations come from Netter and from Sobotta, on the pages given. Sarcoma staging is from Enneking, Spanier and Goodman, 1980 (<a href="https://pubmed.ncbi.nlm.nih.gov/7449206/">PubMed</a>).</p><p>Where Netter gives no blood supply for a muscle, it comes from StatPearls, in new words. Those facts were read in search excerpts and not in the full articles, so check them before you rely on them: ${'NBK546633 NBK537216 NBK534856 NBK539810 NBK538193 NBK557509 NBK519497 NBK557420 NBK539705 NBK536941 NBK532881 NBK567762 NBK537074 NBK535407'.split(' ').map(n=>`<a href="https://www.ncbi.nlm.nih.gov/books/${n}/">${n}</a>`).join(', ')}.</p></div>`; },
   home(){
     const p=plan(), n=p.due.length+p.fresh.length, s=settings();
     const bars=REGIONS.map(([r,name])=>{const cs=[...C.values()].filter(c=>c.e.region===r),k=cs.filter(learned).length;return `<a href="#r-${r}"><span>${name}</span>${prog(k,cs.length,name+' learned')}<span>${k}/${cs.length}</span></a>`}).join('');
@@ -93,32 +109,30 @@ const views={
     ${ap?`<section class="tcase"><p>Approach of the day</p><h2>${esc(ap.name)}</h2><p class="soft">${esc(ap.use)}</p><div class="row"><button data-act="xwalk" data-id="${ap.id}">Walk through in 3D</button><a class="btn ib" style="width:auto;padding:0 12px" href="#e-${ap.id}">Read it</a></div></section>`:''}
     ${recentList(4)}
     <section class="sect"><h2>Learned by region</h2><div class="bars">${bars}</div><p class="soft small" style="margin-top:8px">A card counts as learned once its next review is a week or more away.</p></section>
-    <footer><p id="status" role="status"></p><p>Written mainly from Netter's Concise Orthopaedic Anatomy, 2nd ed. (2010), with page numbers. Treatment is left out. 3D anatomy: <a href="#about">sources and licence</a></p></footer></section></div>`},
+    <footer><p id="status" role="status"></p><p>Written mainly from Netter's Concise Orthopaedic Anatomy, 2nd ed. (2010), and for approaches from Campbell's Operative Orthopaedics, 14th ed., with page numbers. For learning, not for treating patients. 3D anatomy: <a href="#about">sources and licence</a></p></footer></section></div>`},
   hits(){
     const f=ui.filter, q=f.q.toLowerCase().split(/\s+/).filter(Boolean), cases=ui.mode==='cases';
-    const at=new Map(), hit=[...E.values()].filter(e=>(!f.region||e.region===f.region)&&(cases?e.type==='approach':!f.type||e.type===f.type)&&(!f.sub||subsOf(e).includes(f.sub))&&(!q.length||(at.set(e.id,Relate.score(e,E,q)),at.get(e.id)>=0)));
+    const at=new Map(), hit=[...E.values()].filter(e=>(!f.region||e.region===f.region)&&(cases?e.type==='approach'&&(!f.site||siteOf(e)===f.site):!f.type||e.type===f.type)&&(!f.sub||subsOf(e).includes(f.sub))&&(!q.length||(at.set(e.id,Relate.score(e,E,q)),at.get(e.id)>=0)));
     if(q.length) hit.sort((a,b)=>at.get(a.id)-at.get(b.id));
-    const groups=(cases?REGIONS.map(([k,n])=>[n,hit.filter(e=>e.region===k)]):Object.entries(TYPES).map(([k,d])=>[d.plural,hit.filter(e=>e.type===k)])).filter(g=>g[1].length);
+    const groups=(cases?[...SITES,NOSITE].map(([k,n])=>[n,hit.filter(e=>siteOf(e)===k)]):Object.entries(TYPES).map(([k,d])=>[d.plural,hit.filter(e=>e.type===k)])).filter(g=>g[1].length);
     if(q.length) groups.sort((a,b)=>at.get(a[1][0].id)-at.get(b[1][0].id));
     return groups.map(([n,es])=>`<section><h2>${cases?'':dot(es[0].type)}${n} <small>${es.length}</small></h2><ul class="list">${es.map(e=>`<li><a href="#e-${e.id}"${e.id===arg?' aria-current="true"':''}><strong>${esc(e.name)}</strong><span>${at.get(e.id)>=4?'Related to your search':esc(cases?e.use:sub(e))}</span></a></li>`).join('')}</ul></section>`).join('')||empty('find','Nothing matches','Try a shorter word, clear the filters, or add the entry yourself.','<button data-act="clearf">Clear filters</button><a class="btn" href="#add">Add entry</a>')},
   split(){
     const f=ui.filter, cases=ui.mode==='cases';
     return `<div class="split${arg?' has':''}"><aside class="pane" id="pane"><div class="phead"><h1>Library</h1>${cases?'':'<a class="btn" href="#add">Add entry</a>'}</div><div class="seg wide" role="group" aria-label="Show"><a href="#atlas"${cases?'':' aria-current="true"'}>Everything</a><a href="#cases"${cases?' aria-current="true"':''}>Approaches</a></div>
-    <div class="filters"><label class="full"><span class="vh">Search</span><input id="q" type="search" value="${esc(f.q)}" placeholder="${cases?'Search approaches':'Name, abbreviation or topic'}"></label><label><span class="vh">Region</span><select id="fr">${regionOpts(f.region)}</select></label>${cases?'':`<label><span class="vh">Type</span><select id="ft">${opt([['','All types'],...Object.entries(TYPES).map(([k,d])=>[k,d.plural])],f.type)}</select></label>`}<label class="full"><span class="vh">Subspecialty</span><select id="fs">${opt([['','All subspecialties'],...Object.entries(SUBS)],f.sub||'')}</select></label></div>
+    <div class="filters"><label class="full"><span class="vh">Search</span><input id="q" type="search" value="${esc(f.q)}" placeholder="${cases?'Search approaches':'Name, abbreviation or topic'}"></label>${cases?`<label class="full"><span class="vh">Site</span><select id="fa">${opt([['','All sites'],...SITES],f.site||'')}</select></label>`:`<label><span class="vh">Region</span><select id="fr">${regionOpts(f.region)}</select></label><label><span class="vh">Type</span><select id="ft">${opt([['','All types'],...Object.entries(TYPES).map(([k,d])=>[k,d.plural])],f.type)}</select></label>`}<label class="full"><span class="vh">Subspecialty</span><select id="fs">${opt([['','All subspecialties'],...Object.entries(SUBS)],f.sub||'')}</select></label></div>
     <div id="hits">${views.hits()}</div></aside><section class="detail" id="detail">${views.detail()}</section></div>`},
-  detail(){ return arg?views.entry(arg):`<div class="wrap narrow">${empty('find',ui.mode==='cases'?'Pick an approach':'Pick an entry',ui.mode==='cases'?'Each one can be walked through in 3D, from skin to bone.':'Underlined words in an entry open that structure in 3D.')}${recentList(6)}<section class="sect"><h2>Browse by region</h2><div class="regions">${REGIONS.map(([k,n])=>`<a href="#r-${k}">${n}<span>${[...E.values()].filter(e=>e.region===k).length}</span></a>`).join('')}</div></section>${ui.mode==='cases'?'':`<section class="sect"><h2>Browse by subspecialty</h2><div class="regions wide">${Object.entries(SUBS).map(([k,n])=>`<a href="#s-${k}">${n}<span>${[...E.values()].filter(e=>subsOf(e).includes(k)).length}</span></a>`).join('')}</div></section>`}</div>` },
+  detail(){ return arg?views.entry(arg):`<div class="wrap narrow">${empty('find',ui.mode==='cases'?'Pick an approach':'Pick an entry',ui.mode==='cases'?'Each one can be walked through in 3D, from skin to bone.':'Underlined words in an entry open that structure in 3D.')}${ui.mode==='cases'?`<section class="sect"><h2>Browse by site</h2><div class="regions">${SITES.map(([k,n])=>`<a href="#a-${k}">${n}<span>${[...E.values()].filter(e=>e.type==='approach'&&siteOf(e)===k).length}</span></a>`).join('')}</div></section>${recentList(6)}`:`${recentList(6)}<section class="sect"><h2>Browse by region</h2><div class="regions">${REGIONS.map(([k,n])=>`<a href="#r-${k}">${n}<span>${[...E.values()].filter(e=>e.region===k).length}</span></a>`).join('')}</div></section><section class="sect"><h2>Browse by subspecialty</h2><div class="regions wide">${Object.entries(SUBS).map(([k,n])=>`<a href="#s-${k}">${n}<span>${[...E.values()].filter(e=>subsOf(e).includes(k)).length}</span></a>`).join('')}</div></section>`}</div>` },
   entry(id){
     const e=E.get(id); if(!e) return `<div class="wrap narrow">${empty('lost','Entry not found','It may have been deleted, or renamed on another device.','<a class="btn" href="#atlas">Back to the library</a>')}</div>`;
     const T=TYPES[e.type], ap=e.type==='approach', chk=Store.get('chk-'+id), see=arr(e.see).map(i=>E.get(i)).filter(Boolean);
-    const L=arr(e.layers), cols=['#d9ab8c','#e2c9a4','#c9836f','#b25a4c','#a8453b','#b98d7a','#d6c7ab','#e9dcc3'];
+    const L=arr(e.layers);
     const onPlates=[...P.values()].filter(p=>p.labels.some(l=>(l.t||'').toLowerCase().includes(e.name.toLowerCase())));
-    return `<article class="wrap narrow article"><div class="ahead col"><a class="back" href="#${ui.mode}">${ico(IC.back)}Library</a><div><p class="soft">${T.label}, <a href="#r-${e.region}">${RN[e.region].toLowerCase()}</a>${e.mine?', your version':''}</p><h1>${esc(e.name)}</h1>${subsOf(e).length?`${subsOf(e).length?`<p class="subs">${subsOf(e).map(k=>`<a href="#s-${k}">${SUBS[k]}</a>`).join('')}</p>`:''}`:''}</div>
-    <div class="row">${ap&&L.length?`<button class="go" data-act="xwalk" data-id="${id}">Walk through in 3D</button>`:`<button class="go" data-act="xentry" data-id="${id}">Show in 3D</button>`}<button data-act="drill" data-id="${id}">Drill ${ap?'this case':'these cards'}</button></div></div><div class="col">
-    ${fieldsHtml(e,f=>ap&&(f==='layers'||f==='danger'))}
-    ${ap&&L.length?`<section><h2>Skin to bone</h2><ol class="layers">${L.map((x,i)=>`<li style="--c:${cols[Math.round(i/Math.max(1,L.length-1)*(cols.length-1))]}"><span>${rich(x)}</span></li>`).join('')}</ol></section>`:''}
-    ${ap&&arr(e.danger).length?`<section class="danger"><h2>At risk</h2>${show(e,'danger')}</section>`:''}
+    return `<article class="wrap narrow article"><div class="ahead col"><a class="back" href="#${ui.mode}">${ico(IC.back)}Library</a><div><p class="soft">${T.label}, <a href="#r-${e.region}">${RN[e.region].toLowerCase()}</a>${e.mine?', your version':''}</p><h1>${esc(e.name)}</h1>${subsOf(e).length?`<p class="subs">${subsOf(e).map(k=>`<a href="#s-${k}">${SUBS[k]}</a>`).join('')}</p>`:''}</div>
+    <div class="row">${ap&&L.length?`<button class="go" data-act="xwalk" data-id="${id}">Walk through in 3D</button>`:`<button class="go" data-act="xentry" data-id="${id}">Show in 3D</button>`}${ap?'<button data-act="jump" data-n="10">Test yourself</button>':`<button data-act="drill" data-id="${id}">Drill these cards</button>`}</div>${ap?`<p class="note">For learning anatomy, not a guide for operating on a patient. Follow your senior, your department and the current literature.</p>`:''}</div><div class="col">
+    ${ap?approachHtml(e):fieldsHtml(e)}
     </div><div class="col"><label>My notes<textarea id="note" data-id="${id}" placeholder="Consultant tips, mnemonics, page references">${esc(Store.get('note-'+id)?.text)}</textarea></label>
-    ${links(e)}
+    ${links(e,ap?/^(?!Structures at risk|Muscles and)/:null,0,'Connected')}
     ${see.length?`<section><h2>Review with this</h2><ul class="list">${see.map(x=>`<li><a href="#e-${x.id}"><strong>${esc(x.name)}</strong><span>${esc(sub(x))}</span></a></li>`).join('')}</ul></section>`:''}
     ${onPlates.length?`<section><h2>On your plates</h2><ul class="list">${onPlates.map(p=>`<li><a href="#p-${p.id}"><strong>${esc(p.title)}</strong><span>${esc(p.ref)}</span></a></li>`).join('')}</ul></section>`:''}
     <div class="row"><a class="btn" href="#edit-${id}">Edit</a>${e.mine?`<button data-act="revert" data-id="${id}">${BASE.some(b=>b.id===id)?'Restore original':'Delete'}</button>`:''}</div>
@@ -163,7 +177,7 @@ const views={
     const v=ui.form.v;
     return `<div class="wrap narrow">${page(id?'Edit entry':'Add an entry')}<form id="entryf"><div class="two"><label>Type<select id="f-type"${id?' disabled':''}>${opt(Object.entries(TYPES).map(([k,d])=>[k,d.label]),v.type)}</select></label><label>Region<select id="f-region">${regionOpts(v.region,'')}</select></label></div>
     <label>Name<input id="f-name" required maxlength="80" value="${esc(v.name)}"></label>
-    ${Object.entries(TYPES[v.type].fields).map(([f,d])=>`<label>${d.label}${d.list?' (one per line)':''}<textarea id="f-${f}">${esc(d.list?arr(v[f]).join('\n'):v[f])}</textarea></label>`).join('')}
+    ${Object.entries(TYPES[v.type].fields).map(([f,d])=>d.pick?`<label>${d.label}<select id="f-${f}">${opt([['',d.pick],...SITES],v[f]||'')}</select></label>`:`<label>${d.label}${d.list?' (one per line)':''}<textarea id="f-${f}">${esc(d.list?arr(v[f]).join('\n'):v[f])}</textarea></label>`).join('')}
     <p class="soft small">Every filled field that can be asked becomes a flashcard.</p><p id="msg" role="alert"></p><div class="row"><button class="go">Save entry</button><button type="button" data-act="cancel">Cancel</button></div></form></div>`},
   data(){
     const keys=[['/','Search'],['D','Go one layer deeper'],['U','Go back up'],['H','Hide the structure'],['I','Isolate it'],['A','Show all'],['F','Fit to screen'],['0','Whole body'],['L','List of structures'],['Shift + arrows','Move the model'],['Esc','Step back'],['Space','Show the answer'],['1 to 4','Grade, or pick an answer'],['1 to 6','In 3D: front, back, side, inner, top, under']];
@@ -181,8 +195,9 @@ function parse(){
   const h=location.hash.slice(1)||'explore';
   if(h==='explore') return ['explore','']; if(h.startsWith('x-')) return ['explore',h.slice(2)]; if(h.startsWith('w-')) return ['explore',h];
   // Coming back to the same list keeps the search; a tap on its link starts it afresh (see the click handler).
-  const k=h.slice(2), reg=h.startsWith('r-')&&RN[k], sub=h.startsWith('s-')&&SUBS[k];
-  if(reg||sub){ if(ui.list!==h) ui.filter={q:'',region:reg?k:'',type:'',sub:sub?k:''}; ui.list=h; if(sub||route!=='split') ui.mode='atlas'; return ['split','']; }
+  const k=h.slice(2), reg=h.startsWith('r-')&&RN[k], sub=h.startsWith('s-')&&SUBS[k], site=h.startsWith('a-')&&SITES.some(s=>s[0]===k);
+  if(site){ if(ui.list!==h) ui.filter={q:'',region:'',type:'',site:k}; ui.list=h; ui.mode='cases'; return ['split','']; }
+  if(reg||sub){ if(ui.list!==h) ui.filter={q:'',region:reg?k:'',type:'',sub:sub?k:''}; ui.list=h; ui.mode='atlas'; return ['split','']; }
   if(h==='atlas'||h==='cases'){ if(ui.mode!==h){ ui.filter={q:'',region:'',type:''}; ui.list=''; } ui.mode=h; return ['split','']; }
   if(h.startsWith('e-')){ if(route!=='split') ui.mode=E.get(h.slice(2))?.type==='approach'?'cases':'atlas'; return ['split',h.slice(2)]; }
   if(h.startsWith('pe-')) return ['plateEdit',h.slice(3)];
@@ -219,10 +234,13 @@ function go(){
 }
 const to=h=>location.hash==='#'+h?go():location.hash=h;
 function startReview(ids,back='#home'){ const p=ids?null:plan(); ui.review={queue:ids||[...p.due,...p.fresh].map(c=>c.id),open:false,done:0,again:0,undo:[],back}; }
+// "What comes next?" within one approach. Windows and alternatives have no fixed order, so they are left out.
+const nextStep=c=>{ const L=arr(c.e.layers), free=x=>/^(or|add|proximal|distal|(lateral|middle|medial) window)\b/i.test(x); return L.slice(0,-1).flatMap((x,i)=>{ if(free(x)||free(L[i+1])) return []; const mix=shuffle([L[i+1],...shuffle(L.filter((y,j)=>j!==i&&j!==i+1&&!free(y))).slice(0,3)]); return mix.length<3?[]:[{cid:c.id,eid:c.e.id,q:`${c.e.name}: what comes straight after "${x}"?`,opts:mix,ans:mix.indexOf(L[i+1]),pick:null}]; }); };
 function makeQuiz(region,type,n,ids){
-  const pool=shuffle([...C.values()].filter(c=>c.f&&TYPES[c.e.type].fields[c.f]?.quiz&&(!region||c.e.region===region)&&(!type||c.e.type===type)&&(!ids||ids.includes(c.id)))), items=[], last=Log.asked(true), wait=c=>{ const l=last.get(c.id); return !l?100:l.ago<40?l.ago/40:l.ok?50:80; }; pool.sort((a,b)=>wait(b)-wait(a));
+  const pool=shuffle([...C.values()].filter(c=>c.f&&(TYPES[c.e.type].fields[c.f]?.quiz||ids&&c.f==='layers')&&(!region||c.e.region===region)&&(!type||c.e.type===type)&&(!ids||ids.includes(c.id)))), items=[], last=Log.asked(true), wait=c=>{ const l=last.get(c.id); return !l?100:l.ago<40?l.ago/40:l.ok?50:80; }; pool.sort((a,b)=>wait(b)-wait(a));
   for(const c of pool){
     if(items.length>=n) break;
+    if(c.f==='layers'){ items.push(...nextStep(c)); continue; }
     const val=String(c.e[c.f]), near=shuffle([...E.values()].filter(e=>e.type===c.e.type&&e.id!==c.e.id&&e[c.f])).sort((a,b)=>(b.region===c.e.region)-(a.region===c.e.region)), opts=[val];
     for(const e of near){ if(opts.length===4) break; const o=String(e[c.f]); if(!opts.some(x=>related(x,o))) opts.push(o); }
     if(opts.length<4) continue;
@@ -257,11 +275,13 @@ const acts={
   review(){ startReview(); to('review'); },
   side(){ const d=document.documentElement.dataset, rail=d.side!=='rail'; rail?d.side='rail':delete d.side; try{ rail?localStorage.setItem('osteon-side','rail'):localStorage.removeItem('osteon-side'); }catch{} $('#side span').textContent=rail?'Expand':'Collapse'; },
   clearf(){ ui.filter={q:'',region:'',type:''}; draw(); },
+  jump(b){ const s=$('#ap'+b.dataset.n); s?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}); s?.focus({preventScroll:true}); },
+  casequiz(b){ if(!beginMc('','approach',20,cardsOf(E.get(b.dataset.id)).map(c=>c.id))) $('#casemsg').textContent='This approach has too few steps for a quiz.'; },
   drill(b){ const e=E.get(b.dataset.id), set=[e,...arr(e.see).map(i=>E.get(i)).filter(Boolean)]; startReview(set.flatMap(cardsOf).map(c=>c.id),'#e-'+e.id); to('review'); },
   open(){ if(ui.review.open) return; ui.review.open=true; draw(); $('[data-g="2"]')?.focus({preventScroll:true}); },
   grade(b){ const R=ui.review,id=R.queue.shift(),g=+b.dataset.g,prev=srs(id); R.undo.push({id,prev,g}); Store.put('srs-'+id,grade(prev,g)); R.done++; if(!g){R.again++; R.queue.splice(Math.min(6,R.queue.length),0,id);} R.open=false; draw(); main.focus({preventScroll:true}); },
   undo(){ const R=ui.review,u=R.undo.pop(); if(!u) return; if(!u.g){const i=R.queue.indexOf(u.id); if(i>=0) R.queue.splice(i,1); R.again--;} R.queue.unshift(u.id); R.done--; u.prev?Store.put('srs-'+u.id,u.prev):Store.drop('srs-'+u.id); R.open=true; draw(); },
-  pick(b){ const q=ui.quiz.items[ui.quiz.i]; if(q.pick!=null) return; q.pick=+b.dataset.i; const Q=ui.quiz, e=E.get(q.eid), ok=q.pick===q.ans; Log.add(Q.rec,{k:q.cid,n:q.q,ok,s:Math.min(600,Math.round((Date.now()-Q.t0)/1000)),r:e?.region,ty:e?.type,id:q.eid,...(!ok&&{a:q.opts[q.pick],c:q.opts[q.ans]})}); if(!ok) Store.put('srs-'+q.cid,grade(srs(q.cid),0)); draw(); $('[data-act=next]').focus({preventScroll:true}); },
+  pick(b){ const q=ui.quiz.items[ui.quiz.i]; if(q.pick!=null) return; q.pick=+b.dataset.i; const Q=ui.quiz, e=E.get(q.eid), ok=q.pick===q.ans; Log.add(Q.rec,{k:q.cid,n:q.q,ok,s:Math.min(600,Math.round((Date.now()-Q.t0)/1000)),r:e?.region,ty:e?.type,id:q.eid,...(!ok&&{a:q.opts[q.pick],c:q.opts[q.ans]})}); if(!ok&&!Q.items.slice(0,Q.i).some(p=>p.cid===q.cid&&p.pick!==p.ans)) Store.put('srs-'+q.cid,grade(srs(q.cid),0)); draw(); $('[data-act=next]').focus({preventScroll:true}); },
   next(){ const Q=ui.quiz; Q.i++; Q.t0=Date.now(); if(!Q.items[Q.i]) return finish(Q.rec); draw(); main.scrollTop=0; main.focus({preventScroll:true}); },
   newquiz(){ finish((ui.quiz||X.x.q)?.rec); },
   cancel(){ const id=ui.form?.id; ui.form=null; to(id?'e-'+id:'atlas'); },
@@ -278,7 +298,7 @@ const acts={
   async usepage(b){ await work(b,()=>Plates.fromPdf(ui.page,$('#preg').value)); },
   async copy(b){ try{ await navigator.clipboard.writeText(Store.dump()); b.textContent='Copied'; }catch{ $('#paste').value=Store.dump(); $('#paste').select(); say('Copying was blocked. The backup is in the box: copy it from there.'); } }
 };
-document.addEventListener('click',ev=>{ if(ev.target.closest('a[href^="#r-"],a[href^="#s-"]')) ui.list=''; const b=ev.target.closest('[data-act]'); if(b) acts[b.dataset.act](b); });
+document.addEventListener('click',ev=>{ if(ev.target.closest('a[href^="#r-"],a[href^="#s-"],a[href^="#a-"]')) ui.list=''; const b=ev.target.closest('[data-act]'); if(b) acts[b.dataset.act](b); });
 document.addEventListener('keydown',ev=>{
   const typing=/^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName);
   if(ev.key==='/'&&!typing){ ev.preventDefault(); if(route!=='split'&&route!=='explore') to('explore'); setTimeout(()=>($('#xq')||$('#q'))?.focus(),60); return; }
@@ -317,13 +337,13 @@ document.addEventListener('input',ev=>{ const t=ev.target;
   else if(t.id.startsWith('f-')&&ui.form){ const f=t.id.slice(2); ui.form.v[f]=TYPES[ui.form.v.type].fields[f]?.list?t.value.split('\n'):t.value; }
 });
 document.addEventListener('change',ev=>{ const t=ev.target, set=o=>Store.put('set-main',{kind:'set',...settings(),...o});
-  if(t.id==='fr'||t.id==='ft'||t.id==='fs'){ ui.filter[{fr:'region',ft:'type',fs:'sub'}[t.id]]=t.value; draw(); }
+  if(['fr','ft','fs','fa'].includes(t.id)){ ui.filter[{fr:'region',ft:'type',fs:'sub',fa:'site'}[t.id]]=t.value; draw(); }
   else if(t.name==='qm'){ ui.qm=t.value; const r=$('#qr').value,n=$('#qn').value; draw(); $('#qr').value=r; $('#qn').value=n; $(`[name=qm][value=${ui.qm}]`).focus(); }
   else if(t.id==='bpdf'&&t.files[0]){ const f=t.files[0], {k,p}=ui.book; $('#bmsg').textContent='Opening '+f.name; Plates.addBook(k,f).then(()=>openBook(k,p)).catch(()=>{ $('#bmsg').textContent='That PDF could not be opened.'; }); }
   else if(t.id==='focus'){ set({focus:t.value}); draw(); }
   else if(t.id==='perday') set({perDay:Math.min(100,Math.max(0,parseInt(t.value)||0))});
   else if(t.id==='note') saveNote(t);
-  else if(t.id==='chk') t.checked?Store.put('chk-'+t.dataset.id,{kind:'chk'}):Store.drop('chk-'+t.dataset.id);
+  else if(t.id==='chk') { t.checked?Store.put('chk-'+t.dataset.id,{kind:'chk'}):Store.drop('chk-'+t.dataset.id); const s=$('#apchk'); if(s) s.textContent=chkd(t.dataset.id); }
   else if(t.id==='f-type') draw();
   else if(t.id.startsWith('pl-t-')){ const i=+t.id.slice(5); savePlate({labels:P.get(arg).labels.map((l,k)=>k===i?{...l,t:t.value.trim()}:l)}); }
   else if(t.id.startsWith('pl-')) savePlate({[t.id.slice(3)]:t.value});
@@ -339,7 +359,7 @@ document.addEventListener('submit',ev=>{ ev.preventDefault(); const id=ev.target
     if(!e.name) return say('Give the entry a name.');
     if(!ui.form.id&&E.has(e.id)) return say('An entry with this name exists. Edit that one, or change the name.');
     for(const [f,d] of Object.entries(T.fields)){ const x=d.list?arr(v[f]).map(s=>s.trim()).filter(Boolean):String(v[f]||'').trim(); if(x.length) e[f]=x; }
-    if(v.see) e.see=v.see; e.v=3;
+    if(v.see) e.see=v.see; e.v=4;
     Store.put('entry-'+e.id,{kind:'entry',entry:e}); ui.form=null; rebuild(); to('e-'+e.id); }
 });
 addEventListener('hashchange',()=>{ if(!/^#(review|e-)/.test(location.hash)) ui.review=null; if(!/^#(add|edit-)/.test(location.hash)) ui.form=null; go(); });
