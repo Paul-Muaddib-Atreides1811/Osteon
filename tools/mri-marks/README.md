@@ -15,4 +15,8 @@ Spine: `dcm2seg.py` writes the scans to `seg/in/`. TotalSpineSeg gives bones, di
 
 Then give the series a new id in `tools/build-mri.py`, because published pictures keep their names, and look at the result with `lo.py`.
 
-Reference knee: its outlines come from the atlas authors. Only the lateral meniscus is ours: change `hand/kn1.py` and run `kn1.py`.
+Last step, `fix.py <study>/<series>`: corrects the outlines that are already in the app, with the marks in `hand/fix.py` (all of them listed by kind at the top of `fix.py`), then takes off loose crumbs and closes pinholes. The scan pictures stay as they are. The outlines get a new file name (`ol` in `data/mri-series.js`), so a device never mixes old and new. `try` writes them beside the old ones as `T<slice>.webp` to look at first. A series cut again by `build-mri.py` needs `fix.py` again. The pathology series are not corrected: their outlines are the checked ones of the source.
+
+A scan stitched from several pieces can have a skewed grid (`s0587`, the whole spine of `spine-16`). The spine models cannot read that and put everything some millimetres to the side. Lay the scan on a square grid for the models, then give their results the old grid back.
+
+Reference knee: its outlines come from the atlas authors. The lateral meniscus is ours: change `hand/kn1.py` and run `kn1.py`. So is the lower half of the iliotibial tract, in `hand/fix.py`.
