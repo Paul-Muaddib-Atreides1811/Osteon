@@ -234,13 +234,15 @@ function parse(){
   return [['home','plates','quiz','stats','data','about'].includes(h)?h:'explore',''];
 }
 function draw(){
-  Viewer.unmount(); const keep=$('#pan'), at=keep&&[keep.scrollLeft,keep.scrollTop], labs=$('.labels')?.scrollTop;
+  Viewer.unmount(); const keep=$('#pan'), at=keep&&[keep.scrollLeft,keep.scrollTop], labs=$('.labels')?.scrollTop, inside=main.contains(document.activeElement);
   main.innerHTML=views[route](arg); status();
   const pan=$('#pan'); if(pan){ const g=$('.target'); if(g&&ui.zoom>1){ pan.scrollLeft=g.offsetLeft-pan.clientWidth/2; pan.scrollTop=g.offsetTop-pan.clientHeight/2; } else if(at){ [pan.scrollLeft,pan.scrollTop]=at; } }
   const lab=$('.labels'); if(labs&&lab) lab.scrollTop=labs;
   const v3=$('[data-v3]'); if(route==='explore') X.open(arg); else if(v3){ const c=C.get(ui.review?.queue[0]), k=v3.dataset.v3; X.stage(v3,k,k==='card'?{e:c.e,open:ui.review.open,fly:seenCard!==c.id}:null); if(k==='card') seenCard=c.id; }
   if(route==='plates'&&Plates.pages()) preview();
   if(route==='mri') Mr.open(arg); if(route==='data') copyList();
+  // What had the focus is gone: go on from the start of the page, not of the app.
+  if(inside&&document.activeElement===document.body) main.focus({preventScroll:true});
 }
 let seenCard='';
 const dot=t=>['muscle','nerve','vessel','ligament','bone'].includes(t)?`<i class="sw ${t}"></i>`:'';
