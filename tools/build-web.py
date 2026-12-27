@@ -1,5 +1,5 @@
 """Builds the standalone web app into dist/web. Run: python3 tools/build-web.py"""
-import hashlib, json, re, shutil
+import base64, hashlib, json, re, shutil
 from pathlib import Path
 R=Path(__file__).resolve().parent.parent; O=R/'dist/web'
 shutil.rmtree(O,ignore_errors=True); O.mkdir(parents=True)
@@ -32,7 +32,10 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area
  'icons':[{'src':'icons/icon192.png','sizes':'192x192','type':'image/png'},{'src':'icons/icon512.png','sizes':'512x512','type':'image/png'},{'src':'icons/maskable512.png','sizes':'512x512','type':'image/png','purpose':'maskable'}]},indent=1))
 files=sorted(str(f.relative_to(O)) for f in O.rglob('*') if f.is_file() and f.name!='README.md' and f.relative_to(O).parts[0]!='mri')   # MRI slices are fetched when a study is opened
 h=hashlib.sha256(); [h.update(f.encode()+(O/f).read_bytes()) for f in files]; sha=lambda f:hashlib.sha256((O/f).read_bytes()).hexdigest()[:16]
-(O/'sw.js').write_text((R/'web/sw.template.js').read_text().replace('__VERSION__',h.hexdigest()[:10]).replace('__FILES__',json.dumps({'./':sha('index.html'),**{f:sha(f) for f in files}})))
+# Only this app's own files may run, and it may talk to nothing but itself and GitHub: injected code cannot reach the sync token. sw.js sends this with the page. As a tag in the page it kept Chrome from switching to a new version.
+own=' '.join("'sha256-"+base64.b64encode(hashlib.sha256(t.encode()).digest()).decode()+"'" for t in re.findall(r'<script>(.*?)</script>',(O/'index.html').read_text(),re.S))
+policy=f"default-src 'none'; script-src 'self' {own}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' data: blob: https://api.github.com; worker-src 'self' blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+(O/'sw.js').write_text((R/'web/sw.template.js').read_text().replace('__VERSION__',h.hexdigest()[:10]).replace('__POLICY__',json.dumps(policy)).replace('__FILES__',json.dumps({'./':sha('index.html'),**{f:sha(f) for f in files}})))
 (O/'.nojekyll').touch()
 live=R.parent/'osteon'; same=[str(k) for d in ('images','mri') for f in (O/d).rglob('*') if f.is_file() for k in [f.relative_to(O)] if (live/k).exists() and (live/k).read_bytes()!=f.read_bytes()]; assert not same,('changed pictures need a new file name',same); v=lambda p:re.search(r"\['([\d.]+)'",p.read_text())[1] if p.exists() else ''
 if live.exists() and v(live/'js/about.js')==v(O/'js/about.js') and (live/'sw.js').read_text()!=(O/'sw.js').read_text(): print('NOTE: files changed but the version did not. Add a release to js/about.js.')

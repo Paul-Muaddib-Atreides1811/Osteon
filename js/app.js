@@ -206,8 +206,9 @@ const views={
     return `<div class="wrap narrow"><a class="back gear" href="#home">${ico(IC.back)}Today</a>${page('Settings')}
     <section class="panel"><h2>Study</h2><label class="setrow"><span>New cards per day</span><input id="perday" type="number" inputmode="numeric" min="0" max="100" value="${settings().perDay}"></label></section>
     ${Web.panel()}
-    <section class="panel"><h2>Backup</h2><p class="soft">Copies your progress, notes, entries and edits as text. Keep it in a file or note.</p><div class="row"><button data-act="copy">Copy backup</button></div>
-    <form id="restore"><label>Restore from a backup<textarea id="paste" placeholder="Paste backup text"></textarea></label><p class="soft small">Merges with what is here. The newer version of each item is kept.</p><p id="msg" role="alert"></p><div><button>Restore</button></div></form></section>
+    <section class="panel"><h2>Backup</h2><p class="soft">One file with your progress, notes, entries, plates and plate pictures. Your token and your PDF books are not in it.</p><div class="row"><button data-act="bksave">Save backup file</button><button data-act="copy">Copy as text, without pictures</button></div>
+    <form id="restore"><label>Restore from a backup file<input type="file" id="bkfile" accept=".json,.txt,application/json,text/plain"></label><label>Or from copied text<textarea id="paste" placeholder="Paste backup text"></textarea></label><div><button>Check this text</button></div></form><p id="msg" role="alert"></p><div id="bkfound"></div>
+    <h3>Copies on this device</h3><p class="soft small">Made once a day, and before anything is replaced. They have no plate pictures, and they are gone if this browser's data is erased.</p><ul id="copies" class="setlist"></ul></section>
     <section class="panel shortcuts-panel"><h2>Keyboard</h2><ul class="shortcuts">${keys.map(([k,t])=>`<li>${t}<kbd>${k}</kbd></li>`).join('')}</ul></section>
     <section class="panel"><h2>Osteon ${RELEASES[0][0]}</h2><div class="row"><button data-ver>What is new, and check for updates</button><a class="btn" href="#about">Sources and licence</a></div></section></div>`}
 };
@@ -239,12 +240,19 @@ function draw(){
   const lab=$('.labels'); if(labs&&lab) lab.scrollTop=labs;
   const v3=$('[data-v3]'); if(route==='explore') X.open(arg); else if(v3){ const c=C.get(ui.review?.queue[0]), k=v3.dataset.v3; X.stage(v3,k,k==='card'?{e:c.e,open:ui.review.open,fly:seenCard!==c.id}:null); if(k==='card') seenCard=c.id; }
   if(route==='plates'&&Plates.pages()) preview();
-  if(route==='mri') Mr.open(arg);
+  if(route==='mri') Mr.open(arg); if(route==='data') copyList();
 }
 let seenCard='';
 const dot=t=>['muscle','nerve','vessel','ligament','bone'].includes(t)?`<i class="sw ${t}"></i>`:'';
 const badge=()=>{ const b=$('#badge'), t=today(); let n=0; for(const c of C.values()) if(srs(c.id)?.due<=t) n++; b.textContent=n?n>99?'99+':n:''; b.setAttribute('aria-label',n?n+' to review':''); };
-const status=()=>{ badge(); $('#unsaved').hidden=Store.saved(); const s=$('#status'); if(s) s.textContent=Store.status(); };
+// Backups: read and counted first, changed only after a choice.
+let bk=null; const when=t=>new Date(t).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}), items=n=>n+(n===1?' item':' items');
+async function copyList(){ let L=[]; try{ L=await Store.copies(); }catch{} const u=$('#copies'); if(u) u.innerHTML=L.map(c=>`<li><span>${esc(when(c.at))}<small class="soft">${esc(c.why)}</small></span><button data-act="bkcopy" data-u="${esc(c.url)}">Go back to this</button></li>`).join('')||'<li class="soft">None yet</li>'; }
+async function found(text){ bk=null; $('#bkfound').innerHTML=''; say('Checking'); try{ bk=await Store.check(text); }catch(e){ return say(e.message); } say('');
+  const n=[[bk.same,'the same as here'],[bk.missing,'not here'],[bk.newer,'newer than here'],[bk.older,'older than here']].filter(x=>x[0]).map(x=>x.join(' ')).join(', ');
+  $('#bkfound').innerHTML=`<p>${bk.made?`Made ${esc(when(bk.made))}. `:''}${items(bk.n)}: ${n}.${bk.bad?` ${items(bk.bad)} cannot be read and will be left out.`:''}${bk.nopic?` ${bk.nopic} plate${bk.nopic===1?' has':'s have'} no picture in it.`:''}</p><div class="row"><button class="go" data-act="bkdo" data-how="newest">Add what is missing or newer</button><button data-act="bkdo" data-how="back">Go back to this backup</button></div><p class="soft small">Adding never replaces something newer here, and leaves out what you deleted later. Going back returns every item in the backup to that version, also deleted ones. Items you made since stay. What is here now is copied first.</p>`; }
+async function bring(b,how){ try{ const n=await Store.restore(b,how); draw(); say(n?`${items(n)} restored.${Store.saved()?'':' This device has no room to save them.'}`:'Everything was already here.'); }catch{ say('The safety copy could not be made, so nothing was changed. Free some room on this device first.'); } }
+const status=()=>{ badge(); const a=Store.alarm(), w=$('#unsaved'); w.hidden=!a; if(a) w.innerHTML=`${esc(a[0])} <a href="#data">${esc(a[1])}</a>`; const s=$('#status'); if(s) s.textContent=Store.status(); };
 // Every page gets its place in the history, so Back knows if there is a page of Osteon behind this one.
 let place=-1; const trail=[];
 function go(){
@@ -347,7 +355,14 @@ const acts={
   async delPlate(b){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='Tap again to delete this plate'; return; } const p=P.get(b.dataset.id); Store.drop('plate-'+p.id); rebuild(); to('plates'); try{ await Store.files.delete(p.asset); }catch{} },
   turn(b){ turnTo(ui.page+ +b.dataset.d); },
   async usepage(b){ await work(b,()=>Plates.fromPdf(ui.page,$('#preg').value)); },
-  async copy(b){ try{ await navigator.clipboard.writeText(Store.dump()); b.textContent='Copied'; }catch{ $('#paste').value=Store.dump(); $('#paste').select(); say('Copying was blocked. The backup is in the box: copy it from there.'); } }
+  async copy(b){ try{ await navigator.clipboard.writeText(Store.dump()); b.textContent='Copied'; }catch{ $('#paste').value=Store.dump(); $('#paste').select(); say('Copying was blocked. The backup is in the box: copy it from there.'); } },
+  async bksave(b){ const t=b.textContent; b.disabled=true; b.textContent='Preparing'; const f=new File([await Store.file()],`osteon-backup-${new Date().toISOString().slice(0,10)}.json`,{type:'application/json'}); b.disabled=false; b.textContent=t;
+    // An installed app on iPad or iPhone has no download list, so the share sheet offers Save to Files.
+    if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]})) try{ return await navigator.share({files:[f]}); }catch(e){ if(e.name==='AbortError') return; }
+    const a=document.createElement('a'); a.href=URL.createObjectURL(f); a.download=f.name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),6e4); say('Backup saved as '+f.name); },
+  async bkdo(b){ if(b.dataset.how==='back'&&!b.dataset.sure){ b.dataset.sure=1; b.textContent='Tap again to go back'; return; } if(bk){ const x=bk; bk=null; await bring(x,b.dataset.how); } },
+  async bkcopy(b){ if(!b.dataset.sure){ b.dataset.sure=1; b.textContent='Tap again to go back'; return; } let x; try{ x=await Store.check(await (await (await caches.open('osteon-copies')).match(b.dataset.u)).text()); }catch{ return say('That copy could not be read.'); } await bring(x,'exact'); },
+  skip(){ main.focus(); }
 };
 // Folding a group from the middle of its list brings its heading back into view. A search shows every group and remembers nothing.
 document.addEventListener('toggle',ev=>{ const d=ev.target; if(!d.matches?.('.grp')||ui.filter.q.trim()) return; if(d.open!==shut.has(d.dataset.g)) return; d.open?shut.delete(d.dataset.g):shut.add(d.dataset.g); fold(); if(!d.open) d.scrollIntoView({block:'nearest'}); },true);
@@ -402,12 +417,13 @@ document.addEventListener('change',ev=>{ const t=ev.target, set=o=>Store.put('se
   else if(t.id.startsWith('pl-')) savePlate({[t.id.slice(3)]:t.value});
   else if(t.id==='preg') ui.preg=t.value;
   else if(t.id==='pgno') turnTo(t.value);
+  else if(t.id==='bkfile'&&t.files[0]) t.files[0].text().then(found);
   else if(t.id==='pdf'&&t.files[0]){ const f=t.files[0]; say('Opening '+f.name); Plates.openPdf(f).then(()=>{ try{ ui.page=+localStorage.getItem('page:'+Plates.name())||1; }catch{ ui.page=1; } if(route==='plates') draw(); }).catch(e=>say(/password/i.test(e?.message)?'This PDF is locked with a password. Use screenshots instead.':e?.message||'That PDF could not be opened.')); }
   else if(t.id==='pics'&&t.files.length){ const fs=[...t.files], r=$('#preg').value; say('Adding pictures'); (async()=>{ let id; try{ for(const f of fs) id=await Plates.fromImage(f,r); rebuild(); to(fs.length>1?'plates':'pe-'+id); }catch(e){ rebuild(); draw(); say(e.message); } })(); }
 });
 document.addEventListener('submit',ev=>{ ev.preventDefault(); const id=ev.target.id;
   if(id==='quizf'){ const qm=ui.qm||'find', q=[$('#qr').value,$('#qt')?.value||''], n=+$('#qn').value; ui.qsel={r:q[0],t:q[1],n:String(n)}; if(!(/^mc/.test(qm)?beginMc(q[0],'',n,null,'',qm.slice(3)):begin3(...q,qm,n))) say('Nothing to ask for that choice. Try all regions or another kind.'); }
-  if(id==='restore'){ try{ const n=Store.load($('#paste').value); rebuild(); $('#paste').value=''; say(n?`Restored ${n} items.`:'Nothing newer in that backup.'); }catch{ say('That is not a backup from this app. Paste the whole text.'); } }
+  if(id==='restore') found($('#paste').value);
   if(id==='entryf'){ const v=ui.form.v, T=TYPES[v.type], e={id:ui.form.id||slug(v.type+'-'+v.name),type:v.type,region:v.region,name:v.name.trim()};
     if(!e.name) return say('Give the entry a name.');
     if(!ui.form.id&&E.has(e.id)) return say('An entry with this name exists. Edit that one, or change the name.');
@@ -418,5 +434,6 @@ document.addEventListener('submit',ev=>{ ev.preventDefault(); const id=ev.target
 addEventListener('hashchange',()=>{ if(!/^#(review|e-)/.test(location.hash)) ui.review=null; if(!/^#(add|edit-)/.test(location.hash)) ui.form=null; go(); });
 Store.onChange(k=>{ if(k==='data'){ rebuild(); if(route==='home'||route==='plate') draw(); else if(route==='split'&&!/^(note|q)$/.test(document.activeElement?.id)){ $('#hits').innerHTML=views.hits(); $('#detail').innerHTML=views.detail(); } } status(); });
 
-rebuild(); if(document.documentElement.dataset.side==='rail') $('#side span').textContent='Expand'; go(); Store.connect();
+rebuild(); if(document.documentElement.dataset.side==='rail') $('#side span').textContent='Expand'; go();
+Store.connect((k,v)=>{ const [,t,id]=k.match(/^(note|entry|plate|set-mri)-(.+)$/)||[]; return t==='plate'?'Plate: '+(v.title||'without a title'):t==='set-mri'?'MRI notes: '+(MRI.studies.find(s=>s.id===id)?.title||id):t?(E.get(id)?.name||v.entry?.name||id)+(t==='note'?', your note':', your entry'):k; });
 }

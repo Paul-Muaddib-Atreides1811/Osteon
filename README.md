@@ -8,6 +8,7 @@ Personal study app for surgical anatomy. Plain HTML, CSS and JavaScript, no fram
 | `data/*.js` | Anatomy content only |
 | `js/store.js` | Saves on the device |
 | `js/web.js` | Offline copy, plate pictures, and sync through a private GitHub repository |
+| `SYNC.md` | How sync, conflicts and backups work, and what the token's storage cannot protect |
 | `js/srs.js` | Spaced repetition scheduling. Fields added in 5.0 (`last`, `n`, `bad`, `since`) are optional, so older records need no conversion |
 | `js/questions.js` | Multiple-choice questions by topic, written from the entries and their links |
 | `js/results.js`, `js/stats.js` | Saved quizzes, and the progress page with what to revise |
@@ -48,4 +49,4 @@ The files in `models/` derive from BodyParts3D (The Database Center for Life Sci
 
 The pictures in `images/` come from articles in the PubMed Central open-access collection (US National Library of Medicine, which does not endorse this app). Each keeps the licence of its article, written in `data/pictures.js`; only licences that allow sharing changed copies are used, some for non-commercial use only.
 
-The live app is `dist/web`, made by `python3 tools/build-web.py` and copied to the `main` branch. Before a release, run `node tools/check.js`, `node tools/check-save.js`, `node tools/check-learn.js`, `node tools/check-approach.js`, `node tools/check-library.js`, `node tools/check-mri.js`, `node tools/check-update.js` and `node tools/check-quiz.js`.
+The live app is `dist/web`, made by `python3 tools/build-web.py` and copied to the `main` branch. Before a release, run `node tools/check.js`, `node tools/check-save.js`, `node tools/check-sync.js`, `node tools/check-learn.js`, `node tools/check-approach.js`, `node tools/check-library.js`, `node tools/check-mri.js`, `node tools/check-update.js` and `node tools/check-quiz.js`.
