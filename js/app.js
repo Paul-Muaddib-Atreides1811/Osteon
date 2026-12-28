@@ -1,9 +1,3 @@
-// The page itself never zooms or slides: a pinch belongs to the model. A stray one on a panel, or the keyboard opening on an iPad,
-// used to enlarge the whole app and push every control off the screen.
-{ const no=e=>e.preventDefault(), O={passive:false}; for(const t of ['gesturestart','gesturechange']) document.addEventListener(t,no,O); document.addEventListener('touchmove',e=>{ if(e.touches.length>1&&!e.target.closest?.('.pan')) no(e); },O);
-  const vv=window.visualViewport, meta=document.querySelector('meta[name=viewport]'), home=()=>{ if(/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return; if(scrollX||scrollY) scrollTo(0,0); if(vv?.scale>1.01){ const c=meta.content; meta.content=c.replace('initial-scale=1','initial-scale=1.0001'); setTimeout(()=>meta.content=c,60); } };
-  let t=0; const soon=()=>{ clearTimeout(t); t=setTimeout(home,250); }; vv?.addEventListener('resize',soon); vv?.addEventListener('scroll',soon); document.addEventListener('focusout',soon); addEventListener('pageshow',soon); }
-
 {
 const $=s=>document.querySelector(s), main=$('#main');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
