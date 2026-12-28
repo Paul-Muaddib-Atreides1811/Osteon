@@ -1,5 +1,6 @@
 // The version shown at the bottom left. Add a line on top of this list with every release.
 const RELEASES=[
+  ['9.5','29 Dec 2026',['Opening: with sync connected, GitHub was asked and the page redrawn while the logo was moving. That now waits until the opening is over']],
   ['9.4','28 Dec 2026',['Opening on the iPad: it waits about a second, until the screen has finished turning, so the logo no longer starts at the lower right','In dark mode the page is dark from its very first moment, against a flash of light at the start']],
   ['9.3','28 Dec 2026',['Opening: smooth. The 3D model was being built and drawn behind it at the same moment. Now the files are read first, the opening plays alone, and the 3D is built when the logo stands still','A new version takes over before the opening starts, so it no longer restarts halfway']],
   ['9.2','28 Dec 2026',['Opening: it stays in the middle of the screen, also when the iPad opens the app still zoomed in','Opening: it moves evenly while the app is loading']],

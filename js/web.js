@@ -130,7 +130,8 @@ const Web = self.Web = (() => {
     again(id){ cfg.up=cfg.up.filter(x=>x!==id); keep(); }   // a plate that came back: its picture may be gone from GitHub
   };
   return { panel, touched, sync, update, files, held:()=>Object.keys(held).length,
-    start(a){ api=a; tell(); navigator.storage?.persist?.().catch(()=>{}); setTimeout(sync,1000);
-      document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(changed) sync(); } else setTimeout(sync,800); });
+    start(a){ api=a; tell(); navigator.storage?.persist?.().catch(()=>{});
+      const soon=()=>Opening.quiet.then(()=>setTimeout(sync,1000)); soon();   // not while the opening moves: what arrives redraws the page
+      document.addEventListener('visibilitychange',()=>{ if(document.hidden){ if(changed) sync(); } else soon(); });
       addEventListener('online',()=>sync()); } };
 })();
