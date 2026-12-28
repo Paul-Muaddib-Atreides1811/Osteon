@@ -39,9 +39,12 @@ const Opening={ begun:false, play(ready=()=>true,first=Promise.resolve()){ const
   const over=e=>{ if(performance.now()-t0>500&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!/^(Meta|Control|Alt|Shift|Tab)/.test(e.key||'')) skip=true; }; addEventListener('pointerdown',over); addEventListener('keydown',over);
   // Should the page still be zoomed, the opening waits a moment for it to go back, and fills what is really on the screen.
   const fit=()=>{ const z=vv&&(vv.scale>1.01||vv.offsetLeft||vv.offsetTop); el.style.transform=z?`translate(${vv.offsetLeft}px,${vv.offsetTop}px) scale(${1/vv.scale})`:''; return !z; };
-  const step=()=>{ const n=performance.now(); if((fit()&&go||n-t0>1500)&&!on){ on=n; this.begun=true; if(!still) a.play(); } if(on&&!end0&&(a.over()||n-on>6000)){ end0=n; quiet(); }
+  // An iPad may turn the window right after opening the app. Safari then stretches the whole picture for about half a second, and the page cannot see that. So on an iPad the opening waits until the last turn is 0.9 s ago.
+  // shortcut: 0.9 s comes from Safari's code and is not measured on an iPad. Make it longer if the logo still starts at the lower right.
+  const calm=navigator.maxTouchPoints&&Math.min(screen.width,screen.height)>=700?900:0; let turned=0; const turn=()=>turned=performance.now(); addEventListener('resize',turn);
+  const step=()=>{ const n=performance.now(); if((fit()&&go||n-t0>1500)&&n-turned>calm&&!on){ on=n; this.begun=true; if(!still) a.play(); } if(on&&!end0&&(a.over()||n-on>6000)){ end0=n; quiet(); }
     if(skip||end0&&n-end0>400&&(ready()&&++drawn>3||n-end0>6000)) return end(); requestAnimationFrame(step); };
-  const end=()=>{ this.begun=true; quiet(); removeEventListener('pointerdown',over); removeEventListener('keydown',over); el.classList.add('off'); setTimeout(()=>el.remove(),400); }; step(); },
+  const end=()=>{ this.begun=true; quiet(); removeEventListener('resize',turn); removeEventListener('pointerdown',over); removeEventListener('keydown',over); el.classList.add('off'); setTimeout(()=>el.remove(),400); }; step(); },
   // The app's files are read first, and a new version that was waiting takes over now, before anything is shown.
   start(){ this.play(()=>document.readyState!=='loading'&&(!document.querySelector('.host3,[data-v3]')||typeof Viewer!=='undefined'&&Viewer.loaded('bone')||!!document.querySelector('.nogl,#oops:not([hidden])')),
     new Promise(r=>document.addEventListener('DOMContentLoaded',r)).then(()=>typeof Viewer!=='undefined'&&Promise.all([Viewer.code,Web.update.clear]))); } };
