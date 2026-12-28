@@ -105,7 +105,7 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
     const dark=getComputedStyle(el).colorScheme==='dark'||!/light/.test(document.documentElement.dataset.theme||'')&&(document.documentElement.dataset.theme==='dark'||matchMedia('(prefers-color-scheme:dark)').matches); U.ln.value.set(...(dark?[.36,.95,.86]:[.0,.74,.67]),1); U.hc.value.set(...(dark?[1,.98,.94]:[.12,.12,.13]));
     cam.layers.set(1); ren.setRenderTarget(m1); ren.setClearAlpha(1); ren.clear(); const ac=ren.autoClear; ren.autoClear=false; ren.render(scene,cam); ren.autoClear=ac; ren.setClearAlpha(0); cam.layers.set(0);
     const s=k*drawn*.42; for(const [from,to,x,y] of [[m1,m2,s*2/w,0],[m2,m1,0,s*2/h]]){ U.tM.value=from.texture; U.st.value.set(x,y); ren.setRenderTarget(to); ren.render(blur,post.cam); } U.tM.value=m1.texture; }
-  const start=()=>ready||=init().catch(e=>{ ready=null; throw e; });
+  const start=()=>ready||=Opening.quiet.then(init).catch(e=>{ ready=null; throw e; });
   function size(){ if(!host||!host.isConnected) return; W=host.clientWidth||1; H=host.clientHeight||1; drawn=1; ren.setPixelRatio(full()); ren.setSize(W,H,false); cam.aspect=W/H; dirtyLabels=true; poke(); }
 
   // Files are kept in this browser after the first visit, under the model version.
@@ -410,7 +410,7 @@ ${state==='hot'?'diffuseColor.rgb=min(diffuseColor.rgb*1.04+.012,vec3(1.));':'di
   // What is drawn now, for lists and for the memory check.
   const visible=m=>!!byKey.get(m)?.some(o=>o.on&&!o.userData.look.startsWith('ghost'));
   const stats=()=>({...ren.info.memory,refined:refined.size,buckets:buckets.size,quality:q,light,lost,pixels:[post?.w,post?.h]});
-  return {aim,sees,open,flat,spread,spots,block,space:()=>room(),through,mid,mount,unmount,set,apply,load,frame,region,home,zoom,go,name,plain:PLAIN,key,st,VIEW,RGN,
+  return {code:lib.catch(()=>{}),aim,sees,open,flat,spread,spots,block,space:()=>room(),through,mid,mount,unmount,set,apply,load,frame,region,home,zoom,go,name,plain:PLAIN,key,st,VIEW,RGN,
     look:v=>go({a:seen(v,lefty()),e:VIEW[v][1]},600), live,reveal,fade:v=>{ live(); fade(v); },visible,stats,pickAt,shown:showing,renew:()=>{ lost=false; down(); clearTimeout(lostT); renew(); }, inset:(i,b=[])=>{ inset=i; blocks=b; dirtyLabels=true; poke(); }, cam:()=>({...c}), check:()=>{ let drawn=0, want=0; for(const b of buckets.values()) if(b.mesh.visible) drawn+=b.mesh.geometry.drawRange.count; for(const o of objs) if(o.on) o.visible?0:want+=plainGeo(o).index.count; return {drawn,want}; }, project:p=>{ const v=v3().set(...p).project(cam); return [(v.x+1)/2*W,(1-v.y)/2*H]; }, where:m=>{ const q=mid(m); const v=v3().set(...q).project(cam); return [(v.x+1)/2*W,(1-v.y)/2*H]; }, loaded:l=>!!loaded[l], sharp:l=>!!sharp[l], mounted:()=>host,
     on:f=>{ onPick=f.pick||onPick; onLoad=f.load||onLoad; onChange=f.change||onChange; onStill=f.still||onStill; } };
 })();
