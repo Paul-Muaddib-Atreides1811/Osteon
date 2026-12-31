@@ -48,7 +48,10 @@ dl{display:grid;gap:var(--s3)}dt{font-size:var(--t2);color:var(--low)}dd{line-he
 /* A real film or scan above the facts */
 .pic{margin:0}.pic button{display:block;width:100%;padding:0;background:none;box-shadow:none;cursor:zoom-in}.pic img{display:block;max-width:100%;height:auto;max-height:64vh;width:auto;margin-inline:auto;border-radius:var(--r2)}.pic figcaption{margin-top:var(--s2);line-height:1.45}.pic small{display:block;margin-top:4px;font-size:var(--t2);color:var(--low)}
 /* A word in the text that opens a structure in 3D */
-.t3{display:inline;min-height:0;padding:0;border-radius:3px;background:none!important;box-shadow:none;font:inherit;text-align:left;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--acc) 55%,transparent);text-underline-offset:3px;text-decoration-thickness:1px}@media(hover:hover){.t3:hover{color:var(--acc);text-decoration-color:currentColor}}
+.t3{display:inline;min-height:0;padding:0;border-radius:3px;background:none!important;box-shadow:none;font:inherit;text-align:left;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--acc) 55%,transparent);text-underline-offset:3px;text-decoration-thickness:1px}
+/* Under a finger a word is taller than its letters, and C5 and C6 stand apart */
+@media(any-pointer:coarse){.facts>dd:not(.f-pearl,.f-doubt,.f-limits)>.t3{position:relative}.facts>dd:not(.f-pearl,.f-doubt,.f-limits)>.t3::after{content:"";position:absolute;inset:-9px -4px}.f-roots>.t3+.t3{margin-left:18px}.facts>.f-roots>.t3::after{inset:-10px -12px!important}}
+@media(hover:hover){.t3:hover{color:var(--acc);text-decoration-color:currentColor}}
 b.O,b.I,.O,.I{font-weight:500}.O{color:light-dark(#a82620,#ff938c)!important}.I{color:light-dark(#245a98,#92bff6)!important}b.O+b.I{margin-left:8px}
 
 /* Lists */
@@ -66,5 +69,6 @@ dialog header{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);justify-conten
 @media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
 
 .article .rel>div{display:grid;gap:2px}.article .chips .btn{min-height:44px;padding:4px var(--s3);font-size:var(--t2);font-weight:500}.rel details{margin-top:6px}.rel summary{min-height:44px;display:flex;align-items:center;color:var(--acc);font-size:var(--t2);cursor:pointer}
-.subs{display:flex;flex-wrap:wrap;gap:0 var(--s3);font-size:var(--t2)}.subs a{min-height:44px;display:inline-flex;align-items:center}
+/* A filter: opens a list. An underlined word opens 3D. */
+.subs{display:flex;flex-wrap:wrap;gap:var(--s3) 6px;margin-top:var(--s2)}.tag2{position:relative;display:inline-flex;align-items:center;min-height:32px;padding:0 10px;border-radius:var(--r1);background:var(--sub);color:var(--mid);font-size:var(--t2);text-decoration:none}.tag2::after{content:"";position:absolute;inset:-6px -3px}dd .tag2{margin:-5px 0}@media(hover:hover){.tag2:hover{color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2)}}
 .regions.wide{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}

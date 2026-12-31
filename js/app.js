@@ -56,8 +56,10 @@ const rich=(t,region)=>{ t=String(t??''); let o='',at=0; for(const s of Link.spa
 const doi=t=>esc(t).replace(/doi (10\.\d+\/[^\s;,]+)/g,'<a href="https://doi.org/$1" target="_blank" rel="noopener">doi $1</a>');
 const show=(e,f,plain)=>{const v=arr(e[f]), t=plain?esc:f==='src'?doi:x=>rich(x,e.region); if(f==='aka'||f==='parts') return esc(v.join(', ')); return v.length>1?(f==='layers'?'<ol>':'<ul>')+v.map(x=>`<li>${t(x)}</li>`).join('')+(f==='layers'?'</ol>':'</ul>'):t(v[0])};
 const BOOKS={campbell:'Campbell',netter:'Netter',sobotta:'Sobotta',yokochi:'Yokochi'};
-const refs=e=>{ const b=Object.entries(BOOKS).filter(([k])=>arr(e[k]).join('')).map(([k,n])=>`<span>${n}${arr(e[k]).join(', ').split(/,\s*/).map(p=>/^\d+/.test(p)?` <button type="button" data-act="book" data-b="${k}" data-p="${parseInt(p)}">${esc(p)}</button>`:' '+esc(p)).join('')}</span>`); return b.length?`<p class="refs">${b.join('')}</p>`:''; };
-const facts=(e,only)=>{ const h=Object.entries(TYPES[e.type].fields).filter(([f])=>!BOOKS[f]&&f!=='site'&&f!=='deep'&&arr(e[f]).join('')&&(!only||only.includes(f))).map(([f,d])=>`<dt class="f-${f}">${d.label}</dt><dd class="f-${f}">${show(e,f)}</dd>`).join(''); return h&&`<dl class="facts">${h}</dl>`; },
+const refs=e=>{ const b=Object.keys(BOOKS).map(k=>[BOOKS[k],pagesOf(e,k),k]).filter(x=>x[1].length).map(([n,P,k])=>`<span>${n}${P.map(p=>/^\d+/.test(p)?` <button type="button" data-act="book" data-b="${k}" data-p="${parseInt(p)}">${esc(p)}</button>`:' '+esc(p)).join('')}</span>`); return b.length?`<p class="refs">${b.join('')}</p>`:''; };
+// "Netter 101" under the sources is a page like any other: it goes with the page buttons, and only the rest is listed as a source.
+const PAGE=/^(Campbell|Netter|Sobotta|Yokochi) (\d[\d, to]*)$/, sources=e=>String(e.src||'').split('; ').filter(Boolean), pagesOf=(e,k)=>[...new Set([...arr(e[k]),...sources(e).map(s=>s.match(PAGE)).filter(m=>m?.[1]===BOOKS[k]).map(m=>m[2])].join(', ').split(/,\s*/).filter(Boolean))];
+const facts=(e0,only)=>{ const e={...e0,src:sources(e0).filter(s=>!PAGE.test(s)).join('; ')}, h=Object.entries(TYPES[e.type].fields).filter(([f])=>!BOOKS[f]&&f!=='site'&&f!=='deep'&&arr(e[f]).join('')&&(!only||only.includes(f))).map(([f,d])=>`<dt class="f-${f}">${d.label}</dt><dd class="f-${f}">${show(e,f)}</dd>`).join(''); return h&&`<dl class="facts">${h}</dl>`; },
   picture=e=>{ if(!PICTURES[e.id]) return ''; const [f,w,h,say,who,year,doi,lic,edit]=PICTURES[e.id], [,k,v]=lic.split(' '), a=(u,t)=>`<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
     return `<figure class="pic"><button type="button" data-act="pic" data-id="${e.id}" aria-label="Enlarge the picture of ${esc(e.name)}"><img src="images/${f}" width="${w}" height="${h}" loading="lazy" alt=""></button><figcaption>${esc(say)}<small>${esc(who)}, ${year}, ${a('https://doi.org/'+doi,'open the paper')}. Licence ${a('https://creativecommons.org/'+'licenses/'+k.toLowerCase()+'/'+v+'/',lic)}${edit?', '+edit:''}.</small></figcaption></figure>`; },
   fieldsHtml=e=>picture(e)+facts(e)+refs(e)+(/^(injury|test|imaging)$/.test(e.type)?'<p class="note">For learning. It does not replace judging the patient in front of you.</p>':'');
@@ -79,7 +81,7 @@ const quiz3View=()=>{ const Q=X.x.q, q=Q.items[Q.i], d=Q.done, find=Q.mode==='fi
   const low1=/, /.test(q.n)?low(q.n.split(', ')[0]):low(q.n), next=`<button class="go" data-act="q3next">${last?'See your result':'Next question'}</button>`, giveup='<button data-act="q3give">I don\'t know</button>', hint=Q.hint?'':'<button data-act="q3hint">Hint</button>';
   return `<div class="q3"><div class="host3" data-v3="quiz"></div>
     <div class="ask">${prog(Q.i+(d?1:0),Q.items.length,'Questions answered')}<div><p>Question ${Q.i+1} of ${Q.items.length}. ${label}, ${RN[X.regOf(q)].toLowerCase()}</p><h1>${find?`Find: <b>${esc(q.n)}</b>`:d||Q.shown?esc(q.n):`Name the outlined ${label.toLowerCase()}`}</h1></div><button data-act="newquiz">Stop</button></div>
-    <div class="qtools" role="group" aria-label="Turn and zoom the model">${[['front','Front'],['back','Back'],['side','Side'],['inside','Inner']].map(([v,n])=>`<button data-act="q3look" data-v="${v}">${n}</button>`).join('')}<button data-act="q3zoom" data-f=".6" aria-label="Zoom in">${ico('<path d="M12 6v12M6 12h12"/>')}</button><button data-act="q3zoom" data-f="1.6" aria-label="Zoom out">${ico('<path d="M6 12h12"/>')}</button><button data-act="q3view">Reset</button></div>
+    <div class="qtools" role="group" aria-label="Turn and zoom the model">${[['front','Anterior'],['back','Posterior'],['side','Lateral'],['inside','Medial']].map(([v,n])=>`<button data-act="q3look" data-v="${v}">${n}</button>`).join('')}<button data-act="q3zoom" data-f=".6" aria-label="Zoom in">${ico('<path d="M12 6v12M6 12h12"/>')}</button><button data-act="q3zoom" data-f="1.6" aria-label="Zoom out">${ico('<path d="M6 12h12"/>')}</button><button data-act="q3view">Reset</button></div>
     ${d?bar(d.ok?'yes':'no',d.ok?Q.hint?'Correct, with a hint':'Correct':find?d.picked?`Not quite. You picked ${/^another/.test(d.picked)?d.picked:'the '+esc(low(d.picked))}`:'Here it is':q.e?'Back in today\'s review':'Missed',(find&&!d.ok?`${esc(q.n)} is marked in green. `:'')+(Q.dots?'All the dots now show their names. ':'')+esc(fact),next,d.ok?'<path d="m5 12.500 4.500 4.500L19 7.500"/>':'<path d="M7 7l10 10M17 7 7 17"/>')
     :!find?Q.shown?bar('','Did you have it right?','Be strict: the grade decides when this card comes back.','<button data-act="q3mark" data-ok="">Missed it</button><button class="go" data-act="q3mark" data-ok="1">Knew it</button>'):bar('','What is it called?','Say the name, then check yourself.','<button class="go" data-act="q3show">Show name</button>')
     :Q.pick?bar('picked',Q.dots?`Is it ${Q.dots[Q.pick.dot].c}?`:'Is this your answer?',`Check it, or ${touch?'tap':'click'} another dot to change it.`,`<button class="go" data-act="q3check">Check answer</button>`,HAND)
@@ -91,7 +93,7 @@ const approachHtml=e=>{
   const id=e.id, L=arr(e.layers), n=L.length, d=+e.deep>1&&+e.deep<=n?+e.deep-1:0, cols=['#d9ab8c','#e2c9a4','#c9836f','#b25a4c','#a8453b','#b98d7a','#d6c7ab','#e9dcc3'], site=[...SITES,NOSITE].find(s=>s[0]===siteOf(e)), text=f=>e[f]?`<p>${rich(e[f],e.region)}</p>`:'';
   const list=(a,b)=>a<b?`<ol class="layers">${L.slice(a,b).map((x,i)=>`<li style="--c:${cols[Math.round((a+i)/Math.max(1,n-1)*(cols.length-1))]}"><span>${a+i+1}. ${rich(x,e.region)}</span></li>`).join('')}</ol>`:'', see=(...bs)=>bs.some(Boolean)?`<div class="row">${bs.filter(Boolean).map(([at,t])=>`<button data-act="xwalk" data-id="${id}" data-at="${at}">${t}</button>`).join('')}</div>`:'';
   const cards=cardsOf(e).length, body=[
-    `<dl class="facts"><dt>Site</dt><dd>${site===NOSITE?site[1]:`<a href="#a-${site[0]}">${site[1]}</a>`}</dd><dt>Steps</dt><dd>${n} from skin to bone${d?`, the deep part starts at step ${d+1}`:''}</dd><dt>Review</dt><dd id="apchk">${chkd(id)}</dd></dl>${facts(e,['formal','aka','cls','parts','src'])}${refs(e)}`,
+    `<dl class="facts"><dt>Site</dt><dd>${site===NOSITE?site[1]:`<a class="tag2" href="#a-${site[0]}">${site[1]}</a>`}</dd><dt>Steps</dt><dd>${n} from skin to bone${d?`, the deep part starts at step ${d+1}`:''}</dd><dt>Review</dt><dd id="apchk">${chkd(id)}</dd></dl>${facts(e,['formal','aka','cls','parts','src'])}${refs(e)}`,
     text('use'), text('position'), facts(e,['surface','incision']),
     d?list(0,d)+see([0,'See these layers in 3D']):n?'<p class="soft">Not split into superficial and deep. Give the number of the first deep layer under Edit.</p>':'',
     facts(e,['plane','bounds'])+list(d,n)+see(n&&[d,'See these layers in 3D'],CORRIDOR[id]&&['c','Show the way in'])+links(e,/^Muscles and/,0,''),
@@ -111,15 +113,15 @@ const views={
     const bars=REGIONS.map(([r,name])=>{const cs=[...C.values()].filter(c=>c.e.region===r),k=cs.filter(learned).length;return `<a href="#r-${r}"><span>${name}</span>${prog(k,cs.length,name+' learned')}<span>${k}/${cs.length}</span></a>`}).join('');
     const next=[...E.values()].filter(e=>e.type==='approach'&&(!s.focus||e.region===s.focus)); const ap=next.length?next[today()%next.length]:null;
     const known=[...C.values()].filter(learned).length, day=new Date().toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'});
-    return `<div class="home"><section class="hero"><div class="host3" data-v3="home"></div><p class="hint">Tap a region to open it in 3D</p></section><section class="side">
+    return `<div class="home"><section class="hero"><div class="host3" data-v3="home"></div><p class="hint">${matchMedia('(pointer:coarse)').matches?'Tap':'Click'} a region to open it in 3D</p></section><section class="side">
     <header><div><h1>Today</h1><p>${esc(day)}</p></div><a class="btn ib gear" href="#data" aria-label="Settings">${ico(IC.gear).replace('<svg','<svg width="22" height="22"')}</a></header>
-    <section class="due" aria-label="Cards for today"><div class="nums"><div><b>${p.due.length}</b><span>To review</span></div><div><b>${p.fresh.length}</b><span>New</span></div><div><b>${known}</b><span>Learned</span></div></div>
+    <section class="due" aria-label="Cards for today"><div class="nums"><div><b>${p.due.length}</b><span>To review</span></div><div><b>${p.fresh.length}</b><span>New</span></div><div><b>${known}</b><span>Cards learned</span></div></div>
     <div class="row">${n?'<button class="go" data-act="review">Start review</button>':'<a class="btn go" href="#quiz">Take a quiz</a>'}<button data-act="quiz3" data-r="${s.focus}">Find it in 3D</button></div>
     <label class="inline">My rotation<select id="focus" style="flex:1">${regionOpts(s.focus,'All regions')}</select></label></section>
     ${Marks.next()}
     ${ap?`<section class="tcase"><p>Approach of the day</p><h2>${esc(ap.name)}</h2><p class="soft">${esc(ap.use)}</p><div class="row"><button data-act="xwalk" data-id="${ap.id}">Walk through in 3D</button><a class="btn ib" style="width:auto;padding:0 12px" href="#e-${ap.id}">Read it</a></div></section>`:''}
     ${recentList(4)}
-    <section class="sect"><h2>Learned by region</h2><div class="bars">${bars}</div><p class="soft small" style="margin-top:8px">A card counts as learned once its next review is a week or more away.</p><div class="row"><a class="btn" href="#stats">See your progress</a></div></section>
+    <section class="sect"><h2>Cards learned by region</h2><div class="bars">${bars}</div><p class="soft small" style="margin-top:8px">A card counts as learned once its next review is a week or more away.</p><div class="row"><a class="btn" href="#stats">See your progress</a></div></section>
     <footer><p id="status" role="status"></p><p>Written mainly from Netter's Concise Orthopaedic Anatomy, 2nd ed. (2010), and for approaches from Campbell's Operative Orthopaedics, 14th ed., with page numbers. For learning, not for treating patients. 3D anatomy: <a href="#about">sources and licence</a></p></footer></section></div>`},
   hits(){
     const f=ui.filter, q=f.q.toLowerCase().split(/\s+/).filter(Boolean), cases=ui.mode==='cases';
@@ -140,7 +142,7 @@ const views={
     const T=TYPES[e.type], ap=e.type==='approach', chk=Store.get('chk-'+id), see=arr(e.see).map(i=>E.get(i)).filter(Boolean);
     const L=arr(e.layers);
     const onPlates=[...P.values()].filter(p=>p.labels.some(l=>(l.t||'').toLowerCase().includes(e.name.toLowerCase())));
-    return `<article class="wrap narrow article"><div class="ahead col"><button class="back" data-act="back">${ico(IC.back)}Back</button><div><p class="soft">${T.label}, <a href="#r-${e.region}">${RN[e.region].toLowerCase()}</a>${e.mine?', your version':''}</p><h1>${esc(e.name)}</h1>${subsOf(e).length?`<p class="subs">${subsOf(e).map(k=>`<a href="#s-${k}">${SUBS[k]}</a>`).join('')}</p>`:''}</div>
+    return `<article class="wrap narrow article"><div class="ahead col"><button class="back" data-act="back">${ico(IC.back)}Back</button><div><p class="soft">${T.label}${e.mine?', your version':''}</p><h1>${esc(e.name)}</h1><p class="subs"><a class="tag2" href="#r-${e.region}">${RN[e.region]}</a>${subsOf(e).map(k=>`<a class="tag2" href="#s-${k}">${SUBS[k]}</a>`).join('')}</p></div>
     <div class="row">${ap&&L.length?`<button class="go" data-act="xwalk" data-id="${id}">Walk through in 3D</button>`:`<button class="go" data-act="xentry" data-id="${id}">Show in 3D</button>`}${ap?'<button data-act="jump" data-n="10">Test yourself</button>':`<button data-act="drill" data-id="${id}">Drill these cards</button>`}${Mr.seen(id)?`<a class="btn" href="#${Mr.seen(id)}">See on MRI</a>`:''}</div>${ap?`<p class="note">For learning anatomy, not a guide for operating on a patient. Follow your senior, your department and the current literature.</p>`:''}</div><div class="col">
     ${ap?approachHtml(e):fieldsHtml(e)}
     </div><div class="col"><label>My notes<textarea id="note" data-id="${id}" placeholder="Consultant tips, mnemonics, page references">${esc(Store.get('note-'+id)?.text)}</textarea></label>
@@ -233,12 +235,14 @@ function draw(){
   const pan=$('#pan'); if(pan){ const g=$('.target'); if(g&&ui.zoom>1){ pan.scrollLeft=g.offsetLeft-pan.clientWidth/2; pan.scrollTop=g.offsetTop-pan.clientHeight/2; } else if(at){ [pan.scrollLeft,pan.scrollTop]=at; } }
   const lab=$('.labels'); if(labs&&lab) lab.scrollTop=labs;
   const v3=$('[data-v3]'); if(route==='explore') X.open(arg); else if(v3){ const c=C.get(ui.review?.queue[0]), k=v3.dataset.v3; X.stage(v3,k,k==='card'?{e:c.e,open:ui.review.open,fly:seenCard!==c.id}:null); if(k==='card') seenCard=c.id; }
-  if(route==='plates'&&Plates.pages()) preview();
+  if(route==='plates'&&Plates.pages()) preview(); follow();
   if(route==='mri') Mr.open(arg); if(route==='data') copyList();
   // What had the focus is gone: go on from the start of the page, not of the app.
   if(inside&&document.activeElement===document.body) main.focus({preventScroll:true});
 }
-let seenCard='';
+let seenCard='', spy;
+// The row of sections stays at the top of an approach: it marks the one being read and keeps that button in sight.
+const follow=()=>{ spy?.disconnect(); const J=$('.jump'); if(!J) return; spy=new IntersectionObserver(L=>{ const s=L.find(x=>x.isIntersecting)?.target; if(!s) return; for(const b of J.children){ const on='ap'+b.dataset.n===s.id; b.toggleAttribute('aria-current',on); if(on) J.scrollTo({left:b.offsetLeft-(J.clientWidth-b.offsetWidth)/2}); } },{rootMargin:'-100px 0px -75% 0px'}); document.querySelectorAll('.apsec').forEach(s=>spy.observe(s)); };
 const dot=t=>['muscle','nerve','vessel','ligament','bone'].includes(t)?`<i class="sw ${t}"></i>`:'';
 const badge=()=>{ const b=$('#badge'), t=today(); let n=0; for(const c of C.values()) if(srs(c.id)?.due<=t) n++; b.textContent=n?n>99?'99+':n:''; b.setAttribute('aria-label',n?n+' to review':''); };
 // Backups: read and counted first, changed only after a choice.
@@ -332,8 +336,9 @@ const acts={
   jump(b){ const s=$('#ap'+b.dataset.n); s?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}); s?.focus({preventScroll:true}); },
   casequiz(b){ if(!caseQuiz(b.dataset.id)) $('#casemsg').textContent='This approach has too few steps for a quiz.'; },
   drill(b){ const e=E.get(b.dataset.id), set=[e,...arr(e.see).map(i=>E.get(i)).filter(Boolean)]; startReview(set.flatMap(cardsOf).map(c=>c.id),'#e-'+e.id); to('review'); },
-  open(){ if(ui.review.open) return; ui.review.open=true; draw(); $('[data-g="2"]')?.focus({preventScroll:true}); },
-  grade(b){ const R=ui.review,id=R.queue.shift(),g=+b.dataset.g,prev=srs(id); R.undo.push({id,prev,g,day:today()}); tally(today(),1,g?1:0); Store.put('srs-'+id,grade(prev,g)); R.done++; if(!g){R.again++; R.queue.splice(Math.min(6,R.queue.length),0,id);} R.open=false; draw(); main.focus({preventScroll:true}); },
+  open(){ if(ui.review.open) return; ui.review.open=true; ui.review.at=performance.now(); draw(); $('[data-g="2"]')?.focus({preventScroll:true}); },
+  // The grades appear where Show answer was: the second tap of a double tap must not grade a card nobody has read.
+  grade(b){ const R=ui.review; if(performance.now()-R.at<500) return; const id=R.queue.shift(),g=+b.dataset.g,prev=srs(id); R.undo.push({id,prev,g,day:today()}); tally(today(),1,g?1:0); Store.put('srs-'+id,grade(prev,g)); R.done++; if(!g){R.again++; R.queue.splice(Math.min(6,R.queue.length),0,id);} R.open=false; draw(); main.focus({preventScroll:true}); },
   undo(){ const R=ui.review,u=R.undo.pop(); if(!u) return; tally(u.day,-1,u.g?-1:0); if(!u.g){const i=R.queue.indexOf(u.id); if(i>=0) R.queue.splice(i,1); R.again--;} R.queue.unshift(u.id); R.done--; u.prev?Store.put('srs-'+u.id,u.prev):Store.drop('srs-'+u.id); R.open=true; draw(); },
   pick(b){ const q=ui.quiz.items[ui.quiz.i]; if(q.pick!=null) return; q.pick=+b.dataset.i; const Q=ui.quiz, e=E.get(q.eid), ok=q.pick===q.ans; Log.add(Q.rec,{k:q.cid,...(q.st&&{st:q.st}),n:q.say?`${q.q} ${q.say}`:q.q,ok,s:Math.min(600,Math.round((Date.now()-Q.t0)/1000)),r:e?.region,ty:e?.type,id:q.eid,...(!ok&&{...(q.pick>=0&&{a:q.opts[q.pick]}),c:q.opts[q.ans]})}); if(!ok) unknown(Q,q); draw(); $('[data-act=next]').focus({preventScroll:true}); $('.why')?.scrollIntoView({block:'nearest'}); },
   guess(){ const Q=ui.quiz, q=Q.items[Q.i]; if(q.pick!==q.ans||q.guess) return; unknown(Q,q); q.guess=true; Log.mark(Q.rec,{g:1}); draw(); $('[data-act=next]').focus({preventScroll:true}); },
